@@ -128,6 +128,8 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
   // Last time's count is known and not a sample: "Use" waits only for this order's pieces — with several designs, it cannot come.
   const askQty = !!used && !row.quantity.trim() && !lumpSum && Number(used.for_pieces) >= 3;
   const needPieces = askQty && !shared && !(Number(pieces) > 0);
+  // "Use" worked the quantity out from the count while this was the order's only design, and another design has come since.
+  const wasAlone = shared && !stale && !!mark?.qty && row.quantity === mark.qty && Number(mark.qtyFor) > 0;
   // The vendor was changed after the tap, or this fabric was only ever bought from someone else.
   const otherVendor = !!used && !!(vendor.id || vendor.name.trim()) && !isMine(used, vendor);
   if (!used && !others.length) return null;
@@ -143,8 +145,9 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
       )}
       {otherVendor && <div style={{ ...note, color: T.yl }}>That code is from another vendor's range — check it with this vendor.</div>}
       {needPieces && <div style={note}>Type "For how many pcs" above to get last time's quantity for this order.</div>}
-      {askQty && shared && <div style={note}>"For how many pcs" is for all the designs on this order together, so type this fabric's quantity.</div>}
+      {askQty && shared && <div style={note}>"For how many pcs" is for all the designs on this order together, so type {poType === 'fabric' ? "this fabric's" : "this line's"} quantity.</div>}
       {stale && <div style={{ ...note, color: T.yl }}>The quantity below was worked out for another piece count.</div>}
+      {wasAlone && <div style={{ ...note, color: T.yl }}>The quantity below was worked out as if all {pcs(mark?.qtyFor ?? '')} were {design}. Check it for {design} alone.</div>}
       {(useIt || others.length > 0) && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 4, ...guard }}>
           {others.map(f => <button key={rowKey(f)} type="button" className="touch44" onClick={() => onAdd(f)} style={{ ...chip, maxWidth: 150 }}><Label f={f} plus /></button>)}

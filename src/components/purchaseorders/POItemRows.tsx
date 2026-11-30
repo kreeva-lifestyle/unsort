@@ -112,7 +112,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
               </div>
               <POSkuHistory row={it} rows={items} last={items.map(x => skuKey(x.sku)).lastIndexOf(skuKey(it.sku)) === i} vendor={vendor} poType={poType} pieces={forPieces} lumpSum={lumpSum}
                 onFill={f => fill(i, f)} onAdd={f => onAdd({ sku: it.sku, ...lineFrom(f, { sku: it.sku, unit: '', component: '' }) })}
-                onQty={(q, unit) => onChange(i, { quantity: q, ...(unit ? { unit } : {}), ...(it.filled ? { filled: { ...it.filled, qty: q } } : {}) })} onClear={() => takeBack(i, true)} />
+                onQty={(q, unit) => onChange(i, { quantity: q, ...(unit ? { unit } : {}), ...(it.filled ? { filled: { ...it.filled, qty: q, qtyFor: forPieces } } : {}) })} onClear={() => takeBack(i, true)} />
               <div style={{ display: 'grid', gridTemplateColumns: fabric ? '1fr 1fr' : '1fr', gap: 6, marginBottom: 8 }}>
                 <input value={it.item_name} onChange={e => onChange(i, { item_name: e.target.value })} placeholder={fabric ? 'Fabric name *' : 'Item name *'} style={{ ...S.fInput, width: '100%', minWidth: 0 }} />
                 {fabric && (
