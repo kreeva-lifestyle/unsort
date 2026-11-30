@@ -174,7 +174,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
             {field('Job date', true, <DateInput value={d.job_date} max={today()} onChange={e => { setDateSet(true); patch({ job_date: e.target.value }); }} style={{ width: '100%' }} />)}
             {field('Expected back', false, <DateInput value={d.expected_date} min={d.job_date} onChange={e => patch({ expected_date: e.target.value })} style={{ width: '100%' }} />)}
           </div>
-          {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
+          {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
               <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>

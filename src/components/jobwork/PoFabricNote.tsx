@@ -2,16 +2,17 @@
 // how much came, how much earlier jobs from it still hold — and how much goes
 // to the jobworker with this job (filled with what is free, editable). With
 // the switch off the job is created and the fabric goes out later from the
-// job page (Send out). Shown in the job form above "Material given".
+// job page (Send out). Shown in the job form above "Material given". On a PO
+// for several designs it says why the pieces and usage per pc are blank.
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import Toggle from '../ui/Toggle';
 import { fmtQty, unitOf } from '../purchaseorders/poStats';
 import type { MaterialDraft } from './jobworkApi';
-import type { PoFabric } from './jobworkFromPo';
+import type { JobPrefill, PoFabric } from './jobworkFromPo';
 
-export default function PoFabricNote({ poNumber, fabric, mats, onMats, handover, onHandover }: {
-  poNumber: number; fabric: PoFabric[];
+export default function PoFabricNote({ poNumber, fabric, together, mats, onMats, handover, onHandover }: {
+  poNumber: number; fabric: PoFabric[]; together: JobPrefill['together'];
   mats: MaterialDraft[]; onMats: (next: MaterialDraft[]) => void;
   handover: boolean; onHandover: (on: boolean) => void;
 }) {
@@ -25,6 +26,11 @@ export default function PoFabricNote({ poNumber, fabric, mats, onMats, handover,
           <Toggle size="sm" on={handover} label="Hand the fabric over with the job" onToggle={() => onHandover(!handover)} />
         </label>
       </div>
+      {together && (
+        <div style={{ fontSize: 11, color: T.yl, lineHeight: 1.45, marginBottom: 8 }}>
+          PO #{poNumber} was for {together.designs} designs together{together.pieces ? ` (${together.pieces} pcs)` : ''}, so type this design's pieces and usage per pc.
+        </div>
+      )}
       {fabric.map(f => {
         const u = unitOf(f.unit), left = Math.max(0, f.received - f.carried);
         const m = mats.find(x => x.po_item_id === f.po_item_id);

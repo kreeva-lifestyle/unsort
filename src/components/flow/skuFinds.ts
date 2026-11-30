@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { friendlyError } from '../../lib/friendlyError';
+import { logSwallowed } from '../../lib/errorLogger';
 import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
 
 export type SkuOrder = {
@@ -15,7 +16,8 @@ export type SkuOrder = {
   what: string;
   status: string; open: boolean;
   qty: number | null; unit: string | null;
-  /** Pieces the PO was planned for (raised from costing), else null. */
+  /** The PO's "for how many pcs" while it carries this design alone (its sizes count as the design), else null: the
+   *  count is for all of a PO's designs together (owner, 30 Nov 2026). */
   forPieces: number | null;
   due: string | null; date: string;
   /** Job work: the size SKU it covers (DRS177-M) when not the design itself. */
@@ -73,6 +75,16 @@ async function load(k: string): Promise<SkuFinds> {
   for (const po of (byCosting.data || []) as unknown as (PoRow & { purchase_order_items: { quantity: number; unit: string | null }[] })[]) {
     if (pos.has(po.id)) continue;
     addPo(po, po.purchase_order_items.reduce((t, i) => t + Number(i.quantity || 0), 0), po.purchase_order_items[0]?.unit ?? null);
+  }
+  // Which of those POs carry another design too: their count is not this design's. Best effort — without the check, no count.
+  const counted = [...pos.values()].filter(o => o.forPieces);
+  if (counted.length) {
+    const { data, error } = await supabase.from('purchase_order_items').select('po_id, sku').in('po_id', counted.map(o => o.id)).is('cancelled_at', null).limit(2000);
+    if (error) { logSwallowed('Flow: designs on a PO', error); counted.forEach(o => { o.forPieces = null; }); }
+    for (const r of (data || []) as { po_id: string; sku: string | null }[]) {
+      const s = skuKey(r.sku), o = pos.get(r.po_id);
+      if (o && s !== k && !s.startsWith(`${k}-`)) o.forPieces = null;
+    }
   }
   const jws: SkuOrder[] = ((jw.data || []) as { id: string; jw_number: number; vendor_name: string; job_type: string; sku: string; status: string; pieces: number; qty_unit: string; expected_date: string | null; created_at: string }[])
     .map(j => ({
