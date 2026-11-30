@@ -6,14 +6,15 @@
 // the "obvious" fabric was the wrong one almost half the time. Other vendors'
 // fabrics are shown for reference only: a code from another vendor's range is
 // not this vendor's code. A filled line says which order it matches, offers
-// last time's quantity scaled to this order's pieces, the vendor's other
-// fabrics of the design as new lines, and Clear, which takes back exactly
-// what the tap wrote.
+// last time's quantity scaled to this order's pieces (only while the order
+// carries this one design: its count is for all its designs together), the
+// vendor's other fabrics of the design as new lines, and Clear, which takes
+// back exactly what the tap wrote.
 import { useEffect, useRef, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { fmtQty, unitOf } from './poStats';
 import { shortDate } from './POHeaderInfo';
-import { usePoSkuHistory, offerFor, isMine, sameFabric, skuKey, suggestQty, type SkuFabric } from './poSkuHistory';
+import { usePoSkuHistory, offerFor, isMine, sameFabric, skuKey, suggestQty, designCount, type SkuFabric } from './poSkuHistory';
 import type { FormItem } from './POItemRows';
 
 const SHOW = 4;
@@ -115,12 +116,20 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
   const used = (mark && history.find(f => f.po_number === mark.po && same(f, row))) || mine.find(f => same(f, row)) || history.find(f => same(f, row));
   // The chosen vendor's other fabrics of this design, once, under the design's last line.
   const others = last && !foreign ? mine.filter(f => !onForm(f)).slice(0, SHOW) : [];
+  // "For how many pcs" counts every design on the order together (owner, 30 Nov 2026): with more than one design on
+  // this order, this one's share of it is not known, so last time's quantity is not worked out from it (a lump sum
+  // still gets last time's amount as it was).
+  const shared = designCount(rows) > 1;
   // Last time's quantity: offered while the box is empty, or still holds what "Use" wrote (the pieces may have changed since).
-  const sug = used && (!row.quantity.trim() || (!!mark?.qty && row.quantity === mark.qty)) ? suggestQty(used, pieces, lumpSum) : null;
+  const sug = used && (!row.quantity.trim() || (!!mark?.qty && row.quantity === mark.qty)) ? suggestQty(used, shared ? '' : pieces, lumpSum) : null;
   const useIt = sug && String(sug.qty) !== row.quantity.trim() ? sug : null;
   // The quantity below is what "Use" wrote for another piece count: say so, and name the count on the new offer.
   const stale = !!useIt && !!row.quantity.trim();
-  const needPieces = !!used && !row.quantity.trim() && !lumpSum && !(Number(pieces) > 0) && Number(used.for_pieces) >= 3;
+  // Last time's count is known and not a sample: "Use" waits only for this order's pieces — with several designs, it cannot come.
+  const askQty = !!used && !row.quantity.trim() && !lumpSum && Number(used.for_pieces) >= 3;
+  const needPieces = askQty && !shared && !(Number(pieces) > 0);
+  // "Use" worked the quantity out from the count while this was the order's only design, and another design has come since.
+  const wasAlone = shared && !stale && !!mark?.qty && row.quantity === mark.qty && Number(mark.qtyFor) > 0;
   // The vendor was changed after the tap, or this fabric was only ever bought from someone else.
   const otherVendor = !!used && !!(vendor.id || vendor.name.trim()) && !isMine(used, vendor);
   if (!used && !others.length) return null;
@@ -136,12 +145,14 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
       )}
       {otherVendor && <div style={{ ...note, color: T.yl }}>That code is from another vendor's range — check it with this vendor.</div>}
       {needPieces && <div style={note}>Type "For how many pcs" above to get last time's quantity for this order.</div>}
+      {askQty && shared && <div style={note}>"For how many pcs" is for all the designs on this order together, so type {poType === 'fabric' ? "this fabric's" : "this line's"} quantity.</div>}
       {stale && <div style={{ ...note, color: T.yl }}>The quantity below was worked out for another piece count.</div>}
+      {wasAlone && <div style={{ ...note, color: T.yl }}>The quantity below was worked out as if all {pcs(mark?.qtyFor ?? '')} were {design}. Check it for {design} alone.</div>}
       {(useIt || others.length > 0) && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 4, ...guard }}>
           {others.map(f => <button key={rowKey(f)} type="button" className="touch44" onClick={() => onAdd(f)} style={{ ...chip, maxWidth: 150 }}><Label f={f} plus /></button>)}
           {/* Last in the row: once used it goes, and no other chip slides into the spot a second tap would hit. */}
-          {useIt && used && <button type="button" className="touch44" onClick={() => onQty(String(useIt.qty), used.unit ?? '')} style={chip}>Use {fmtQty(useIt.qty)} {unitOf(used.unit)}{useIt.scaled || stale ? ` for ${pcs(pieces)}` : ''}</button>}
+          {useIt && used && <button type="button" className="touch44" onClick={() => onQty(String(useIt.qty), used.unit ?? '')} style={chip}>Use {fmtQty(useIt.qty)} {unitOf(used.unit)}{(useIt.scaled || stale) && Number(pieces) > 0 ? ` for ${pcs(pieces)}` : ''}</button>}
         </div>
       )}
     </div>

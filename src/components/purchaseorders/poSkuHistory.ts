@@ -15,7 +15,8 @@ import type { PurchaseOrderType } from '../../types/database';
 
 export interface SkuFabric {
   item_name: string; fabric_code: string | null; component: string | null; unit: string | null;
-  /** The latest order of this fabric: how much, and for how many pieces (null on a lump sum, or when that order carried more than one design). */
+  /** The latest order of this fabric: how much, and for how many pieces (null when that order carried more than one design: its count
+   *  is for all of them together, so one design's share is not known). */
   quantity: number; for_pieces: number | null; lump_sum: boolean;
   po_number: number; po_date: string | null; po_type: PurchaseOrderType;
   /** The vendor as Contacts has it today; id and phone are null for an older order raised on a typed name. */
@@ -29,6 +30,9 @@ type Fab = { item_name: string; fabric_code?: string | null };
 
 /** "drs 230" = "DRS-230" = "DRS230": letters and digits only, as the database matches it. */
 export const skuKey = (sku: string): string => sku.toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** How many designs a form's lines carry. "For how many pcs" counts all of an order's designs together (owner, 30 Nov
+ *  2026), so with more than one, one design's share of it is not known. */
+export const designCount = (rows: { sku: string }[]): number => new Set(rows.map(r => skuKey(r.sku)).filter(Boolean)).size;
 const lower = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
 /** Letters and digits only: "L.K fab" = "lk fab", and "Fendi" starts like "fendy". */
 const letters = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');

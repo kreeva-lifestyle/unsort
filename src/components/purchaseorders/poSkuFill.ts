@@ -12,8 +12,9 @@ export interface FillMark {
   key: string; po: number;
   /** What the tap wrote — and the part and unit the line had before it. */
   name: string; code: string; part: string; partWas: string; unit: string; unitWas: string;
-  /** The quantity a later tap on "Use …" wrote, so Clear takes that back too while it is unchanged. */
-  qty?: string;
+  /** The quantity a later tap on "Use …" wrote, so Clear takes that back too while it is unchanged — and the order's piece
+   *  count it was worked out for ('' on a lump sum), so a design added since can be pointed out. */
+  qty?: string; qtyFor?: string;
   /** Only when the tap also chose them for the form: the vendor (its id; its name for an order without a contact) and the type. */
   vendor?: string; type?: PurchaseOrderType;
 }

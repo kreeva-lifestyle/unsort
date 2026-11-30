@@ -6,6 +6,9 @@
 // blank (the fabric supplier is not the jobworker). Saving goes through
 // start_jobwork_from_po: the job, its fabric linked to the PO lines and the
 // first hand-over of fabric in one transaction.
+// A PO's "for how many pcs" counts all its designs together (owner, 30 Nov
+// 2026): on a PO for several designs one design's share is not known, so the
+// pieces and usage per piece are left to type and the fabric note says why.
 import { supabase } from '../../lib/supabase';
 import { itemLabel } from '../purchaseorders/poItemLabel';
 import { unitOf } from '../purchaseorders/poStats';
@@ -13,11 +16,17 @@ import type { JobDraft, MaterialDraft } from './jobworkApi';
 import type { PurchaseOrder, PurchaseOrderItem } from '../../types/database';
 
 export interface PoFabric { po_item_id: string; label: string; unit: string | null; received: number; carried: number }
-export interface JobPrefill { po: { id: string; number: number }; d: Partial<JobDraft>; mats: MaterialDraft[]; fabric: PoFabric[] }
-type Line = Pick<PurchaseOrderItem, 'id' | 'sku' | 'item_name' | 'fabric_code' | 'unit' | 'quantity' | 'received_qty'>;
+export interface JobPrefill {
+  po: { id: string; number: number }; d: Partial<JobDraft>; mats: MaterialDraft[]; fabric: PoFabric[];
+  /** The PO was for several designs: how many, and its count for all of them together (null when none was typed). */
+  together: { designs: number; pieces: number | null } | null;
+}
+type Line = Pick<PurchaseOrderItem, 'id' | 'sku' | 'item_name' | 'fabric_code' | 'unit' | 'quantity' | 'received_qty' | 'cancelled_at'>;
 
 const n = (v: unknown) => Number(v || 0);
 const key = (s: string | null | undefined) => (s || '').trim().toUpperCase();
+/** A design as the PO form counts it: letters and digits only ("DRS-241" = "DRS241"). */
+const design = (s: string | null | undefined) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** Jobwork's material units: metres stay Meter, pieces become Pcs. */
 const matUnit = (u: string | null) => (unitOf(u) === 'pcs' ? 'Pcs' : 'Meter');
 
@@ -35,7 +44,8 @@ export async function prefillFromPo(po: Pick<PurchaseOrder, 'id' | 'po_number' |
     const e = Array.isArray(l.jobwork_entries) ? l.jobwork_entries[0] : l.jobwork_entries;
     carried.set(m.po_item_id, (carried.get(m.po_item_id) ?? 0) + (e?.kind === 'in' ? -n(l.qty) : n(l.qty)));
   }
-  const pcs = n(po.for_pieces);
+  const designs = new Set(items.filter(it => !it.cancelled_at).map(it => design(it.sku)).filter(Boolean)).size;
+  const pcs = designs > 1 ? 0 : n(po.for_pieces);
   const fabric = lines.map(it => ({ po_item_id: it.id, label: itemLabel(it), unit: it.unit, received: n(it.received_qty), carried: Math.max(0, Math.round((carried.get(it.id) ?? 0) * 1000) / 1000) }));
   return {
     prefill: {
@@ -44,6 +54,7 @@ export async function prefillFromPo(po: Pick<PurchaseOrder, 'id' | 'po_number' |
       // Usage per piece: what the order bought for its pieces (4 decimals, as typed elsewhere).
       mats: lines.map((it, i) => ({ name: itemLabel(it), unit: matUnit(it.unit), per_piece: pcs > 0 ? String(Math.round(n(it.quantity) / pcs * 10000) / 10000) : '', po_item_id: it.id, send_qty: String(Math.max(0, Math.round((fabric[i].received - fabric[i].carried) * 1000) / 1000)) })),
       fabric,
+      together: designs > 1 ? { designs, pieces: n(po.for_pieces) || null } : null,
     },
     error: null,
   };

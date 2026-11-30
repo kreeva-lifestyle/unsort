@@ -3,7 +3,9 @@
 // type and PO date are shown but locked — they stay as raised. A save refused
 // for the vendor (not in Contacts, or no phone) says so right at the vendor
 // box and opens "Add new vendor" there. Split out of POForm so that file
-// stays under the 200-line limit; the form owns the state.
+// stays under the 200-line limit; the form owns the state. "For how many
+// pcs" is one count for all the order's designs together (owner, 30 Nov
+// 2026); with more than one design the box says so.
 import { useEffect, useRef } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
@@ -15,7 +17,7 @@ import type { PurchaseOrderType } from '../../types/database';
 
 type Vendor = { id: string | null; name: string; phone: string };
 
-export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, addSignal, poType, onType, poDate, onPoDate, expectedDate, onExpected, paymentTerms, onTerms, forPieces, onPieces, lumpSum, onLumpSum, piecesMissing, addToast }: {
+export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, addSignal, poType, onType, poDate, onPoDate, expectedDate, onExpected, paymentTerms, onTerms, forPieces, onPieces, lumpSum, onLumpSum, piecesMissing, designs, addToast }: {
   amend: boolean; editing: boolean;
   vendor: Vendor; onPickVendor: (v: Vendor) => void;
   /** Why the last save was refused for the vendor ('' when it was not); how often that happened (the box scrolls into view);
@@ -29,6 +31,8 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
   lumpSum: boolean; onLumpSum: (v: boolean) => void;
   /** Save was tried without the piece count: the box shows red. */
   piecesMissing: boolean;
+  /** How many designs the order's lines carry: the count is for all of them together. */
+  designs: number;
   addToast: (m: string, t?: string) => void;
 }) {
   const vendorRef = useRef<HTMLDivElement>(null);
@@ -73,7 +77,7 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
         </div>
         <input value={forPieces} onChange={e => onPieces(e.target.value.replace(/\D/g, ''))} onKeyDown={e => numericKeyDown(e)} inputMode="numeric" placeholder={lumpSum ? 'optional for a lump sum' : 'e.g. 120'} aria-label="For how many pieces" required={!lumpSum}
           style={{ ...S.fInput, fontFamily: T.mono, borderColor: piecesMissing ? 'oklch(0.63 0.22 25 / .5)' : undefined }} />
-        <div style={{ fontSize: 10, color: T.tx3, marginTop: 3 }}>{lumpSum ? 'lump sum — priced as a whole; ' : ''}not shown on the shared or printed PO</div>
+        <div style={{ fontSize: 10, color: T.tx3, marginTop: 3 }}>{[lumpSum && 'lump sum — priced as a whole', designs > 1 && (designs === 2 ? 'for both designs together' : `for all ${designs} designs together`), 'not shown on the shared or printed PO'].filter(Boolean).join('; ')}</div>
       </div>
     </div>
   );
