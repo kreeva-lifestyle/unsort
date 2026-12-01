@@ -11,6 +11,8 @@ import { exportName } from '../../lib/exportName';
 import { friendlyError } from '../../lib/friendlyError';
 import { itemLabel } from './poItemLabel';
 import { dayText } from '../../lib/urgency';
+import { loadLogo, drawLogo } from '../../lib/brandLogo';
+import { poRulesLayout, drawPoRules } from './poRules';
 
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (d: string | null | undefined) => d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -22,7 +24,8 @@ const trunc = (ctx: CanvasRenderingContext2D, s: string, max: number) => {
   return t + '…';
 };
 
-export function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], opts: PoDocOptions = {}): Promise<Blob> {
+export async function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], opts: PoDocOptions = {}): Promise<Blob> {
+  await loadLogo();
   const rates = opts.rates === true;
   const items = docLines(allItems);
   const S = 2;            // supersample for crisp text
@@ -32,7 +35,8 @@ export function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], 
   const totalRows = [
     Number(po.discount_amount) > 0, Number(po.tax_amount) > 0, Number(po.other_charges) > 0, Number(po.round_off) !== 0,
   ].filter(Boolean).length + 1; // + subtotal (grand drawn separately)
-  const H = 150 + 96 + 34 + items.length * rowH + (rates ? 24 + totalRows * 24 + 44 : 0) + 40 + PAD;
+  const rules = poRulesLayout(W - PAD * 2);
+  const H = 150 + 96 + 34 + items.length * rowH + (rates ? 24 + totalRows * 24 + 44 : 0) + rules.h + 16 + 40 + PAD;
 
   const c = document.createElement('canvas');
   c.width = W * S; c.height = H * S;
@@ -42,12 +46,13 @@ export function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], 
   ctx.textBaseline = 'alphabetic';
 
   let y = PAD + 20;
-  // Header
+  // Header: the logo with the document's name beside it (the name in text when the logo could not load).
+  const lw = drawLogo(ctx, PAD, PAD - 8, 62), tx = lw ? PAD + lw + 14 : PAD;
   ctx.fillStyle = '#111827'; ctx.font = `700 26px ${SANS}`; ctx.textAlign = 'left';
-  ctx.fillText('Arya Designs', PAD, y);
-  ctx.fillStyle = '#6B7280'; ctx.font = `400 12px ${SANS}`;
-  ctx.fillText('Purchase Order', PAD, y + 18);
-  if (po.is_urgent) { ctx.fillStyle = '#B91C1C'; ctx.font = `700 12px ${SANS}`; ctx.fillText(`URGENT${po.urgent_by ? ` — needed by ${dayText(po.urgent_by)}` : ''}`, PAD, y + 40); }
+  if (!lw) ctx.fillText('Arya Designs', PAD, y);
+  ctx.fillStyle = lw ? '#111827' : '#6B7280'; ctx.font = lw ? `700 16px ${SANS}` : `400 12px ${SANS}`;
+  ctx.fillText('Purchase Order', tx, lw ? y - 2 : y + 18);
+  if (po.is_urgent) { ctx.fillStyle = '#B91C1C'; ctx.font = `700 12px ${SANS}`; ctx.fillText(`URGENT${po.urgent_by ? ` — needed by ${dayText(po.urgent_by)}` : ''}`, tx, lw ? y + 18 : y + 40); }
   ctx.textAlign = 'right'; ctx.fillStyle = '#111827'; ctx.font = `700 18px ${SANS}`;
   ctx.fillText(`PO #${po.po_number}${po.revision > 1 ? ` · Rev ${po.revision}` : ''}`, W - PAD, y);
   ctx.fillStyle = '#6B7280'; ctx.font = `400 12px ${SANS}`;
@@ -132,6 +137,8 @@ export function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], 
     y += 6;
     line('Grand Total', '₹' + inr(po.grand_total), true);
   }
+  // The vendor's two rules, in Hindi (poRules).
+  drawPoRules(ctx, PAD, y + 4, W - PAD * 2, rules);
 
   // Footer
   ctx.textAlign = 'left'; ctx.fillStyle = '#9CA3AF'; ctx.font = `400 10px ${SANS}`;

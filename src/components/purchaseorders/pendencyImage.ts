@@ -11,6 +11,7 @@ import { itemLabel } from './poItemLabel';
 import { exportName } from '../../lib/exportName';
 import { friendlyError } from '../../lib/friendlyError';
 import { PO_STATUS_LABELS } from '../../types/database';
+import { loadLogo, drawLogo } from '../../lib/brandLogo';
 
 const SANS = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -30,7 +31,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 const W = 720, PAD = 36, ROW = 24, HEAD = 34, POHEAD = 34, POFOOT = 22, GAP = 12;
 const blockH = (p: PendencyPo) => POHEAD + HEAD + p.items.length * ROW + POFOOT + GAP;
 
-export function renderPendencyImage(r: PendencyReport, opts: PendencyDocOptions = {}): Promise<Blob> {
+export async function renderPendencyImage(r: PendencyReport, opts: PendencyDocOptions = {}): Promise<Blob> {
+  await loadLogo();
   const rates = opts.rates === true;
   const S = 2;
   const hasSku = r.pos.some(p => p.items.some(it => it.sku));
@@ -42,11 +44,12 @@ export function renderPendencyImage(r: PendencyReport, opts: PendencyDocOptions 
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic';
 
-  // Header
+  // Header: the logo with the report's name beside it (the name in text when the logo could not load).
   let y = PAD + 20;
+  const lw = drawLogo(ctx, PAD, PAD - 6, 54), tx = lw ? PAD + lw + 12 : PAD;
   ctx.fillStyle = '#111827'; ctx.font = `700 24px ${SANS}`; ctx.textAlign = 'left';
-  ctx.fillText('Arya Designs', PAD, y);
-  ctx.fillStyle = '#6B7280'; ctx.font = `400 12px ${SANS}`; ctx.fillText('Pending Orders', PAD, y + 18);
+  if (!lw) ctx.fillText('Arya Designs', PAD, y);
+  ctx.fillStyle = lw ? '#111827' : '#6B7280'; ctx.font = lw ? `700 15px ${SANS}` : `400 12px ${SANS}`; ctx.fillText('Pending Orders', tx, lw ? y + 4 : y + 18);
   ctx.textAlign = 'right'; ctx.fillStyle = '#111827'; ctx.font = `700 16px ${SANS}`;
   ctx.fillText(trunc(ctx, r.vendor, 300), W - PAD, y);
   ctx.fillStyle = '#6B7280'; ctx.font = `400 11px ${SANS}`;
