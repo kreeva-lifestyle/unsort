@@ -10,6 +10,8 @@ import { docTitle } from '../../lib/exportName';
 import { escHtml as escHtmlShared } from '../../lib/escape';
 import { itemLabel } from './poItemLabel';
 import { dayText } from '../../lib/urgency';
+import { logoHtml } from '../../lib/brandLogo';
+import { poRulesHtml, HINDI_FONTS, hindiFontFaces } from './poRules';
 
 const escHtml = escHtmlShared;
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -71,10 +73,13 @@ export function buildPoPdf(po: PurchaseOrder, allItems: PurchaseOrderItem[], opt
   .totals td{border:none;padding:3px 8px}
   .totals .grand td{border-top:2px solid #111;font-weight:700;font-size:14px;padding-top:6px}
   .foot{margin-top:16px;font-size:10px;color:#666;line-height:1.5}
+  ${hindiFontFaces()}
+  .rules{margin:14px 0;border:1.5px solid #111;border-radius:6px;padding:8px 12px;background:#FFFBEB;font-family:${HINDI_FONTS};font-size:13px;line-height:1.6}
+  .rules ol{margin:2px 0 0 20px;padding:0}
   @media print{body{padding:0}}
 </style></head><body>
   <div class="head">
-    <div><h1>Arya Designs</h1><div class="sub">Purchase Order</div></div>
+    <div>${logoHtml(58)}<div class="sub" style="font-size:11px;font-weight:700;color:#333">Purchase Order</div></div>
     <div class="doc">
       <div class="num">PO #${escHtml(po.po_number)}${po.revision > 1 ? ` · Rev ${escHtml(po.revision)}` : ''}</div>
       ${po.is_urgent ? `<div class="sub" style="color:#B91C1C;font-weight:700">URGENT${po.urgent_by ? ` — needed by ${escHtml(dayText(po.urgent_by))}` : ''}</div>` : ''}
@@ -100,6 +105,7 @@ export function buildPoPdf(po: PurchaseOrder, allItems: PurchaseOrderItem[], opt
     <tbody>${rows}</tbody>
   </table>
   ${rates ? `<div class="totals"><table>${totalRows}<tr class="grand"><td>Grand Total</td><td class="r">₹${inr(po.grand_total)}</td></tr></table></div>` : ''}
+  ${poRulesHtml()}
   ${po.notes ? `<div class="foot"><strong>Notes:</strong> ${escHtml(po.notes)}</div>` : ''}
   <div class="foot">This is a computer-generated purchase order and does not require a signature.</div>
 </body></html>`;

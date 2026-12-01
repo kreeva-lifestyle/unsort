@@ -8,6 +8,7 @@ import { ASSUMED_LEAD_DAYS } from './poDue';
 import { PO_STATUS_LABELS } from '../../types/database';
 import type { PendencyReport, PendencyPo } from './pendencyData';
 import { itemLabel } from './poItemLabel';
+import { logoHtml } from '../../lib/brandLogo';
 
 export interface PendencyDocOptions { rates?: boolean }
 
@@ -77,7 +78,7 @@ export function buildPendencyHtml(r: PendencyReport, opts: PendencyDocOptions = 
   @media print{body{padding:0}}
 </style></head><body>
   <div class="head">
-    <div><h1>Arya Designs</h1><div class="sub">Pending Orders</div></div>
+    <div>${logoHtml(54)}<div class="sub" style="font-size:11px;font-weight:700;color:#333">Pending Orders</div></div>
     <div class="doc"><div class="vendor">${escHtml(r.vendor)}</div>${r.phone ? `<div class="sub">${escHtml(r.phone)}</div>` : ''}<div class="sub">as on ${fmtDate(r.generated)}</div></div>
   </div>
   ${summary}

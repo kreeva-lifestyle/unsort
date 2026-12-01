@@ -5,6 +5,7 @@
 // only when asked (admin/manager switch). Every value goes through escHtml.
 import { escHtml } from '../../lib/escape';
 import { docTitle } from '../../lib/exportName';
+import { logoHtml } from '../../lib/brandLogo';
 import { fmtDate, mixedQty, qty, inr } from './jobworkModel';
 import type { ReceivedRow, JobProgress } from './jobworkReceived';
 
@@ -76,7 +77,7 @@ export function buildReceivedPdf(d: ReceivedDoc): string {
   @media print{body{padding:0}}
 </style></head><body>
   <div class="head">
-    <div><h1>Arya Designs</h1><div class="sub0">Jobwork — received</div></div>
+    <div>${logoHtml(54)}<div class="sub0" style="font-weight:700;color:#333">Jobwork — received</div></div>
     <div class="doc"><div class="num">${escHtml(fmtDate(d.date))}</div><div class="sub0">${escHtml(d.vendor ?? 'All jobworkers')}</div></div>
   </div>
   <div class="sum"><div class="big">${escHtml(totalLine(d.rows))}${grand}</div>

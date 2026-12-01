@@ -10,6 +10,7 @@ import { renderReceivedOn } from './receivedImage';
 import type { ReceivedDoc } from './receivedPdf';
 import { loadVendorOpen } from './jobworkApi';
 import type { JobDetail } from './jobworkModel';
+import { loadLogo } from '../../lib/brandLogo';
 
 type Toast = (m: string, t?: string) => void;
 
@@ -36,6 +37,7 @@ export async function shareJob(d: JobDetail, money: boolean, photoUrl: string | 
     // The SKU's Dropbox thumbnail first, the costing sheet's photo after.
     const thumb = await skuThumbUrl(d.job.sku);
     const photo = (thumb ? await loadForCanvas(thumb) : null) ?? (photoUrl ? await loadForCanvas(photoUrl) : null);
+    await loadLogo();
     blob = await toBlob(renderJobStatement(d, money, photo));
   } catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); return; }
   await send(blob, exportName('Jobwork', [`JW${d.job.jw_number}`, d.job.sku], 'jpg'), `Jobwork JW #${d.job.jw_number} — ${d.job.sku}`, addToast);
@@ -49,6 +51,7 @@ export async function shareVendor(vendor: string, money: boolean, addToast: Toas
   try {
     // One small thumbnail per job (cached, 256px) — a missing one leaves its box out.
     const photos = await Promise.all(details.map(async d => { const u = await skuThumbUrl(d.job.sku); return u ? loadForCanvas(u) : null; }));
+    await loadLogo();
     blob = await toBlob(renderVendorStatement(vendor, details, money, photos));
   }
   catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); return; }
@@ -61,6 +64,7 @@ export async function shareReceived(d: Omit<ReceivedDoc, 'photos'>, addToast: To
   try {
     const skus = [...new Set(d.rows.map(r => r.job?.sku).filter((x): x is string => !!x))];
     const imgs = await Promise.all(skus.map(async s => { const u = await skuThumbUrl(s); return [s, u ? await loadForCanvas(u) : null] as const; }));
+    await loadLogo();
     blob = await toBlob(renderReceivedOn({ ...d, photos: Object.fromEntries(imgs) }));
   } catch (e) { addToast(friendlyError(e, 'Could not build the image'), 'error'); return; }
   await send(blob, exportName('Jobwork-Received', [d.date, d.vendor ?? 'All'], 'jpg'), `Jobwork received ${d.date}${d.vendor ? ` — ${d.vendor}` : ''}`, addToast);

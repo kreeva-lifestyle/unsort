@@ -5,6 +5,7 @@
 // shared from there. Every interpolated value goes through escHtml.
 import { escHtml as e } from '../../lib/escape';
 import { closingLabel, dayLabel, inr, type Statement } from './statementData';
+import { logoHtml } from '../../lib/brandLogo';
 
 export function statementPdfHtml(customer: string, st: Statement): string {
   const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -41,7 +42,7 @@ export function statementPdfHtml(customer: string, st: Statement): string {
     @media print{body{padding:0}@page{margin:12mm} tr{break-inside:avoid}}
   </style></head><body>
     <header><div><div class="k">Statement of account</div><h1>${e(customer)}</h1><div class="dim">${e(period)}</div></div>
-      <div class="r"><div class="dim">Generated</div><b>${e(today)}</b></div></header>
+      <div class="r"><div style="display:flex;justify-content:flex-end;margin-bottom:6px">${logoHtml(52)}</div><div class="dim">Generated</div><b>${e(today)}</b></div></header>
     <div class="hero"><div><div class="k">${e(close)}</div><div class="v m ${due ? 'red' : 'g'}">${e(inr(Math.abs(st.closing)))}</div></div>
       <div class="dim r">${e(st.open.length ? `${st.open.length} bill${st.open.length === 1 ? '' : 's'} open today` : 'No bill open today')}</div></div>
     <div class="sum">

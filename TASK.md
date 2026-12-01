@@ -390,6 +390,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
+  cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
+  off for now: stickers and labels (too small), the vendor catalogs and rate
+  cards (their own design), the stock reports and the tailor's size sheet
+  (fitted to one page). Say which of these should get it too.
 - **Purchase orders: what is left after the changes of 27 Nov.** Built and
   live: late after 5 days, Cancel asks a reason, vendor must be in Contacts
   with a phone, Save and approve, forms no longer close on a tap outside,

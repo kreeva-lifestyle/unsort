@@ -9,6 +9,7 @@ import type { CostingProduct } from './costingModel';
 import { isImage } from './attachmentsStore';
 import { exportName } from '../../../lib/exportName';
 import { renderCostingImage, type LoadedImages } from './costingImage';
+import { loadLogo } from '../../../lib/brandLogo';
 
 const LOAD_MS = 20_000;
 
@@ -42,6 +43,7 @@ export async function shareCostingImage(p: CostingProduct, addToast: (m: string,
   try {
     const { imgs, missing } = await loadCostingImages(p);
     if (missing) addToast(`${missing} photo${missing === 1 ? '' : 's'} could not be loaded — shown as grey boxes`, 'error');
+    await loadLogo();
     blob = await toBlob(renderCostingImage(p, imgs));
   } catch { addToast('Could not build the costing image', 'error'); return; }
   const sku = p.sku.trim().toUpperCase();

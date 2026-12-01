@@ -4,6 +4,7 @@ import { escHtml as esc, escHtml } from '../../../lib/escape';
 import { money } from '../costing/costingModel';
 import type { PricedProduct, Projection } from './pricingModel';
 import type { Suggestion } from './suggestions';
+import { logoHtml } from '../../../lib/brandLogo';
 
 export function pricingSheetHtml(p: PricedProduct, pr: Projection, sugs: Suggestion[]): string {
   const b = pr.breakdown;
@@ -13,7 +14,7 @@ export function pricingSheetHtml(p: PricedProduct, pr: Projection, sugs: Suggest
   const date = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Price projection ${escHtml(p.sku)}</title>
 <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#222;padding:14mm;font-size:12px}h1{font-size:18px;margin-bottom:2px}.sub{color:#666;font-size:11px;margin-bottom:12px}table{width:100%;border-collapse:collapse;margin-bottom:12px}td{padding:6px 8px;border-bottom:1px solid #eee}td.r{text-align:right;font-family:ui-monospace,Menlo,monospace}tr.total td{font-weight:700;border-top:2px solid #222;border-bottom:none}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.box{border:1px solid #ddd;border-radius:6px;padding:10px}.box b{display:block;font-size:16px;margin-top:2px}.tag{display:inline-block;padding:2px 8px;border-radius:4px;background:#f2f2f2;font-size:11px}ul{padding-left:18px}li{margin-bottom:6px;line-height:1.4}.foot{margin-top:16px;font-size:10px;color:#888;text-align:center}@page{size:A4;margin:10mm}</style></head><body>
-<h1>Price projection — ${esc(p.sku)}</h1><div class="sub">${esc(p.category || 'No category')} · ${esc(date)} · <span class="tag">${esc(status)}</span></div>
+<div style="margin-bottom:8px">${logoHtml(46)}</div><h1>Price projection — ${esc(p.sku)}</h1><div class="sub">${esc(p.category || 'No category')} · ${esc(date)} · <span class="tag">${esc(status)}</span></div>
 <table><tbody>
 ${row('Fabric' + (b.fabricMeters ? ` (${b.fabricMeters} m)` : ''), money(b.fabric))}
 ${row('Material', money(b.material))}

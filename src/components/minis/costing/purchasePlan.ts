@@ -6,6 +6,7 @@
 // input.
 import { CostingComponent, purchasePlan, totalCost, sheetCost, num, PlanLine } from './costingModel';
 import { escHtml } from '../../../lib/escape';
+import { logoHtml } from '../../../lib/brandLogo';
 
 const esc = escHtml;
 
@@ -70,6 +71,7 @@ export function purchasePlanHtml(
   </style></head><body>
     <div class="head">
       <div>
+        <div style="margin-bottom:6px">${logoHtml(48)}</div>
         <h1>Purchase plan — ${esc(sku)}</h1>
         <div class="meta">For <b>${esc(String(pieces))} pcs</b> · ${esc(date)} · ${esc(String(suppliers.length))} supplier${suppliers.length === 1 ? '' : 's'} · Arya Designs</div>
       </div>

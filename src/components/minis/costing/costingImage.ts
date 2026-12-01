@@ -9,6 +9,7 @@ import {
   CostingProduct, CostingComponent, CostingAttachment, selectedSupplier, subCost, componentCost, sheetCost, totalCost, num,
 } from './costingModel';
 import { fileSize, isImage } from './attachmentsStore';
+import { drawLogo } from '../../../lib/brandLogo';
 
 export interface LoadedImages { product: HTMLImageElement | null; attachments: { a: CostingAttachment; img: HTMLImageElement | null }[] }
 
@@ -70,14 +71,15 @@ function draw(ctx: CanvasRenderingContext2D, p: CostingProduct, imgs: LoadedImag
   // ---- header: brand + SKU on the left, product photo on the right ----
   let y = PAD;
   const hasPhoto = !!p.image_url;
-  text('Arya Designs', PAD, y + 22, `700 24px ${SANS}`, '#111827');
-  text('Product costing', PAD, y + 40, `400 12px ${SANS}`, '#6B7280');
-  text(p.sku.trim().toUpperCase() || '—', PAD, y + 76, `700 22px ${MONO}`, '#111827');
+  // The logo (loaded by the caller with loadLogo; the name in text when it could not load).
+  if (dry || !drawLogo(ctx, PAD, y - 2, 36)) text('Arya Designs', PAD, y + 22, `700 24px ${SANS}`, '#111827');
+  text('Product costing', PAD, y + 50, `400 12px ${SANS}`, '#6B7280');
+  text(p.sku.trim().toUpperCase() || '—', PAD, y + 80, `700 22px ${MONO}`, '#111827');
   const date = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   const lines = p.components.reduce((t, c) => t + c.subs.length, 0);
-  text([p.category?.trim(), date, `${p.components.length} component${p.components.length === 1 ? '' : 's'} · ${lines} line${lines === 1 ? '' : 's'}`].filter(Boolean).join('  ·  '), PAD, y + 96, `400 12px ${SANS}`, '#6B7280');
+  text([p.category?.trim(), date, `${p.components.length} component${p.components.length === 1 ? '' : 's'} · ${lines} line${lines === 1 ? '' : 's'}`].filter(Boolean).join('  ·  '), PAD, y + 100, `400 12px ${SANS}`, '#6B7280');
   if (hasPhoto) photoBox(imgs.product, R - PHOTO, y, PHOTO, PHOTO, 'photo unavailable');
-  y += Math.max(104, hasPhoto ? PHOTO : 0) + 14;
+  y += Math.max(108, hasPhoto ? PHOTO : 0) + 14;
   hline(y, '#111827', 2);
 
   // ---- components ----

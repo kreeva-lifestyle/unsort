@@ -6,6 +6,7 @@
 // can go to the jobworker's supervisor.
 import type { JobDetail } from './jobworkModel';
 import { materialBalances, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
+import { drawLogo } from '../../lib/brandLogo';
 
 const SANS = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 export const W = 760, PAD = 36, SS = 2;
@@ -44,10 +45,14 @@ export class Doc {
   }
 }
 
+/** The logo (loaded by the caller with loadLogo; the name in text when it could not load), the document's name under it. */
 export function head(doc: Doc, title: string, right: string, sub: string) {
-  doc.y += 22; doc.text('Arya Designs', PAD, 24, 700); doc.text(right, W - PAD, 16, 700, C.ink, 'right');
-  doc.y += 18; doc.text(title, PAD, 12, 400, C.mid); doc.text(sub, W - PAD, 12, 400, C.mid, 'right');
-  doc.y += 16; doc.rule(C.ink); doc.y += 8;
+  const top = doc.y;
+  doc.ops.push(ctx => { if (!drawLogo(ctx, PAD, top - 6, 52)) { ctx.font = `700 24px ${SANS}`; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText('Arya Designs', PAD, top + 22); } });
+  doc.y += 22; doc.text(right, W - PAD, 16, 700, C.ink, 'right');
+  doc.y += 18; doc.text(sub, W - PAD, 12, 400, C.mid, 'right');
+  doc.y += 20; doc.text(title, PAD, 12, 600, C.mid);
+  doc.y += 12; doc.rule(C.ink); doc.y += 8;
 }
 
 function piecesRow(doc: Doc, d: JobDetail) {

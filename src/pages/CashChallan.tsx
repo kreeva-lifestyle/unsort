@@ -959,7 +959,7 @@ export default function CashChallan({ active }: { active?: boolean } = {}) {
     const copy = (label: string, includeSignature: boolean) => `
       <section class="copy">
         <div class="copy-tag">${label}</div>
-        <div class="header"><h2 style="margin:0;font-size:15px">Arya Designs</h2><p style="color:#666;font-size:10px;margin:2px 0">${docType} #${escHtml(c.challan_number)} | ${dateStr}</p></div>
+        <div class="header"><img src="${window.location.origin}/arya-designs-logo-doc.png" alt="Arya Designs" style="height:40px;width:auto;display:block;margin:0 auto"><p style="color:#666;font-size:10px;margin:2px 0">${docType} #${escHtml(c.challan_number)} | ${dateStr}</p></div>
         <p style="margin:2px 0;font-size:11px"><strong>Customer:</strong> ${escHtml(c.customer_name)}</p>
         <table>
           <thead><tr><th>#</th><th>SKU</th><th class="right">Qty</th><th class="right">Price</th><th class="right">Disc.</th><th class="right">Total</th></tr></thead>
