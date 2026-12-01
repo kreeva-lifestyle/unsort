@@ -11,7 +11,7 @@ import { escHtml as escHtmlShared } from '../../lib/escape';
 import { itemLabel } from './poItemLabel';
 import { dayText } from '../../lib/urgency';
 import { logoHtml } from '../../lib/brandLogo';
-import { poRulesHtml, HINDI_FONTS } from './poRules';
+import { poRulesHtml, HINDI_FONTS, hindiFontFaces } from './poRules';
 
 const escHtml = escHtmlShared;
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -73,6 +73,7 @@ export function buildPoPdf(po: PurchaseOrder, allItems: PurchaseOrderItem[], opt
   .totals td{border:none;padding:3px 8px}
   .totals .grand td{border-top:2px solid #111;font-weight:700;font-size:14px;padding-top:6px}
   .foot{margin-top:16px;font-size:10px;color:#666;line-height:1.5}
+  ${hindiFontFaces()}
   .rules{margin:14px 0;border:1.5px solid #111;border-radius:6px;padding:8px 12px;background:#FFFBEB;font-family:${HINDI_FONTS};font-size:13px;line-height:1.6}
   .rules ol{margin:2px 0 0 20px;padding:0}
   @media print{body{padding:0}}

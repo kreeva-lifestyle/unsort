@@ -12,7 +12,7 @@ import { friendlyError } from '../../lib/friendlyError';
 import { itemLabel } from './poItemLabel';
 import { dayText } from '../../lib/urgency';
 import { loadLogo, drawLogo } from '../../lib/brandLogo';
-import { poRulesLayout, drawPoRules } from './poRules';
+import { poRulesLayout, drawPoRules, loadHindiFont } from './poRules';
 
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (d: string | null | undefined) => d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -25,7 +25,7 @@ const trunc = (ctx: CanvasRenderingContext2D, s: string, max: number) => {
 };
 
 export async function renderPoImage(po: PurchaseOrder, allItems: PurchaseOrderItem[], opts: PoDocOptions = {}): Promise<Blob> {
-  await loadLogo();
+  await Promise.all([loadLogo(), loadHindiFont()]);
   const rates = opts.rates === true;
   const items = docLines(allItems);
   const S = 2;            // supersample for crisp text

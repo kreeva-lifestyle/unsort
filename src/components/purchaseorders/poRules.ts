@@ -11,6 +11,20 @@ export const PO_RULES = [
 /** Devanagari fonts first, so phones, PCs and printers pick one that has the letters. */
 export const HINDI_FONTS = "'Noto Sans Devanagari','Nirmala UI','Mangal','Kohinoor Devanagari',sans-serif";
 
+// The bundled Noto Sans Devanagari (public/fonts, as the tailor sheet uses it), so the lines look the same everywhere.
+const fontUrl = (w: number) => `${window.location.origin}/fonts/noto-sans-devanagari-devanagari-${w}-normal.woff2`;
+/** @font-face rules for an HTML document (a cloud printer fetches the font from the site). */
+export const hindiFontFaces = (): string => [400, 700].map(w => `@font-face{font-family:'Noto Sans Devanagari';font-weight:${w};src:url(${fontUrl(w)}) format('woff2')}`).join('');
+let fontLoad: Promise<void> | null = null;
+/** Loads the font for a canvas picture; best effort — without it the phone's own Hindi font is used. */
+export function loadHindiFont(): Promise<void> {
+  if (!fontLoad) {
+    fontLoad = Promise.all([400, 700].map(w => new FontFace('Noto Sans Devanagari', `url(${fontUrl(w)})`, { weight: String(w) }).load().then(f => { document.fonts.add(f); })))
+      .then(() => undefined).catch(() => { fontLoad = null; });
+  }
+  return fontLoad;
+}
+
 /** The rules for the HTML document (its style: `.rules` in poPdf). */
 export const poRulesHtml = (): string =>
   `<div class="rules"><b>${PO_RULES_TITLE}</b><ol>${PO_RULES.map(r => `<li>${r}</li>`).join('')}</ol></div>`;
