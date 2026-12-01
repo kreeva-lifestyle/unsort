@@ -8,6 +8,7 @@ import {
   CostingProduct, CostingComponent, selectedSupplier, subCost, componentCost, sheetCost, totalCost, num,
 } from './costingModel';
 import { escHtml } from '../../../lib/escape';
+import { logoHtml } from '../../../lib/brandLogo';
 
 const esc = escHtml;
 
@@ -65,6 +66,7 @@ export function costingSheetHtml(p: CostingProduct): string {
   </style></head><body>
     <div class="head">
       <div>
+        <div style="margin-bottom:6px">${logoHtml(48)}</div>
         <h1>Product costing — ${esc(p.sku)}</h1>
         <div class="meta">${esc(date)} · ${esc(String(p.components.length))} component${p.components.length === 1 ? '' : 's'} · Arya Designs</div>
       </div>

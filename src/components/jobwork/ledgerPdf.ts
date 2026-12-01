@@ -8,6 +8,7 @@
 // the pieces statement alone. Every value goes through escHtml.
 import { escHtml } from '../../lib/escape';
 import { docTitle } from '../../lib/exportName';
+import { logoHtml } from '../../lib/brandLogo';
 import { fmtDate, inr, qty, per } from './jobworkModel';
 import { lineText, rateText, owed, isMoney, type Ledger, type Period, type WorkerAccount } from './jobworkLedger';
 
@@ -62,7 +63,7 @@ export function buildLedgerPdf(d: { account: WorkerAccount; period: Period; ledg
   @media print{body{padding:0}}
 </style></head><body>
   <div class="head">
-    <div><h1>Arya Designs</h1><div class="sub0">Jobworker statement</div></div>
+    <div>${logoHtml(54)}<div class="sub0" style="font-weight:700;color:#333">Jobworker statement</div></div>
     <div class="doc"><div class="num">${escHtml(a.worker_name)}</div><div class="sub0">${escHtml(range)}${a.worker_phone ? ` · ${escHtml(a.worker_phone)}` : ''}</div></div>
   </div>
   ${boxes}
