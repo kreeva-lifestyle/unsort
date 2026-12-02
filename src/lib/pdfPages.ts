@@ -24,8 +24,29 @@ if (typeof P.withResolvers !== 'function') {
 
 const MAX_PIXELS = 12_000_000; // iOS canvas ceiling, with room to spare
 
-/** Every page of `file` as a PNG at `dpi` (lower when a page would exceed the canvas limit). */
-export async function renderPdfPages(file: File, dpi = 300): Promise<PdfPageImage[]> {
+/** The printed part of a drawn page — the box round every non-white pixel, found on a quarter-size copy so a phone
+ *  scans 1/16 of the pixels — widened by `pad`; null for a blank page. */
+function inkBox(canvas: HTMLCanvasElement, pad: number): { x: number; y: number; w: number; h: number } | null {
+  const k = 4, sw = Math.ceil(canvas.width / k), sh = Math.ceil(canvas.height / k);
+  const small = document.createElement('canvas'); small.width = sw; small.height = sh;
+  const sc = small.getContext('2d'); if (!sc) return null;
+  sc.drawImage(canvas, 0, 0, sw, sh);
+  const px = sc.getImageData(0, 0, sw, sh).data;
+  let x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const i = (y * sw + x) * 4;
+    if (px[i] < 240 || px[i + 1] < 240 || px[i + 2] < 240) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  const X0 = Math.max(0, x0 * k - pad), Y0 = Math.max(0, y0 * k - pad);
+  const X1 = Math.min(canvas.width, (x1 + 1) * k + pad), Y1 = Math.min(canvas.height, (y1 + 1) * k + pad);
+  return { x: X0, y: Y0, w: X1 - X0, h: Y1 - Y0 };
+}
+
+/** Every page of `file` as a PNG at `dpi` (lower when a page would exceed the canvas limit). With `trim`, each page is
+ *  cut to its printed part (a label printed at the top of an A4 sheet comes out as just the label) and a blank page is
+ *  left out. */
+export async function renderPdfPages(file: File, dpi = 300, opts: { trim?: boolean } = {}): Promise<PdfPageImage[]> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -46,8 +67,15 @@ export async function renderPdfPages(file: File, dpi = 300): Promise<PdfPageImag
       let text = '';
       try { text = (await page.getTextContent()).items.map(it => ('str' in it ? it.str : '')).join(' '); }
       catch (e) { logSwallowed('pdf text', e); }
-      out.push({ dataUrl: canvas.toDataURL('image/png'), widthIn, heightIn, text });
       page.cleanup();
+      if (!opts.trim) { out.push({ dataUrl: canvas.toDataURL('image/png'), widthIn, heightIn, text }); continue; }
+      const box = inkBox(canvas, Math.round(fit * 0.06));
+      if (!box) continue;
+      const cut = document.createElement('canvas'); cut.width = box.w; cut.height = box.h;
+      const cctx = cut.getContext('2d');
+      if (!cctx) throw new Error('This device could not draw the label');
+      cctx.drawImage(canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+      out.push({ dataUrl: cut.toDataURL('image/png'), widthIn: box.w / fit, heightIn: box.h / fit, text });
     }
   } finally {
     await doc.destroy();
