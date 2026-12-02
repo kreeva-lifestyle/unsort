@@ -45,8 +45,9 @@ function inkBox(canvas: HTMLCanvasElement, pad: number): { x: number; y: number;
 
 /** Every page of `file` as a PNG at `dpi` (lower when a page would exceed the canvas limit). With `trim`, each page is
  *  cut to its printed part (a label printed at the top of an A4 sheet comes out as just the label) and a blank page is
- *  left out. */
-export async function renderPdfPages(file: File, dpi = 300, opts: { trim?: boolean } = {}): Promise<PdfPageImage[]> {
+ *  left out. `hide` (not global) paints over every line of the page's text it matches, before the cut — "Page 1 of 1"
+ *  under a sticker. */
+export async function renderPdfPages(file: File, dpi = 300, opts: { trim?: boolean; hide?: RegExp } = {}): Promise<PdfPageImage[]> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -65,8 +66,16 @@ export async function renderPdfPages(file: File, dpi = 300, opts: { trim?: boole
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
       let text = '';
-      try { text = (await page.getTextContent()).items.map(it => ('str' in it ? it.str : '')).join(' '); }
-      catch (e) { logSwallowed('pdf text', e); }
+      try {
+        const items = (await page.getTextContent()).items.flatMap(it => ('str' in it ? [it] : []));
+        text = items.map(it => it.str).join(' ');
+        for (const it of opts.hide ? items.filter(t => opts.hide?.test(t.str)) : []) {
+          // The line's box on the canvas: its baseline point, font height and width, with a little room round it.
+          const [, , c, d, e, f] = pdfjs.Util.transform(vp.transform, it.transform);
+          const h = Math.hypot(c, d), w = it.width * vp.scale, m = h * 0.3;
+          ctx.fillStyle = '#fff'; ctx.fillRect(e - m, f - h - m, w + 2 * m, h * 1.3 + 2 * m);
+        }
+      } catch (e) { logSwallowed('pdf text', e); }
       page.cleanup();
       if (!opts.trim) { out.push({ dataUrl: canvas.toDataURL('image/png'), widthIn, heightIn, text }); continue; }
       const box = inkBox(canvas, Math.round(fit * 0.06));
