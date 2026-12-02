@@ -14,6 +14,9 @@ import type { PdfPageImage } from '../../../lib/pdfPages';
 export const STICKER = { width: 4, height: 6 };
 const PAD = 0.1;
 
+/** Indya's "Page 1 of 1" under each sticker: painted out before the cut (owner, 2 Dec 2026: "remove page 1 of 1"). */
+export const PAGE_LINE = /^\s*Page\s+\d+\s+of\s+\d+\s*$/i;
+
 /** The order numbers on the stickers ("Order No : 2886571"), for the print title. */
 export const orderNos = (pages: PdfPageImage[]): string[] =>
   [...new Set(pages.map(p => (p.text.match(/Order\s*No\s*:?\s*(\d{4,})/i) || [])[1]).filter((n): n is string => !!n))];

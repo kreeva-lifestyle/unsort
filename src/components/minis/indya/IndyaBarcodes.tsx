@@ -16,7 +16,7 @@ import { docTitle, fileDate } from '../../../lib/exportName';
 import { renderPdfPages, type PdfPageImage } from '../../../lib/pdfPages';
 import { useModalLock } from '../../../hooks/useModalLock';
 import { useBackClose } from '../../../hooks/useBackClose';
-import { indyaStickersHtml, orderNos, looksIndya, STICKER } from './indyaBarcodeLabel';
+import { indyaStickersHtml, orderNos, looksIndya, STICKER, PAGE_LINE } from './indyaBarcodeLabel';
 
 const BLUE = { color: T.bl, border: '1px solid oklch(0.77 0.14 230 / .2)', background: 'oklch(0.77 0.14 230 / .06)' };
 const hidden = { position: 'absolute' as const, width: 0, height: 0, overflow: 'hidden' as const, opacity: 0 };
@@ -49,7 +49,7 @@ export default function IndyaBarcodes({ addToast, busy }: { addToast: (msg: stri
     for (const f of files) {
       try {
         let got: PdfPageImage[];
-        try { got = await renderPdfPages(f, 300, { trim: true }); }
+        try { got = await renderPdfPages(f, 300, { trim: true, hide: PAGE_LINE }); }
         catch { throw new Error(`${short(f.name)}: not a PDF that can be read`); }
         if (!got.length) throw new Error(`${short(f.name)}: no label found`);
         out.push(...got);
