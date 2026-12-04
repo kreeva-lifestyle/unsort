@@ -176,12 +176,12 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           </div>
           {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
           <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-              <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>
-              <span style={{ fontSize: 10, color: T.tx3 }}>unit · usage per {d.qty_unit === 'm' ? 'meter' : 'piece'}</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
+              <label style={{ ...S.fLabel, marginBottom: 0 }}>Material to give</label>
+              <span style={{ fontSize: 10, color: T.tx3 }}>how much 1 {d.qty_unit === 'm' ? 'meter' : 'piece'} uses — what you give is typed on Send out</span>
               {missing.length > 0 && edit && <button type="button" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
             </div>
-            <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} />
+            <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           </div>
           {field('Notes', false, <textarea value={d.notes} onChange={e => patch({ notes: e.target.value })} rows={2} placeholder="Design, colour, special instructions…"
             style={{ ...S.fInput, width: '100%', height: 'auto', minHeight: 60, resize: 'vertical', lineHeight: 1.5 }} />)}

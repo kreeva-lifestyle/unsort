@@ -390,6 +390,15 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Jobwork JW #67 has roll meters saved as "per piece".** Its 16 SLIM
+  GEORGETTE rows hold each roll's meters (1,559.5 m in all) where the form
+  wants what one piece uses, so Send out asks for 16,400 m and more.
+  Nothing is sent on it yet. You: open it → ⋯ More → Edit job, keep one row
+  with 7.8, save, then Send out 1559.5. Or tell Claude "fix 67".
+- **Jobwork: type the rolls on Send out?** Fabric goes out roll by roll,
+  but Send out takes one total per material. Say yes and each material gets
+  a place to type the rolls (82, 101, 127…): the app adds them up and keeps
+  the list on the send-out.
 - **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
   cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
   off for now: stickers and labels (too small), the vendor catalogs and rate
