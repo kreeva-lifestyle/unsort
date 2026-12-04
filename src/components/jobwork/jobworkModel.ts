@@ -1,7 +1,11 @@
 // Jobwork maths and labels — pure functions shared by the screens and the
 // share image. Pieces: ordered − OK − rejected + sent back for rework =
-// still with the jobworker. Material: sent − returned − (OK pcs × usage/pc)
-// = what the jobworker should still hold (negative = used more than planned).
+// still with the jobworker. Material: a job lists what is given, one row for
+// each TP / lot with its quantity; sent − returned − used = what the
+// jobworker should still hold. "Used" is OK pcs × usage/pc when a costing
+// sheet gave a usage (negative hold = used more than planned); a row that
+// only says its quantity is used up in step with the job (half the pieces
+// back OK = half of what they kept is used).
 import type { JobworkSummary, JobworkMaterial, JobworkEntry, JobworkPayment, JobworkQtyUnit } from '../../types/database';
 import { fileDate } from '../../lib/exportName';
 
@@ -77,13 +81,15 @@ export interface MaterialBalance {
   m: JobworkMaterial;
   sent: number;
   returned: number;
-  /** OK pcs × usage per piece; null when usage/pc is unknown. */
+  /** OK pcs × usage per piece; for a row with only a quantity, the OK share of the job taken of what they kept;
+   *  null when neither is known. */
   used: number | null;
   /** What the jobworker should still hold (sent − returned − used). */
   held: number;
 }
 
-export function materialBalances(d: Pick<JobDetail, 'materials' | 'entries'>, pcsOk: number): MaterialBalance[] {
+/** `pieces`: the job's quantity — a row that only says what was given is used up in step with it. */
+export function materialBalances(d: Pick<JobDetail, 'materials' | 'entries'>, pcsOk: number, pieces = 0): MaterialBalance[] {
   const sent = new Map<string, number>(), back = new Map<string, number>();
   for (const e of d.entries) for (const l of e.jobwork_entry_lines) {
     const map = e.kind === 'out' ? sent : back;
@@ -93,7 +99,7 @@ export function materialBalances(d: Pick<JobDetail, 'materials' | 'entries'>, pc
     .filter(m => !m.removed || sent.has(m.id) || back.has(m.id))
     .map(m => {
       const s = sent.get(m.id) ?? 0, r = back.get(m.id) ?? 0;
-      const used = m.per_piece == null ? null : n(m.per_piece) * pcsOk;
+      const used = m.per_piece != null ? n(m.per_piece) * pcsOk : m.qty != null && pieces > 0 ? (s - r) * Math.min(1, pcsOk / pieces) : null;
       return { m, sent: s, returned: r, used, held: s - r - (used ?? 0) };
     });
 }
@@ -114,12 +120,44 @@ export function timeline(d: Pick<JobDetail, 'entries' | 'payments'>): TimelineRo
   return rows.sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date)));
 }
 
-/** "30 m flute · 50 pcs lining" */
+/** Quantities added up per unit: "1592.5 m + 12 pcs" ('' when there is nothing to add). */
+export function totalByUnit(rows: { unit: string | null | undefined; qty: number }[]): string {
+  const by = new Map<string, number>();
+  for (const r of rows) if (r.qty) by.set(unitShort(r.unit), (by.get(unitShort(r.unit)) ?? 0) + r.qty);
+  return [...by].map(([u, v]) => `${qty(v)} ${u}`).join(' + ');
+}
+
+/** A material's rows (one per TP) added together — the job page, the receive sheet and the shared pictures show one
+ *  block per material. `items`: its rows, in the job's order. */
+export interface MaterialGroup { key: string; name: string; unit: string; rows: number; per_piece: number | null; sent: number; returned: number; used: number | null; held: number; items: MaterialBalance[] }
+export function groupBalances(rows: MaterialBalance[]): MaterialGroup[] {
+  const by = new Map<string, MaterialGroup>();
+  for (const b of rows) {
+    const key = `${b.m.name.trim().toLowerCase()}|${b.m.unit}`, g = by.get(key);
+    if (!g) by.set(key, { key, name: b.m.name, unit: b.m.unit, rows: 1, per_piece: b.m.per_piece, sent: b.sent, returned: b.returned, used: b.used, held: b.held, items: [b] });
+    else { g.rows += 1; g.per_piece = null; g.sent += b.sent; g.returned += b.returned; g.used = g.used == null || b.used == null ? null : g.used + b.used; g.held += b.held; g.items.push(b); }
+  }
+  return [...by.values()];
+}
+/** "16 TPs" for fabric rows, "3 lots" for anything else. */
+export const rowsWord = (rows: number, unit?: string | null): string => `${rows} ${unit === 'Meter' || unit === 'Yard' ? 'TP' : 'lot'}${rows === 1 ? '' : 's'}`;
+
+/** The lines of one movement added up per material: a material that moved as several rows (a row per TP) reads as one. */
+export function sumLines<L extends { name: string; unit?: string | null; qty: number }>(lines: L[]): (L & { rows: number })[] {
+  const by = new Map<string, L & { rows: number }>();
+  for (const l of lines) {
+    const k = `${l.name.trim().toLowerCase()}|${l.unit}`, g = by.get(k);
+    if (g) { g.qty += n(l.qty); g.rows += 1; } else by.set(k, { ...l, qty: n(l.qty), rows: 1 });
+  }
+  return [...by.values()];
+}
+/** " (16 TPs)" behind a material that moved as several rows; '' for one row. */
+export const rowsNote = (g: { rows: number; unit?: string | null }): string => (g.rows > 1 ? ` (${rowsWord(g.rows, g.unit)})` : '');
+
+/** "30 m flute · 50 pcs lining" — a material sent as several rows adds up: "1592.5 m SLIM GEORGETTE (16 TPs)". */
 export function linesText(lines: { material_id: string; qty: number }[], materials: JobworkMaterial[]): string {
-  return lines.map(l => {
-    const m = materials.find(x => x.id === l.material_id);
-    return `${qty(l.qty)} ${unitShort(m?.unit)} ${m?.name ?? 'material'}`;
-  }).join(' · ');
+  const named = lines.map(l => { const m = materials.find(x => x.id === l.material_id); return { name: m?.name ?? 'material', unit: m?.unit, qty: l.qty }; });
+  return sumLines(named).map(g => `${qty(g.qty)} ${unitShort(g.unit)} ${g.name}${rowsNote(g)}`).join(' · ');
 }
 export const unitShort = (u?: string | null): string =>
   ({ Meter: 'm', Pcs: 'pcs', Yard: 'yd', Kg: 'kg', Gram: 'g', Set: 'set' } as Record<string, string>)[u ?? ''] ?? (u || '');

@@ -66,7 +66,8 @@ export async function startFromPo(poId: string, d: JobDraft, mats: MaterialDraft
   const { data, error } = await supabase.rpc('start_jobwork_from_po', {
     p_po_id: poId,
     p_order: { ...d, pieces: num(d.pieces), rate: num(d.rate) ?? 0, expected_date: d.expected_date || null, job_date: d.job_date || null },
-    p_materials: mats.map(m => ({ id: null, name: m.name, unit: m.unit, per_piece: num(m.per_piece), po_item_id: m.po_item_id ?? null, send_qty: num(m.send_qty ?? '') ?? 0 })),
+    // A PO fabric says what goes with the job in send_qty (the server keeps it as the row's quantity); a row added by hand says it in qty.
+    p_materials: mats.map(m => ({ id: null, name: m.name, unit: m.unit, per_piece: num(m.per_piece), po_item_id: m.po_item_id ?? null, send_qty: num(m.send_qty ?? '') ?? 0, ...(m.po_item_id ? {} : { qty: num(m.qty ?? '') }) })),
     p_handover: handover,
   });
   return { id: (data as string | null) ?? null, error };
