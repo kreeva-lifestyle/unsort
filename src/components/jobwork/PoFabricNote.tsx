@@ -2,7 +2,7 @@
 // how much came, how much earlier jobs from it still hold — and how much goes
 // to the jobworker with this job (filled with what is free, editable). With
 // the switch off the job is created and the fabric goes out later from the
-// job page (Send out). Shown in the job form above "Material given". On a PO
+// job page (Send out). Shown in the job form above "Material to give". On a PO
 // for several designs it says why the pieces and usage per pc are blank.
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
