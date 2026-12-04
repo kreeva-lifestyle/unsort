@@ -4,7 +4,8 @@
 // for, with how much is still to come — so the right orders are picked off
 // the challan (owner's pick, 27 Nov 2026: the card only said "175 m to
 // come"). A tick opens each line with what is still to come filled in,
-// editable.
+// editable, beside the line's rate (POReceiveRate: checked against the
+// challan, or entered when the order has none).
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { itemLabel, lineNote } from './poItemLabel';
@@ -12,10 +13,11 @@ import { fmtQty, unitOf } from './poStats';
 import { shortDate } from './POHeaderInfo';
 import { STATUS_DOT } from './poSections';
 import type { PurchaseOrder, PurchaseOrderItem } from '../../types/database';
+import { Cap, RateBox, RateNote } from './POReceiveRate';
 
-export type Line = Pick<PurchaseOrderItem, 'id' | 'item_name' | 'fabric_code' | 'sku' | 'component' | 'unit' | 'quantity' | 'received_qty' | 'cancelled_at' | 'sort_order'>;
+export type Line = Pick<PurchaseOrderItem, 'id' | 'item_name' | 'fabric_code' | 'sku' | 'component' | 'unit' | 'quantity' | 'received_qty' | 'rate' | 'cancelled_at' | 'sort_order'>;
 export type OpenPo = Pick<PurchaseOrder, 'id' | 'po_number' | 'po_date' | 'status' | 'vendor_id' | 'vendor_name'> & { purchase_order_items: Line[] };
-export const CHALLAN_COLS = 'id, po_number, po_date, status, vendor_id, vendor_name, purchase_order_items(id, item_name, fabric_code, sku, component, unit, quantity, received_qty, cancelled_at, sort_order)';
+export const CHALLAN_COLS = 'id, po_number, po_date, status, vendor_id, vendor_name, purchase_order_items(id, item_name, fabric_code, sku, component, unit, quantity, received_qty, rate, cancelled_at, sort_order)';
 export const n = (v: unknown) => Number(v || 0);
 export const left = (l: Line) => Math.max(0, n(l.quantity) - n(l.received_qty));
 export const live = (po: OpenPo) => po.purchase_order_items.filter(l => !l.cancelled_at).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
@@ -23,13 +25,18 @@ export const live = (po: OpenPo) => po.purchase_order_items.filter(l => !l.cance
 const PREVIEW = 4;
 const clip: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-export default function POChallanOrders({ pos, ticked, qty, onTick, onQty, onEnter }: {
+export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onTick, onQty, onRate, onEnter }: {
   pos: OpenPo[];
   ticked: Set<string>;
   /** What arrived now, typed per line id. */
   qty: Record<string, string>;
+  /** The rate boxes, per line id (filled with the order's rate). */
+  rate: Record<string, string>;
+  /** Admin / manager: may correct a rate an order already has. */
+  canManage: boolean;
   onTick: (po: OpenPo) => void;
   onQty: (lineId: string, v: string) => void;
+  onRate: (lineId: string, v: string) => void;
   /** Enter in a quantity box confirms the receipt. */
   onEnter: () => void;
 }) {
@@ -62,14 +69,20 @@ export default function POChallanOrders({ pos, ticked, qty, onTick, onQty, onEnt
               {!on && due.length > PREVIEW && <div style={{ fontSize: 11, color: T.tx3, padding: '0 12px 8px 38px' }}>+{due.length - PREVIEW} more</div>}
             </label>
             {on && live(po).map(l => (
-              <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderTop: `1px solid ${T.bd}` }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              <div key={l.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px', padding: '8px 12px', borderTop: `1px solid ${T.bd}` }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                   <div style={{ fontSize: 13, color: T.tx, ...clip }}>{itemLabel(l)}</div>
                   {lineNote(l) && <div style={{ fontSize: 11, color: T.tx2, marginTop: 1, ...clip }}>{lineNote(l)}</div>}
                   <div style={{ fontSize: 10, color: T.tx3, fontFamily: T.mono, marginTop: 2 }}>Ordered {fmtQty(n(l.quantity))} {unitOf(l.unit)} · Received {fmtQty(n(l.received_qty))} · <span style={{ color: left(l) > 0 ? T.yl : T.gr }}>Remaining {fmtQty(left(l))}</span></div>
                 </div>
-                <input value={qty[l.id] ?? ''} onChange={e => onQty(l.id, e.target.value)} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') onEnter(); }}
-                  inputMode="decimal" placeholder="0" aria-label={`Received now — ${itemLabel(l)}`} style={{ ...S.fInput, width: 84, fontFamily: T.mono, textAlign: 'right' }} />
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginLeft: 'auto' }}>
+                  <RateBox label={itemLabel(l)} unit={l.unit} current={l.rate} value={rate[l.id] ?? ''} canManage={canManage} onChange={v => onRate(l.id, v)} onEnter={onEnter} />
+                  <Cap text="Arrived now">
+                    <input value={qty[l.id] ?? ''} onChange={e => onQty(l.id, e.target.value)} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') onEnter(); }}
+                      inputMode="decimal" placeholder="0" aria-label={`Received now — ${itemLabel(l)}`} style={{ ...S.fInput, width: 84, fontFamily: T.mono, textAlign: 'right' }} />
+                  </Cap>
+                </div>
+                <RateNote unit={l.unit} quantity={n(l.quantity)} current={l.rate} value={rate[l.id]} />
               </div>
             ))}
           </div>

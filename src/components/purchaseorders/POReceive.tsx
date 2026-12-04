@@ -1,12 +1,15 @@
 // Receive goods against a PO — the "payments" analog. Per line item shows
 // Ordered / Received / Remaining and an input for the qty arriving now
 // (defaults to remaining; over-receipt is ALLOWED — a 54 m order may deliver
-// 57 m, shown as "+N extra"). One shared challan no. + date + remarks →
+// 57 m, shown as "+N extra") beside the line's rate, to check against the
+// challan or to enter when the order has none (POReceiveRate). One shared
+// challan no. + date + remarks →
 // receive_po_items. A challan that covers other orders of the same vendor
 // moves to "Receive a challan" (POReceiveChallan) with the number typed.
-// Before writing we re-check the server's received totals: if another user
-// recorded a receipt while this modal was open, the pre-filled quantities are
-// stale and confirming would silently double the tally. A tap outside the
+// Before writing we re-check the server's received totals and rates: if
+// another user recorded a receipt (or a rate) while this modal was open, the
+// pre-filled numbers are stale and confirming would silently double the
+// tally. A tap outside the
 // sheet does not close it (what was typed would be lost).
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,13 +24,16 @@ import { useModalLock } from '../../hooks/useModalLock';
 import { itemLabel, lineNote } from './poItemLabel';
 import type { ChallanStart } from './POReceiveChallan';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
+import { Cap, RateBox, RateNote, rateChange, rateError, rateText, sameRate } from './POReceiveRate';
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const num = (s: string) => { const n = parseFloat(s); return isNaN(n) ? 0 : n; };
 
-export default function POReceive({ po, items: allItems, onClose, onReceived, onChallan, addToast }: {
+export default function POReceive({ po, items: allItems, canManage, onClose, onReceived, onChallan, addToast }: {
   po: PurchaseOrder;
   items: PurchaseOrderItem[];
+  /** Admin / manager: may correct a rate the order already has. */
+  canManage: boolean;
   onClose: () => void;
   onReceived: () => void;
   /** The challan covers other orders too: receive them together (everything typed so far goes along). */
@@ -42,6 +48,9 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
   const recvdOf = (it: PurchaseOrderItem) => liveRecvd[it.id] ?? Number(it.received_qty || 0);
   const remainingOf = (it: PurchaseOrderItem) => Math.max(0, Number(it.quantity) - recvdOf(it));
   const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(items.map(it => [it.id, String(Math.max(0, Number(it.quantity) - Number(it.received_qty || 0)))])));
+  // The order's rates (refreshed with the totals) and what is typed in each rate box, filled with them.
+  const [liveRate, setLiveRate] = useState<Record<string, number | null>>(() => Object.fromEntries(items.map(it => [it.id, it.rate ?? null])));
+  const [rate, setRate] = useState<Record<string, string>>(() => Object.fromEntries(items.map(it => [it.id, rateText(it.rate)])));
   const [date, setDate] = useState(localToday());
   const [remarks, setRemarks] = useState('');
   const [challan, setChallan] = useState('');
@@ -60,24 +69,32 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
   const submit = async () => {
     if (saving) return;
     setError('');
+    const wrong = items.find(it => rateError(rate[it.id]));
+    if (wrong) { setError(`${itemLabel(wrong)}: ${rateError(rate[wrong.id])}`); return; }
+    // A line goes along when something arrived on it, or its rate was entered / corrected.
     const receipts = items
-      .map(it => ({ it, q: num(qty[it.id] || '') }))
-      .filter(({ q }) => q > 0)
-      .map(({ it, q }) => ({ po_item_id: it.id, received_qty: q }));
-    if (receipts.length === 0) { setError('Enter a received quantity for at least one item'); return; }
+      .map(it => ({ it, q: num(qty[it.id] || ''), r: rateChange(rate[it.id], liveRate[it.id]) }))
+      .filter(({ q, r }) => q > 0 || r !== undefined)
+      .map(({ it, q, r }) => ({ po_item_id: it.id, received_qty: q, ...(r !== undefined ? { rate: r } : {}) }));
+    if (!receipts.some(r => r.received_qty > 0)) { setError('Enter a received quantity for at least one item'); return; }
     // Over-receipt is allowed — a 54 m order may deliver 57 m. No remaining cap.
     setSaving(true);
     // Stale-receipt guard: if someone else received against this PO while the
     // modal was open, the pre-filled "remaining" quantities would double-count.
     // Refresh the totals and make the user confirm against the fresh numbers.
     try {
-      const { data: fresh, error: fe } = await supabase.from('purchase_order_items').select('id, received_qty').eq('po_id', po.id);
+      const { data: fresh, error: fe } = await supabase.from('purchase_order_items').select('id, received_qty, rate').eq('po_id', po.id);
       if (fe) throw fe;
-      const freshMap = Object.fromEntries(((fresh as { id: string; received_qty: number }[] | null) || []).map(r => [r.id, Number(r.received_qty || 0)]));
-      const changed = items.some(it => (freshMap[it.id] ?? 0) !== recvdOf(it));
-      if (changed) {
+      const rows = (fresh as { id: string; received_qty: number; rate: number | null }[] | null) || [];
+      const freshMap = Object.fromEntries(rows.map(r => [r.id, Number(r.received_qty || 0)]));
+      const freshRate = Object.fromEntries(rows.map(r => [r.id, r.rate ?? null]));
+      const repriced = items.filter(it => !sameRate(freshRate[it.id], liveRate[it.id]));
+      if (repriced.length || items.some(it => (freshMap[it.id] ?? 0) !== recvdOf(it))) {
         setLiveRecvd(freshMap);
-        setError('Received totals just changed — someone else recorded a receipt on this PO. The numbers above are now up to date; review your quantities and confirm again.');
+        setLiveRate(freshRate);
+        // A line someone else priced shows that rate now, whatever was typed in its box.
+        setRate(m => ({ ...m, ...Object.fromEntries(repriced.map(it => [it.id, rateText(freshRate[it.id])])) }));
+        setError('This PO just changed — someone else recorded a receipt or a rate on it. The numbers above are now up to date; review them and confirm again.');
         setSaving(false);
         return;
       }
@@ -86,7 +103,7 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
       const p_receipts = receipts.map(r => ({ ...r, receipt_date: date || null, remarks: remarks.trim() || null, challan_no: challan.trim() || null }));
       const { error: e } = await supabase.rpc('receive_po_items', { p_po_id: po.id, p_receipts });
       if (e) throw e;
-      addToast('Receipt recorded', 'success');
+      addToast(receipts.some(r => 'rate' in r) ? 'Receipt recorded — rate saved on the order' : 'Receipt recorded', 'success');
       onReceived();
     } catch (e) { setError(friendlyError(e)); setSaving(false); return; }
     setSaving(false);
@@ -106,8 +123,8 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
               const recvd = recvdOf(it);
               const over = recvd - Number(it.quantity);
               return (
-                <div key={it.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: T.glass1, border: `1px solid ${T.bd}`, borderRadius: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                <div key={it.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 10px', alignItems: 'center', padding: '8px 10px', background: T.glass1, border: `1px solid ${T.bd}`, borderRadius: 8 }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemLabel(it)}</div>
                     {lineNote(it) && <div style={{ fontSize: 11, color: T.tx2, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lineNote(it)}</div>}
                     <div style={{ fontSize: 10, color: T.tx3, fontFamily: T.mono, marginTop: 2 }}>
@@ -116,14 +133,16 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
                         : <span style={{ color: rem <= 0 ? T.gr : T.yl }}>Remaining {rem}</span>}
                     </div>
                   </div>
-                  <input
-                    value={qty[it.id] ?? ''}
-                    onChange={e => setQty(m => ({ ...m, [it.id]: e.target.value }))}
-                    onKeyDown={e => numericKeyDown(e)}
-                    inputMode="decimal"
-                    placeholder="0"
-                    style={{ ...S.fInput, width: 80, fontFamily: T.mono, textAlign: 'right' }}
-                  />
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginLeft: 'auto' }}>
+                    <RateBox label={itemLabel(it)} unit={it.unit} current={liveRate[it.id]} value={rate[it.id] ?? ''} canManage={canManage}
+                      onChange={v => setRate(m => ({ ...m, [it.id]: v }))} onEnter={submit} />
+                    <Cap text="Arrived now">
+                      <input value={qty[it.id] ?? ''} onChange={e => setQty(m => ({ ...m, [it.id]: e.target.value }))}
+                        onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') submit(); }} inputMode="decimal" placeholder="0"
+                        aria-label={`Arrived now — ${itemLabel(it)}`} style={{ ...S.fInput, width: 80, fontFamily: T.mono, textAlign: 'right' }} />
+                    </Cap>
+                  </div>
+                  <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} />
                 </div>
               );
             })}
@@ -134,7 +153,7 @@ export default function POReceive({ po, items: allItems, onClose, onReceived, on
             <div><label style={S.fLabel}>Remarks</label><input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Optional" style={S.fInput} /></div>
           </div>
           <ChallanSeenNote no={challan} seen={seen} />
-          <button type="button" onClick={() => onChallan({ challanNo: challan.trim(), date, remarks, qty, recvd: Object.fromEntries(items.map(it => [it.id, recvdOf(it)])) })} className="touch44"
+          <button type="button" onClick={() => onChallan({ challanNo: challan.trim(), date, remarks, qty, rate, recvd: Object.fromEntries(items.map(it => [it.id, recvdOf(it)])) })} className="touch44"
             style={{ border: 'none', background: 'none', color: T.ac2, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '8px 0 0', textAlign: 'left' }}>
             This challan has other orders from {po.vendor_name} too? Receive them together →
           </button>

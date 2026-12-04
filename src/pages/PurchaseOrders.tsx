@@ -146,11 +146,11 @@ export default function PurchaseOrders({ active }: { active?: boolean } = {}) {
 
       {pendency && <PendencyReport vendor={pendency.vendor} onClose={() => setPendency(null)} addToast={addToast} />}
 
-      {receiving && <POReceive po={receiving.po} items={receiving.items} onClose={() => setReceiving(null)}
+      {receiving && <POReceive po={receiving.po} items={receiving.items} canManage={canManage} onClose={() => setReceiving(null)}
         onReceived={() => { setReceiving(null); refreshDetail(); }} addToast={addToast}
         onChallan={init => { setChallan({ vendor: { id: receiving.po.vendor_id, name: receiving.po.vendor_name }, poId: receiving.po.id, init }); setReceiving(null); }} />}
 
-      {challan && <POReceiveChallan vendor={challan.vendor} poId={challan.poId} init={challan.init} onClose={() => setChallan(null)} addToast={addToast}
+      {challan && <POReceiveChallan vendor={challan.vendor} poId={challan.poId} init={challan.init} canManage={canManage} onClose={() => setChallan(null)} addToast={addToast}
         onReceived={() => { setChallan(null); bumpData(); if (detail) refreshDetail(); else fetchPos(true); }} />}
 
       {printData && <POPrintOverlay po={printData.po} items={printData.items} canManage={canManage} onClose={() => setPrintData(null)} addToast={addToast}

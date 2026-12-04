@@ -6,7 +6,7 @@ done (built, merged, deployed and checked, or done or decided by the
 owner), its entry is deleted in the same change. The rules are in
 `CLAUDE.md` → "Pending work — TASK.md".
 
-Last checked: 28 Nov 2026.
+Last checked: 4 Dec 2026.
 
 ## SuratMandi store — before it opens
 
@@ -280,6 +280,15 @@ the recommendation; once decided, Claude builds it.
 The entries before Q3 are small ones about tags and photos (most from the
 tags research report of 13 Nov, "Scrape mapping to Playbook taxonomy").
 
+- **Deleted designs come back on the next website import.** The 271 designs
+  deleted on 3–4 Dec (32 series) came from supplier websites. "Import from
+  website" only skips what is still in Playbook, so a repeat import of
+  those sites would add them again. Say yes and the import will also leave
+  out anything that was deleted.
+- **Photos of the deleted designs are still stored.** About 1,500 photo
+  files of those 271 designs sit in Playbook's storage. Nothing shows them,
+  they only take space. Say yes and Claude builds a small clean-up for
+  photos of deleted products.
 - **121 products wait for a category** ("Missing: Category"): Anarkali 96,
   Kurta Set 23, Gown 1, Indo-Western 1 — categories taken off the list.
   Settings → Tags → Categories → **Waiting for a category**: tap each and
@@ -394,6 +403,10 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   of each TP and add up to 1,559.5 m; you said the lot is 1,592.50 m. Open
   it → ⋯ More → Edit job, correct the rows (or add the missing TP) until the
   total at the end reads 1592.5, save, then Send out: it comes filled in.
+- **Old purchase orders without a rate.** The rate can now be typed while
+  receiving. But 104 of the 111 finished orders have a line with no rate,
+  and a finished order cannot be changed. Say yes and finished orders get
+  an "Add rate" for their empty lines (only that, nothing else changes).
 - **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
   cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
   off for now: stickers and labels (too small), the vendor catalogs and rate
