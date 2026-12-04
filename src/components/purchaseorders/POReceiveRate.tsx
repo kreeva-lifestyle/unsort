@@ -1,0 +1,82 @@
+// The rate beside "arrived now" on the two receive sheets (owner, 2 Dec 2026:
+// "while receiving show or edit rate option so a user can check or if empty
+// user can enter rate"). Orders are often raised before the price is known —
+// the rate first shows up on the vendor's challan. The box comes filled with
+// the order's rate, so it can be checked against the challan. A line without
+// a rate takes one from anyone who may receive; a rate the order already
+// carries is plain text for everyone except an admin or manager, who can
+// correct it (receive_po_items holds the same rule and writes the change to
+// the order's history). Nothing is sent unless the number changed.
+import { T, S } from '../../lib/theme';
+import { numericKeyDown } from '../../lib/numericInput';
+import { fmtQty, unitOf } from './poStats';
+
+type Rate = number | null | undefined;
+const MAX = 99999999.99;
+const typedNo = (s: string | undefined) => ((s ?? '').trim() === '' ? null : Number(s));
+const round2 = (v: number) => Math.round(v * 100) / 100;
+const rupees = (v: number) => '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** A line's rate as its box shows it ('' = the order has none). */
+export const rateText = (current: Rate): string => (current == null ? '' : String(Number(current)));
+export const sameRate = (a: Rate, b: Rate): boolean => (a == null ? null : Number(a)) === (b == null ? null : Number(b));
+
+/** The rate to send for a line: the typed number when it differs from the order's (a line without a rate: only
+ *  above 0), else nothing — the server then leaves the rate alone. */
+export function rateChange(typed: string | undefined, current: Rate): number | undefined {
+  const v = typedNo(typed);
+  if (v == null || !Number.isFinite(v) || v < 0 || v > MAX) return undefined;
+  const r = round2(v);
+  if (current == null) return r > 0 ? r : undefined;
+  return r === round2(Number(current)) ? undefined : r;
+}
+/** Why a typed rate cannot be saved ('' = fine). */
+export function rateError(typed: string | undefined): string {
+  const v = typedNo(typed);
+  if (v == null) return '';
+  if (!Number.isFinite(v)) return 'the rate must be a number';
+  if (v < 0) return 'the rate cannot be negative';
+  return v > MAX ? 'that rate is too large — check it' : '';
+}
+
+/** A small caption over a box, so the rate and the quantity are told apart. */
+export function Cap({ text, children }: { text: string; children: React.ReactNode }) {
+  return <label style={{ display: 'block' }}><span style={{ display: 'block', fontSize: 10, color: T.tx3, marginBottom: 3, textAlign: 'right', whiteSpace: 'nowrap' }}>{text}</span>{children}</label>;
+}
+
+export function RateBox({ label, unit, current, value, onChange, canManage, onEnter }: {
+  /** The line, for screen readers. */
+  label: string;
+  unit: string | null | undefined;
+  /** The rate on the order now (null = none yet). */
+  current: Rate;
+  value: string;
+  onChange: (v: string) => void;
+  /** Admin / manager: may correct a rate the order already has. */
+  canManage: boolean;
+  onEnter?: () => void;
+}) {
+  const cap = `Rate ₹/${unitOf(unit)}`;
+  if (current != null && !canManage) return (
+    <Cap text={cap}><span style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: 36, minWidth: 64, fontFamily: T.mono, fontSize: 13, color: T.tx2 }}>{rupees(Number(current))}</span></Cap>
+  );
+  return (
+    <Cap text={cap}>
+      <input value={value} onChange={e => onChange(e.target.value)} inputMode="decimal" placeholder={current == null ? 'rate' : ''} aria-label={`Rate — ${label}`}
+        onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') onEnter?.(); }}
+        // A rate the order has is never cleared from here: an emptied box goes back to it.
+        onBlur={() => { if (current != null && value.trim() === '') onChange(rateText(current)); }}
+        style={{ ...S.fInput, width: 84, fontFamily: T.mono, textAlign: 'right' }} />
+    </Cap>
+  );
+}
+
+/** Under a line: what confirming does to the order's rate (nothing shown while it stays as it is). */
+export function RateNote({ unit, quantity, current, value }: { unit: string | null | undefined; quantity: number; current: Rate; value: string | undefined }) {
+  const bad = rateError(value), to = rateChange(value, current);
+  if (bad) return <div style={{ flex: '1 0 100%', fontSize: 11, color: T.re }}>{bad.charAt(0).toUpperCase() + bad.slice(1)}</div>;
+  if (to === undefined) return null;
+  const worth = `${fmtQty(quantity)} ${unitOf(unit)} ordered = ${rupees(round2(to * quantity))}`;
+  return current == null
+    ? <div style={{ flex: '1 0 100%', fontSize: 11, color: T.tx3 }}>Rate {rupees(to)} will be saved on the order · {worth}</div>
+    : <div style={{ flex: '1 0 100%', fontSize: 11, color: T.yl }}>Order rate {rupees(Number(current))} → {rupees(to)} · {worth}</div>;
+}
