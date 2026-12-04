@@ -5,6 +5,7 @@
 // migration 20261016090000_jobwork_auto_close.
 import { supabase } from '../../lib/supabase';
 import type { JobworkQtyUnit } from '../../types/database';
+import { sumLines } from './jobworkModel';
 
 export interface ReceivedRow {
   id: string; order_id: string; entry_date: string; pcs_ok: number; pcs_rejected: number;
@@ -31,7 +32,8 @@ export async function receivedOn(date: string): Promise<{ rows: ReceivedRow[]; n
   const rows = ((data ?? []) as unknown as RawRow[]).map(r => ({
     id: r.id, order_id: r.order_id, entry_date: r.entry_date, pcs_ok: Number(r.pcs_ok) || 0, pcs_rejected: Number(r.pcs_rejected) || 0,
     note: r.note, created_by: r.created_by, created_at: r.created_at, job: r.jobwork_orders,
-    lines: (r.jobwork_entry_lines ?? []).filter(l => Number(l.qty) > 0).map(l => ({ qty: Number(l.qty), name: l.jobwork_materials?.name ?? 'Material', unit: l.jobwork_materials?.unit ?? '' })),
+    // Leftover typed once for a material is saved against its rows (a row per TP): shown as the one quantity again.
+    lines: sumLines((r.jobwork_entry_lines ?? []).filter(l => Number(l.qty) > 0).map(l => ({ qty: Number(l.qty), name: l.jobwork_materials?.name ?? 'Material', unit: l.jobwork_materials?.unit ?? '' }))),
   }));
   const ids = [...new Set(rows.map(r => r.created_by).filter((x): x is string => !!x))];
   const jobIds = [...new Set(rows.map(r => r.order_id))];

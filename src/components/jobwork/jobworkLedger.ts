@@ -8,7 +8,7 @@
 // "Billed" and "Paid" (never Dr/Cr), pieces and money keep separate words,
 // and the running balance is computed server-side in one fixed order.
 import { supabase } from '../../lib/supabase';
-import { today, qty, per, inr, unitShort, PAY_MODE_LABELS } from './jobworkModel';
+import { today, qty, per, inr, unitShort, sumLines, rowsNote, PAY_MODE_LABELS } from './jobworkModel';
 import type { JobworkQtyUnit } from '../../types/database';
 
 export interface WorkerAccount {
@@ -96,7 +96,8 @@ export const withThem = (pcs: number, m: number, name: string) => {
   return bits.length ? `${bits.join(' + ')} with ${name}` : `Nothing with ${name}`;
 };
 export const isMoney = (r: LedgerRow) => r.kind === 'in' || r.kind === 'payment';
-const matText = (ms: LedgerRow['materials']) => (ms ?? []).map(x => `${x.name} ${qty(x.qty)} ${unitShort(x.unit)}`.trim()).join(', ');
+// A material that moved as several rows (a row per TP) is added up: "SLIM GEORGETTE 1592.5 m (17 TPs)".
+const matText = (ms: LedgerRow['materials']) => sumLines(ms ?? []).map(x => `${x.name} ${qty(x.qty)} ${unitShort(x.unit)}${rowsNote(x)}`.trim()).join(', ');
 const u = (r: LedgerRow) => (r.unit === 'm' ? 'm' : 'pcs');
 /** What happened, in one line (no money). */
 export function lineText(r: LedgerRow): string {

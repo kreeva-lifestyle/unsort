@@ -5,7 +5,7 @@
 // bill, paid, due, payments) appears only when asked for — the default copy
 // can go to the jobworker's supervisor.
 import type { JobDetail } from './jobworkModel';
-import { materialBalances, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
+import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
 import { drawLogo } from '../../lib/brandLogo';
 
 const SANS = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
@@ -67,16 +67,17 @@ function piecesRow(doc: Doc, d: JobDetail) {
 }
 
 function materialTable(doc: Doc, d: JobDetail) {
-  const rows = materialBalances(d, d.job.pcs_ok);
+  // One line per material: its rows (a row per TP) are added together.
+  const rows = groupBalances(materialBalances(d, d.job.pcs_ok, d.job.pieces));
   if (!rows.length) return;
   const xs = [PAD, PAD + 330, PAD + 430, PAD + 530, W - PAD];
   doc.y += 10; doc.text('MATERIAL', xs[0], 9, 700, C.soft);
   ['SENT', 'RETURNED', 'USED', 'WITH THEM'].forEach((h, i) => doc.text(h, xs[i + 1] + (i === 3 ? 0 : 70), 9, 700, C.soft, 'right'));
   doc.y += 6; doc.rule();
   for (const b of rows) {
-    const u = unitShort(b.m.unit), over = b.used != null && b.held < -1e-9;
+    const u = unitShort(b.unit), over = b.used != null && b.held < -1e-9;
     doc.y += 20;
-    doc.text(b.m.name + (b.m.per_piece != null ? `  (${qty(b.m.per_piece)} ${u}/${per(d.job.qty_unit)})` : ''), xs[0], 12, 600, C.ink, 'left', 320);
+    doc.text(b.name + (b.rows > 1 ? ' ' + rowsNote(b) : b.per_piece != null ? `  (${qty(b.per_piece)} ${u}/${per(d.job.qty_unit)})` : ''), xs[0], 12, 600, C.ink, 'left', 320);
     doc.text(`${qty(b.sent)} ${u}`, xs[1] + 70, 12, 400, C.mid, 'right');
     doc.text(`${qty(b.returned)} ${u}`, xs[2] + 70, 12, 400, C.mid, 'right');
     doc.text(b.used == null ? '—' : `${qty(b.used)} ${u}`, xs[3] + 70, 12, 400, C.mid, 'right');
@@ -141,8 +142,8 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     doc.text(`${qty(j.pcs_remaining)} of ${qu(j.pieces, j.qty_unit)} pending`, W - PAD, 13, 700, j.pcs_remaining ? C.amber : C.green, 'right');
     doc.y += 18; doc.text(`${j.job_type}${j.component ? ' · ' + j.component.toUpperCase() : ''} · given ${shortDate(j.job_date)}${j.expected_date ? ' · due ' + shortDate(j.expected_date) : ''} · ${qty(j.pcs_ok)} OK, ${qty(j.pcs_rejected - j.pcs_rework)} rejected${j.last_entry_date ? ' · last movement ' + shortDate(j.last_entry_date) : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x);
     if (j.is_urgent) { doc.y += 16; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + shortDate(j.urgent_by) : ''}`, x, 11, 800, C.red); }
-    const held = materialBalances(d, j.pcs_ok).filter(b => Math.abs(b.held) > 1e-9);
-    if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.m.unit)} ${b.m.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
+    const held = groupBalances(materialBalances(d, j.pcs_ok, j.pieces)).filter(b => Math.abs(b.held) > 1e-9);
+    if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.unit)} ${b.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }
     doc.y = Math.max(doc.y, photo ? top + PH : 0) + 12; doc.rule();
   });

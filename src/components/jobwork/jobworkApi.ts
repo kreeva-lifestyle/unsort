@@ -8,7 +8,7 @@ import type { CostingComponent } from '../minis/costing/costingModel';
 import { today, type EntryWithLines, type JobDetail, type JobActivityRow } from './jobworkModel';
 
 export const SUMMARY_COLS = 'id, jw_number, vendor_id, vendor_name, vendor_phone, job_type, sku, component, costing_product_id, pieces, qty_unit, rate, job_date, expected_date, status, notes, close_reason, created_at, updated_at, pcs_ok, pcs_rejected, pcs_rework, pcs_remaining, out_count, last_entry_date, bill, paid, due, last_pay_date, po_id, po_number, is_urgent, urgent_reason, urgent_by, urgent_at';
-const MATERIAL_COLS = 'id, order_id, name, unit, per_piece, sort_order, removed, created_at, updated_at, po_item_id';
+const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, removed, created_at, updated_at, po_item_id';
 const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, created_by, created_at, jobwork_entry_lines(material_id, qty)';
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 
@@ -127,8 +127,9 @@ export async function openByVendor(): Promise<{ rows: VendorPending[]; error: un
   return { rows: [...by.values()].sort((a, b) => b.pending - a.pending || b.pendingM - a.pendingM || a.vendor.localeCompare(b.vendor)), error: null };
 }
 
-/** `po_item_id` / `send_qty`: a fabric line of a job started from a PO, and how much of it goes to the jobworker now. */
-export interface MaterialDraft { id?: string; name: string; unit: string; per_piece: string; po_item_id?: string | null; send_qty?: string }
+/** `qty`: the quantity given on this row (a TP's meters), as typed. `per_piece`: the usage a costing sheet supplied (not typed).
+ *  `po_item_id` / `send_qty`: a fabric line of a job started from a PO, and how much of it goes to the jobworker with the job. */
+export interface MaterialDraft { id?: string; name: string; unit: string; per_piece: string; qty?: string; po_item_id?: string | null; send_qty?: string }
 export interface JobDraft {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
@@ -140,7 +141,7 @@ export async function saveJob(id: string | null, d: JobDraft, materials: Materia
   const { data, error } = await supabase.rpc('save_jobwork_order', {
     p_id: id,
     p_order: { ...d, pieces: num(d.pieces), rate: num(d.rate) ?? 0, expected_date: d.expected_date || null, job_date: d.job_date || null },
-    p_materials: materials.map(m => ({ id: m.id ?? null, name: m.name, unit: m.unit, per_piece: num(m.per_piece) })),
+    p_materials: materials.map(m => ({ id: m.id ?? null, name: m.name, unit: m.unit, per_piece: num(m.per_piece), qty: num(m.qty ?? '') })),
   });
   return { id: (data as string | null) ?? null, error };
 }

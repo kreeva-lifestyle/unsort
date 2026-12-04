@@ -61,13 +61,15 @@ export interface JobworkSummary extends Pick<JobworkOrder,
   last_pay_date: string | null;
 }
 
-// --- jobwork_materials (9 cols) ---
+// --- jobwork_materials (11 cols) ---
 export interface JobworkMaterial {
   id: string;
   order_id: string;
   name: string;
   unit: string;
-  /** Expected usage per finished piece — lets the balance say what should be left. */
+  /** The quantity to give on this row, in its unit — one row for each TP / lot (owner, 4 Dec 2026). Null = not said. */
+  qty: number | null;
+  /** Usage per finished piece, when a costing sheet supplied it (no longer typed) — lets the balance say what should be left. */
   per_piece: number | null;
   sort_order: number;
   /** Taken off the job (soft) — kept so history never loses its name. */
@@ -133,7 +135,7 @@ export interface JobworkDraftForm {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
-  materials: { name: string; unit: string; per_piece: string }[];
+  materials: { name: string; unit: string; per_piece: string; qty?: string }[];
 }
 export interface JobworkDraft {
   id: string;

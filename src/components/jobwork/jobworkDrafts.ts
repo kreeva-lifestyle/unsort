@@ -69,7 +69,7 @@ export function startForm(edit: JobDetail | null, draft: JobworkDraft | null, fr
     d: { vendor_id: j.vendor_id, vendor_name: j.vendor_name, vendor_phone: j.vendor_phone ?? '', job_type: j.job_type, sku: j.sku,
       component: j.component ?? '', costing_product_id: j.costing_product_id, pieces: String(j.pieces), qty_unit: j.qty_unit, rate: String(j.rate),
       job_date: j.job_date, expected_date: j.expected_date ?? '', notes: j.notes ?? '' },
-    mats: (edit.materials ?? []).filter(m => !m.removed).map(m => ({ id: m.id, name: m.name, unit: m.unit, per_piece: m.per_piece == null ? '' : String(m.per_piece) })),
+    mats: (edit.materials ?? []).filter(m => !m.removed).map(m => ({ id: m.id, name: m.name, unit: m.unit, per_piece: m.per_piece == null ? '' : String(m.per_piece), qty: m.qty == null ? '' : String(m.qty) })),
   };
   const blank: JobDraft = { vendor_id: null, vendor_name: '', vendor_phone: '', job_type: '', sku: '', component: '', costing_product_id: null, pieces: '', qty_unit: 'pcs', rate: '', job_date: today(), expected_date: '', notes: '' };
   if (from) return { d: { ...blank, ...from.d }, mats: from.mats };
@@ -77,9 +77,15 @@ export function startForm(edit: JobDetail | null, draft: JobworkDraft | null, fr
   const { materials, ...f } = draft.form;
   // Filled over the blank form, so a draft saved by an older version still
   // opens. A job date never picked is saved blank and becomes today again.
-  return { d: { ...blank, ...f, job_date: f.job_date || blank.job_date }, mats: (materials ?? []).map(m => ({ name: m.name, unit: m.unit, per_piece: m.per_piece })) };
+  // A draft from before material rows said their quantity kept its number as per_piece: that number is the quantity.
+  return { d: { ...blank, ...f, job_date: f.job_date || blank.job_date }, mats: (materials ?? []).map(m => (m.qty === undefined ? { name: m.name, unit: m.unit, per_piece: '', qty: m.per_piece } : { name: m.name, unit: m.unit, per_piece: m.per_piece, qty: m.qty })) };
 }
 
 /** What a draft keeps: the form as typed, materials without their ids. */
 export const toDraftForm = (d: JobDraft, mats: MaterialDraft[]): JobworkDraftForm =>
-  ({ ...d, materials: mats.filter(m => m.name.trim()).map(m => ({ name: m.name, unit: m.unit, per_piece: m.per_piece })) });
+  ({ ...d, materials: mats.filter(m => m.name.trim()).map(m => ({ name: m.name, unit: m.unit, per_piece: m.per_piece, qty: m.qty ?? '' })) });
+
+/** The rows a job is saved with: the named ones, minus a row "+ Another TP" opened that was left untouched — a new row
+ *  with no quantity that only repeats the material above it says nothing. */
+export const rowsToSave = (mats: MaterialDraft[]): MaterialDraft[] => mats.filter((m, i) => m.name.trim()
+  && !(i > 0 && !m.id && !m.po_item_id && !Number(m.qty) && !Number(m.per_piece) && m.name.trim() === mats[i - 1].name.trim() && m.unit === mats[i - 1].unit));

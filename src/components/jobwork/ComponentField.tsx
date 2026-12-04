@@ -3,9 +3,11 @@
 // component IS what the sheet says the design includes — "1 LEHENGA,
 // 1 BLOUSE, 1 DUPATTA" → LEHENGA · BLOUSE · DUPATTA), read from the server's
 // copy of the sheet through product_catalog, followed by any component the
-// SKU's costing sheet names differently. The box under them is always there:
-// two pieces at once ("LEHENGA, BLOUSE"), a placement ("All over"), a design
-// in neither list — and whatever an older job already says stays visible.
+// SKU's costing sheet names differently. Several can be lit at once (owner,
+// 4 Dec 2026: "component sent can be selected multiple"): a tap adds the
+// piece, a second tap takes it off, and the job keeps them as "LEHENGA,
+// BLOUSE". The box under them is always there: a placement ("All over"), a
+// design in neither list — and whatever an older job already says stays visible.
 import { T, S } from '../../lib/theme';
 import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
 import { mergeComponents, coversComponent } from '../../lib/componentNames';
@@ -16,8 +18,8 @@ export default function ComponentField({ sku, costing, value, onPick, onChange }
   sku: string;
   costing: CostingRef | null;
   value: string;
-  /** A chip tap — the form also fills rate and material hints from it. */
-  onPick: (c: string) => void;
+  /** A chip tap, with the whole list as it now stands ("LEHENGA, BLOUSE") — the form also fills rate and material hints from it. */
+  onPick: (all: string) => void;
   onChange: (v: string) => void;
 }) {
   const { index, error } = useProductCatalog();
@@ -31,19 +33,20 @@ export default function ComponentField({ sku, costing, value, onPick, onChange }
   // "LEHENGA, BLOUSE" lights both chips.
   const parts = value.split(',').map(s => s.trim()).filter(Boolean);
   const lit = (c: string) => parts.some(p => coversComponent(p, c));
-  const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 12px', fontSize: 11, ...(on ? { borderColor: T.ac, color: T.ac2, background: T.ac3 } : {}) });
+  const toggle = (c: string) => onPick((lit(c) ? parts.filter(p => !coversComponent(p, c)) : [...parts, c.toUpperCase()]).join(', '));
+  const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 12px', fontSize: 11, ...(on ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) });
   return (
     <div>
       <label style={S.fLabel}>Component sent</label>
       {comps.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
           {comps.map(c => (
-            <button key={c} type="button" className="touch44" onClick={() => onPick(c)} aria-pressed={lit(c)} style={chip(lit(c))}>{c.toUpperCase()}</button>
+            <button key={c} type="button" className="touch44" onClick={() => toggle(c)} aria-pressed={lit(c)} style={chip(lit(c))}>{c.toUpperCase()}</button>
           ))}
         </div>
       )}
       <input value={value} onChange={e => onChange(e.target.value)} aria-label="Component sent"
-        placeholder={comps.length > 0 ? 'or type — e.g. LEHENGA, BLOUSE for two pieces' : 'e.g. LEHENGA, TOP, DUPATTA'} style={{ ...S.fInput, width: '100%' }} />
+        placeholder={comps.length > 0 ? 'tap one or more above, or type' : 'e.g. LEHENGA, TOP, DUPATTA'} style={{ ...S.fInput, width: '100%' }} />
       <div style={{ fontSize: 10, color: T.tx3, marginTop: 4 }}>{note}</div>
     </div>
   );

@@ -1,7 +1,7 @@
 // New / edit job. Jobworker comes from the Purchase Orders vendor master
 // (quick-add included); picking the SKU looks up its costing sheet, whose
 // components become chips — choosing one offers its outside-work rate
-// (JOBWORK ₹523…) and fills the fabric lines with their usage per piece.
+// (JOBWORK ₹523…) and lists its fabric lines. Several components can be lit.
 // A new job can be saved as a draft and finished later (jobworkDrafts.ts).
 // Started from a fabric PO (`prefill`) it comes filled and carries the fabric (PoFabricNote).
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -19,9 +19,9 @@ import SkuThumb from '../ui/SkuThumb';
 import MaterialRows from './MaterialRows';
 import { JOB_TYPES, QTY_UNITS, today, inr, unitLabel, validQty, type JobDetail } from './jobworkModel';
 import { saveJob, costingFor, type JobDraft, type MaterialDraft, type CostingRef } from './jobworkApi';
-import { rateHints, materialHints } from './jobworkCosting';
+import { rateHints, materialHints, rowsAfterPick } from './jobworkCosting';
 import ComponentField from './ComponentField';
-import { createFromDraft, startForm, toDraftForm } from './jobworkDrafts';
+import { createFromDraft, startForm, toDraftForm, rowsToSave } from './jobworkDrafts';
 import { startFromPo, type JobPrefill } from './jobworkFromPo';
 import PoFabricNote from './PoFabricNote';
 import JobFormActions, { useLeaveGuard, type Busy } from './JobFormActions';
@@ -81,10 +81,10 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
   const hints = costing && d.component ? rateHints(costing.components, d.component) : [];
   const fromCosting = costing && d.component ? materialHints(costing.components, d.component) : [];
   const missing = fromCosting.filter(f => !mats.some(m => m.name.trim().toLowerCase() === f.name.toLowerCase()));
-  // A picked component brings its fabric lines (a fresh job with nothing typed —
-  // an existing one gets the "add from costing" button) and its one rate while none is typed.
+  // The lit components bring their fabric lines (a fresh job with nothing typed —
+  // an existing one gets the "add from costing" button) and their one rate while none is typed.
   const fillFrom = (c: CostingRef, comp: string) => {
-    if (!edit) setMats(ms => (ms.every(m => !m.name.trim()) ? materialHints(c.components, comp) : ms));
+    if (!edit) setMats(ms => rowsAfterPick(c.components, comp, ms));
     const h = rateHints(c.components, comp);
     if (h.length === 1) setD(x => (x.rate.trim() ? x : { ...x, rate: String(h[0].rate) }));
   };
@@ -115,7 +115,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
     if (!validQty(d.pieces, d.qty_unit) || Number(d.pieces) <= 0)
       return setError(d.qty_unit === 'm' ? 'Meters must be above 0, up to 2 decimals (e.g. 8.80)' : 'Pieces must be a whole number above 0');
     if (d.expected_date && d.expected_date < d.job_date) return setError('Expected back cannot be before the job date');
-    const rows = mats.filter(m => m.name.trim());
+    const rows = rowsToSave(mats);
     setBusy('job');
     const { id, error: err } = prefill ? await startFromPo(prefill.po.id, d, rows, handover) : draftId ? await createFromDraft(draftId, d, rows, draftForm()) : await saveJob(j?.id ?? null, d, rows);
     setBusy('');
@@ -125,7 +125,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
     onSaved(id);
   };
 
-  const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 12px', fontSize: 11, ...(on ? { borderColor: T.ac, color: T.ac2, background: T.ac3 } : {}) });
+  const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 12px', fontSize: 11, ...(on ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) });
   const field = (label: string, req: boolean, node: React.ReactNode) => (
     <div style={{ minWidth: 0 }}><label style={S.fLabel}>{label} {req && <span style={{ color: T.re }}>*</span>}</label>{node}</div>
   );
@@ -177,9 +177,9 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
-              <label style={{ ...S.fLabel, marginBottom: 0 }}>Material to give</label>
-              <span style={{ fontSize: 10, color: T.tx3 }}>how much 1 {d.qty_unit === 'm' ? 'meter' : 'piece'} uses — what you give is typed on Send out</span>
-              {missing.length > 0 && edit && <button type="button" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
+              <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>
+              <span style={{ fontSize: 10, color: T.tx3 }}>unit · quantity — a row for each TP</span>
+              {missing.length > 0 && (edit || mats.some(m => m.name.trim())) && <button type="button" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
             </div>
             <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           </div>

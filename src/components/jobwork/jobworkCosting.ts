@@ -15,24 +15,37 @@ export const componentNames = (components: CostingComponent[]): string[] =>
   [...new Set(components.map(c => c.name.trim()).filter(Boolean))];
 
 // Spelling-tolerant: the chip says LEHENGA or BOTTOM (master sheet), the costing says "lehanga" or PANT.
-const findComp = (components: CostingComponent[], name: string) =>
-  components.find(c => coversComponent(c.name, name));
+// A job can send several pieces ("LEHENGA, BLOUSE"): each one named is looked up.
+const findComps = (components: CostingComponent[], names: string): CostingComponent[] => {
+  const out: CostingComponent[] = [];
+  for (const name of names.split(',').map(s => s.trim()).filter(Boolean)) {
+    const c = components.find(x => coversComponent(x.name, name));
+    if (c && !out.includes(c)) out.push(c);
+  }
+  return out;
+};
 
-/** Outside-work lines of the component, e.g. "JOBWORK ₹523". */
+/** Outside-work lines of the component(s), e.g. "JOBWORK ₹523" — with two pieces each line says whose it is. */
 export function rateHints(components: CostingComponent[], comp: string): RateHint[] {
-  const c = findComp(components, comp);
-  if (!c) return [];
-  return c.subs
+  const cs = findComps(components, comp);
+  return cs.flatMap(c => c.subs
     .filter(s => LABOUR.test(s.name) && !/material/i.test(s.name))
-    .map(s => ({ label: s.name.trim(), rate: Math.round(num(s.qty || 1) * num(selectedSupplier(s)?.rate) * 100) / 100 }))
-    .filter(h => h.rate > 0);
+    .map(s => ({ label: (cs.length > 1 ? `${c.name.trim().toUpperCase()} ` : '') + s.name.trim(), rate: Math.round(num(s.qty || 1) * num(selectedSupplier(s)?.rate) * 100) / 100 }))
+    .filter(h => h.rate > 0));
 }
 
-/** Fabric-type lines of the component with their usage per piece. */
+/** Fabric-type lines of the component(s) with their usage per piece. */
 export function materialHints(components: CostingComponent[], comp: string): MaterialDraft[] {
-  const c = findComp(components, comp);
-  if (!c) return [];
-  return c.subs
+  return findComps(components, comp).flatMap(c => c.subs
     .filter(s => s.name.trim() && PHYSICAL_UNITS.has(s.unit))
-    .map(s => ({ name: s.name.trim(), unit: s.unit, per_piece: num(s.qty) > 0 ? String(num(s.qty)) : '' }));
+    .map(s => ({ name: s.name.trim(), unit: s.unit, per_piece: num(s.qty) > 0 ? String(num(s.qty)) : '' })));
+}
+
+/** The rows a component tap leaves on a new job: the fabric lines of every piece now lit replace the list while
+ *  nothing on it was typed (blank rows, or lines an earlier tap listed that have no quantity yet) — so lighting
+ *  BLOUSE after LEHENGA lists both, and taking it off again drops its lines. A typed row is never touched. */
+export function rowsAfterPick(components: CostingComponent[], comp: string, rows: MaterialDraft[]): MaterialDraft[] {
+  const listed = new Set(components.flatMap(c => c.subs.map(s => s.name.trim().toLowerCase())));
+  const untouched = rows.every(m => !m.name.trim() || (!m.id && !m.po_item_id && !Number(m.qty) && listed.has(m.name.trim().toLowerCase())));
+  return untouched ? materialHints(components, comp) : rows;
 }
