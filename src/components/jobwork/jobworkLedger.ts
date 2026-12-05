@@ -96,8 +96,10 @@ export const withThem = (pcs: number, m: number, name: string) => {
   return bits.length ? `${bits.join(' + ')} with ${name}` : `Nothing with ${name}`;
 };
 export const isMoney = (r: LedgerRow) => r.kind === 'in' || r.kind === 'payment';
-// A material that moved as several rows (a row per TP) is added up: "SLIM GEORGETTE 1592.5 m (17 TPs)".
-const matText = (ms: LedgerRow['materials']) => sumLines(ms ?? []).map(x => `${x.name} ${qty(x.qty)} ${unitShort(x.unit)}${rowsNote(x)}`.trim()).join(', ');
+// A material that moved as several rows (a row per TP) is added up, every TP named after the total (owner, 5 Dec 2026:
+// "in pdf of jobwork should show all TP's"): "SLIM GEORGETTE 296 m (3 TPs: 83 · 101 · 112)".
+// What came back is one quantity (leftover, spread over the rows only to book it): no TPs there.
+const matText = (ms: LedgerRow['materials'], tps = true) => sumLines(ms ?? []).map(x => `${x.name} ${qty(x.qty)} ${unitShort(x.unit)}${tps ? rowsNote(x, true) : ''}`.trim()).join(', ');
 const u = (r: LedgerRow) => (r.unit === 'm' ? 'm' : 'pcs');
 /** What happened, in one line (no money). */
 export function lineText(r: LedgerRow): string {
@@ -106,7 +108,7 @@ export function lineText(r: LedgerRow): string {
     const bits = [r.qty > 0 ? `Sent back ${qty(r.qty)} ${u(r)} for rework` : '', r.materials?.length ? `Material sent: ${matText(r.materials)}` : ''].filter(Boolean);
     return bits.join(' · ') || 'Pieces handed over';
   }
-  if (r.kind === 'in') return `Received ${qty(r.qty)} ${u(r)} OK${r.rejected > 0 ? ` · ${qty(r.rejected)} rejected` : ''}${r.materials?.length ? ` · material back: ${matText(r.materials)}` : ''}`;
+  if (r.kind === 'in') return `Received ${qty(r.qty)} ${u(r)} OK${r.rejected > 0 ? ` · ${qty(r.rejected)} rejected` : ''}${r.materials?.length ? ` · material back: ${matText(r.materials, false)}` : ''}`;
   return `Paid${r.mode ? ` by ${PAY_MODE_LABELS[r.mode] ?? r.mode}` : ''}${r.reference ? ` · ref ${r.reference}` : ''}`;
 }
 /** "108 × ₹92/pc" behind a receipt's amount (money viewers only). */
