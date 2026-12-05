@@ -27,6 +27,7 @@
 //   bulk_preview       staff          { run_id }                          → { ok, kind, …counts }  what a revert would do now (bulkRevert.ts)
 //   bulk_revert        admin|manager  { run_id }                          → { ok, kind, …counts }  takes a bulk change back (bulkLog.ts)
 //   delete_product     admin|manager  { product_id }                      → { ok, photos_left }   (409 while it is on Shopify or being worked on)
+//   purge_deleted_photos secret       { paths, dry_run? }                 → { ok, asked, removed, left, kept }  files of products that are gone (photosPurge.ts)
 //   route_website      staff          { website_id }                      → { ok, queued, matched, more }
 //   generate_listing   staff          { listing_id }                      → { ok, listing }
 //   publish_listing    staff          { listing_id }                      → { ok, listing }
@@ -75,6 +76,7 @@ import { bulkPreview, bulkRevert } from './bulkRevert.ts';
 import { copiesArchive } from './copies.ts';
 import { photosSet, photosSync } from './photosEdit.ts';
 import { deleteProduct } from './productDelete.ts';
+import { purgeDeletedPhotos } from './photosPurge.ts';
 import { routeWebsite } from './routeSite.ts';
 import { setStock } from './stock.ts';
 import { previewPrice, saveCredentials, testSite } from './siteActions.ts';
@@ -92,6 +94,7 @@ const ACTIONS: Record<string, { who: Who; run: (b: A.Body, c: Caller) => Promise
   read_product: { who: 'staff', run: (b, c) => A.readProduct(b, userOf(c)) },
   route_product: { who: 'staff', run: (b, c) => A.routeOne(b, userOf(c)) },
   delete_product: { who: 'admin', run: (b, c) => deleteProduct(b, userOf(c)) },
+  purge_deleted_photos: { who: 'secret', run: (b) => purgeDeletedPhotos(b) },
   route_website: { who: 'staff', run: (b, c) => routeWebsite(b, userOf(c)) },
   reprice_website: { who: 'staff', run: (b, c) => repriceWebsite(b, userOf(c)) },
   resend_website: { who: 'staff', run: (b, c) => resendWebsite(b, userOf(c)) },
