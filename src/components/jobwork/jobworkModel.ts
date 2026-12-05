@@ -142,22 +142,25 @@ export function groupBalances(rows: MaterialBalance[]): MaterialGroup[] {
 /** "16 TPs" for fabric rows, "3 lots" for anything else. */
 export const rowsWord = (rows: number, unit?: string | null): string => `${rows} ${unit === 'Meter' || unit === 'Yard' ? 'TP' : 'lot'}${rows === 1 ? '' : 's'}`;
 
-/** The lines of one movement added up per material: a material that moved as several rows (a row per TP) reads as one. */
-export function sumLines<L extends { name: string; unit?: string | null; qty: number }>(lines: L[]): (L & { rows: number })[] {
-  const by = new Map<string, L & { rows: number }>();
+/** The lines of one movement added up per material: a material that moved as several rows (a row per TP) reads as one.
+ *  `parts`: each row's quantity, in order. */
+export function sumLines<L extends { name: string; unit?: string | null; qty: number }>(lines: L[]): (L & { rows: number; parts: number[] })[] {
+  const by = new Map<string, L & { rows: number; parts: number[] }>();
   for (const l of lines) {
     const k = `${l.name.trim().toLowerCase()}|${l.unit}`, g = by.get(k);
-    if (g) { g.qty += n(l.qty); g.rows += 1; } else by.set(k, { ...l, qty: n(l.qty), rows: 1 });
+    if (g) { g.qty += n(l.qty); g.rows += 1; g.parts.push(n(l.qty)); } else by.set(k, { ...l, qty: n(l.qty), rows: 1, parts: [n(l.qty)] });
   }
   return [...by.values()];
 }
-/** " (16 TPs)" behind a material that moved as several rows; '' for one row. */
-export const rowsNote = (g: { rows: number; unit?: string | null }): string => (g.rows > 1 ? ` (${rowsWord(g.rows, g.unit)})` : '');
+/** " (16 TPs)" behind a material that moved as several rows — with `list`, every TP: " (3 TPs: 83 · 101 · 127)"; '' for one row. */
+export const rowsNote = (g: { rows: number; unit?: string | null; parts?: number[] }, list = false): string =>
+  (g.rows > 1 ? ` (${rowsWord(g.rows, g.unit)}${list && g.parts ? ': ' + g.parts.map(qty).join(' · ') : ''})` : '');
 
-/** "30 m flute · 50 pcs lining" — a material sent as several rows adds up: "1592.5 m SLIM GEORGETTE (16 TPs)". */
-export function linesText(lines: { material_id: string; qty: number }[], materials: JobworkMaterial[]): string {
+/** "30 m flute · 50 pcs lining" — a material sent as several rows adds up: "1592.5 m SLIM GEORGETTE (16 TPs)".
+ *  `tps` false (what came back): leftover is one quantity, spread over the rows only to book it, so no TP count. */
+export function linesText(lines: { material_id: string; qty: number }[], materials: JobworkMaterial[], tps = true): string {
   const named = lines.map(l => { const m = materials.find(x => x.id === l.material_id); return { name: m?.name ?? 'material', unit: m?.unit, qty: l.qty }; });
-  return sumLines(named).map(g => `${qty(g.qty)} ${unitShort(g.unit)} ${g.name}${rowsNote(g)}`).join(' · ');
+  return sumLines(named).map(g => `${qty(g.qty)} ${unitShort(g.unit)} ${g.name}${tps ? rowsNote(g) : ''}`).join(' · ');
 }
 export const unitShort = (u?: string | null): string =>
   ({ Meter: 'm', Pcs: 'pcs', Yard: 'yd', Kg: 'kg', Gram: 'g', Set: 'set' } as Record<string, string>)[u ?? ''] ?? (u || '');

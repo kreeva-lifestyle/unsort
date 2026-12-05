@@ -24,7 +24,7 @@ export default function JobTimeline({ detail, names, canFix, onDelete }: {
           title = `Paid ${inr(r.pay.amount)}`;
           sub = [PAY_MODE_LABELS[r.pay.mode], r.pay.reference, r.pay.note].filter(Boolean).join(' · ');
         } else {
-          const e = r.entry, mats = linesText(e.jobwork_entry_lines, detail.materials), u = detail.job.qty_unit;
+          const e = r.entry, mats = linesText(e.jobwork_entry_lines, detail.materials, r.kind === 'out'), u = detail.job.qty_unit;
           const q = (v: number) => (u === 'm' ? qu(v, u) : String(qty(v)));
           if (r.kind === 'out') {
             title = e.pcs_rework ? `Sent back ${qu(e.pcs_rework, u)} for rework` : mats ? 'Sent out' : 'Handed over to jobworker';

@@ -1,6 +1,7 @@
 // Jobwork statement as an image (white document, like the PO share). One
 // job: identity, pieces ordered / received / rejected / remaining, material
-// sent / returned / with them, and every movement with its date. A
+// sent / returned / with them — a material given as several TPs lists every
+// TP under its line — and every movement with its date. A
 // jobworker statement: each open job in brief plus the totals. Money (rate,
 // bill, paid, due, payments) appears only when asked for — the default copy
 // can go to the jobworker's supervisor.
@@ -66,8 +67,11 @@ function piecesRow(doc: Doc, d: JobDetail) {
   doc.y += 18;
 }
 
+/** TPs across the page under their material's line. */
+const TP_COLS = 5;
+
 function materialTable(doc: Doc, d: JobDetail) {
-  // One line per material: its rows (a row per TP) are added together.
+  // One line per material: its rows (a row per TP) are added together, and listed under it.
   const rows = groupBalances(materialBalances(d, d.job.pcs_ok, d.job.pieces));
   if (!rows.length) return;
   const xs = [PAD, PAD + 330, PAD + 430, PAD + 530, W - PAD];
@@ -77,11 +81,21 @@ function materialTable(doc: Doc, d: JobDetail) {
   for (const b of rows) {
     const u = unitShort(b.unit), over = b.used != null && b.held < -1e-9;
     doc.y += 20;
-    doc.text(b.name + (b.rows > 1 ? ' ' + rowsNote(b) : b.per_piece != null ? `  (${qty(b.per_piece)} ${u}/${per(d.job.qty_unit)})` : ''), xs[0], 12, 600, C.ink, 'left', 320);
+    // Nothing of a listed material has gone yet: the line says so (its TPs below are then what is to give).
+    const tps = b.rows > 1 ? b.items.filter(it => it.m.qty != null || it.sent > 1e-9) : [], none = b.sent < 1e-9;
+    doc.text(b.name + (b.rows > 1 ? ' ' + rowsNote(b) + (none && tps.length ? ' — not given yet' : '') : b.per_piece != null ? `  (${qty(b.per_piece)} ${u}/${per(d.job.qty_unit)})` : ''), xs[0], 12, 600, C.ink, 'left', 320);
     doc.text(`${qty(b.sent)} ${u}`, xs[1] + 70, 12, 400, C.mid, 'right');
     doc.text(`${qty(b.returned)} ${u}`, xs[2] + 70, 12, 400, C.mid, 'right');
     doc.text(b.used == null ? '—' : `${qty(b.used)} ${u}`, xs[3] + 70, 12, 400, C.mid, 'right');
     doc.text(over ? `over ${qty(-b.held)} ${u}` : `${qty(b.held)} ${u}`, xs[4], 12, 700, over ? C.red : C.ink, 'right');
+    // Every TP, numbered, with its quantity (owner, 5 Dec 2026: "in pdf of jobwork should show all TP's"):
+    // what went on it, else what it lists; one that has not (all) gone says "to give". Their total closes the list.
+    const cw = (W - 2 * PAD - 16) / TP_COLS, cell = (k: number) => { if (k % TP_COLS === 0) doc.y += 17; return xs[0] + 16 + (k % TP_COLS) * cw; };
+    tps.forEach((it, k) => {
+      const due = it.m.qty == null ? 0 : Math.max(0, n(it.m.qty) - it.sent), went = it.sent > 1e-9, owed = due > 1e-9 && !none;
+      doc.text(`${k + 1})  ${qty(went ? it.sent : n(it.m.qty))} ${u}${owed ? (went ? ` · ${qty(due)} to give` : ' · to give') : ''}`, cell(k), 11, 400, owed ? C.amber : C.mid, 'left', cw - 8);
+    });
+    if (tps.length) { doc.text(`Total  ${qty(tps.reduce((a, it) => a + Math.max(n(it.m.qty), it.sent), 0))} ${u}`, cell(tps.length), 11, 700, C.ink, 'left', cw - 8); doc.y += 4; }
   }
   doc.y += 8; doc.rule();
 }
@@ -115,7 +129,7 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
     let t = '';
     if (r.kind === 'pay') t = `Paid ${inr(r.pay.amount)} · ${PAY_MODE_LABELS[r.pay.mode]}${r.pay.reference ? ' · ' + r.pay.reference : ''}`;
     else {
-      const e = r.entry, m = linesText(e.jobwork_entry_lines, d.materials), u = d.job.qty_unit;
+      const e = r.entry, m = linesText(e.jobwork_entry_lines, d.materials, r.kind === 'out'), u = d.job.qty_unit;
       const q = (v: number) => (u === 'm' ? qu(v, u) : qty(v));
       if (r.kind === 'out') t = e.pcs_rework ? `Sent back ${qu(e.pcs_rework, u)} for rework${m ? ` ${m}` : ''}` : m ? `Sent ${m}` : 'Handed over';
       else t = [e.pcs_ok ? `Received ${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : '', m ? `returned ${m}` : ''].filter(Boolean).join(', ');
