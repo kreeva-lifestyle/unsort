@@ -6,7 +6,7 @@ done (built, merged, deployed and checked, or done or decided by the
 owner), its entry is deleted in the same change. The rules are in
 `CLAUDE.md` → "Pending work — TASK.md".
 
-Last checked: 5 Dec 2026.
+Last checked: 6 Dec 2026.
 
 ## SuratMandi store — before it opens
 
@@ -285,10 +285,6 @@ tags research report of 13 Nov, "Scrape mapping to Playbook taxonomy").
   website" only skips what is still in Playbook, so a repeat import of
   those sites would add them again. Say yes and the import will also leave
   out anything that was deleted.
-- **Photos of the deleted designs are still stored.** About 1,500 photo
-  files of those 271 designs sit in Playbook's storage. Nothing shows them,
-  they only take space. Say yes and Claude builds a small clean-up for
-  photos of deleted products.
 - **121 products wait for a category** ("Missing: Category"): Anarkali 96,
   Kurta Set 23, Gown 1, Indo-Western 1 — categories taken off the list.
   Settings → Tags → Categories → **Waiting for a category**: tap each and
