@@ -17,6 +17,8 @@ import { KINDS, PIPE_STATUS, tint } from './flowModel';
 import { useSkuFinds } from './skuFinds';
 import { useSkuPhotos } from './SkuPhotos';
 import { namesOf } from './flowPeople';
+import { useSkuSizes } from './flowSizes';
+import { shareFlowCard } from './flowCard';
 
 export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBack: () => void; addToast: (m: string, t?: string) => void }) {
   const f = useFlowPipeline(id, addToast);
@@ -29,6 +31,15 @@ export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBac
   const canDelete = ['admin', 'manager'].includes(profile?.role || '');
   const { finds } = useSkuFinds(f.pipeline?.sku);
   const photo = useSkuPhotos(f.pipeline?.sku, finds?.image ?? null).pics[0]?.thumb;
+  const sz = useSkuSizes(f.pipeline?.sku);
+  const [carding, setCarding] = useState(false);
+  // The whole pipeline on one page, to print (flowCard.ts).
+  const card = async () => {
+    if (!f.pipeline) return;
+    setCarding(true);
+    try { if (await shareFlowCard(f.pipeline, f.steps, f.links, sz)) addToast('Flow card is ready', 'success'); }
+    catch (e) { addToast(friendlyError(e), 'error'); } finally { setCarding(false); }
+  };
 
   if (f.error) return (
     <div className="page-pad" style={{ padding: 16 }}>
@@ -65,6 +76,7 @@ export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBac
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 6, background: tint(ps.color, 0.1), color: ps.color, border: `1px solid ${tint(ps.color, 0.25)}`, fontSize: 11, fontWeight: 500 }}>{ps.label}</span>
+          <button type="button" onClick={card} disabled={carding} style={{ ...S.btnGhost, pointerEvents: carding ? 'none' : 'auto', opacity: carding ? 0.5 : 1 }}>{carding ? 'Preparing…' : 'Flow card'}</button>
           {p.status === 'planning' && <button type="button" onClick={() => f.patchPipeline({ status: 'running' })} style={S.btnPrimary}>Start pipeline</button>}
           {p.status === 'running' && <button type="button" onClick={() => f.patchPipeline({ status: 'done' })} style={S.btnSuccess}>Mark done</button>}
         </div>

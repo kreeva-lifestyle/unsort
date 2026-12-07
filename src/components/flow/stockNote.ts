@@ -15,11 +15,12 @@ import { fmtDate, stockTotal, todayIST } from './flowStock';
 import { bySize, type SkuSizes } from './flowSizes';
 import type { FlowPipeline, FlowStep, FlowStockEntry } from '../../types/flow';
 
-const W = 1240, H = 1754, M = 70, MAX_ROWS = 26;
-const INK = '#111827', SOFT = '#6b7280', LINE = '#d1d5db', BAND = '#f3f4f6';
+export const W = 1240, H = 1754, M = 70;
+const MAX_ROWS = 26;
+export const INK = '#111827', SOFT = '#6b7280', LINE = '#d1d5db', BAND = '#f3f4f6';
 const n = (v: number) => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);

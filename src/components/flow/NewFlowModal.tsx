@@ -19,6 +19,8 @@ import { useSkuFinds, suggestPieces } from './skuFinds';
 import { linkOrders } from './autoLink';
 import type { FlowTemplate } from '../../types/flow';
 import type { Product } from '../../hooks/useProductCatalog';
+import SizeQty from './SizeQty';
+import { useSkuSizes, sizeLots, fmtSplit, type SizeDraft } from './flowSizes';
 
 // "Lehenga · embroidery + tailor" is picked for a design whose name, category
 // or parts mention "lehenga".
@@ -35,6 +37,11 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const { real, key, finds, error: findErr } = useSkuFinds(f.sku);
+  // A stitched design is planned size by size (the pieces are their total); a single size fills itself.
+  const sz = useSkuSizes(real ? key : null);
+  const [split, setSplit] = useState<SizeDraft>({});
+  const setPlan = (d: SizeDraft) => { setSplit(d); const n = sizeLots(d).reduce((s, l) => s + l.qty, 0); if (n > 0) { setF(prev => ({ ...prev, pieces: String(Math.round(n)) })); setTouched(t => ({ ...t, pieces: true })); } };
+  const sizePlan = sz.sizes.length === 1 ? (f.pieces ? `${sz.sizes[0]} ${f.pieces}` : '') : sz.sizes.length ? fmtSplit(split, sz.sizes) : f.sizes.trim();
   useModalLock();
   useBackClose(true, onClose);
 
@@ -67,9 +74,10 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
     if (!f.title.trim()) { setError('Give the pipeline a name — or pick a SKU and it is named for you'); return; }
     const pieces = f.pieces ? parseInt(f.pieces, 10) : null;
     if (pieces !== null && !(pieces > 0)) { setError('Pieces must be a whole number above 0'); return; }
+    if (sz.sizes.length > 1 && !sizePlan) { setError('This design comes in sizes — enter how many of each size'); return; }
     setSaving(true); setError('');
     try {
-      const id = await createPipeline({ title: f.title.trim(), sku: key || f.sku.trim(), pieces, sizes: f.sizes.trim(), due_date: f.due || null, costing_product_id: finds?.costingId ?? null }, f.template || null);
+      const id = await createPipeline({ title: f.title.trim(), sku: key || f.sku.trim(), pieces, sizes: sizePlan, due_date: f.due || null, costing_product_id: finds?.costingId ?? null }, f.template || null);
       const orders = (finds?.orders || []).filter(o => picked.has(o.id));
       if (orders.length) {
         const r = await linkOrders(id, orders).catch(e => ({ linked: 0, failed: e }));
@@ -101,8 +109,12 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
             <div><label style={S.fLabel} htmlFor="nf-due">Due</label>
               <input id="nf-due" type="date" value={f.due} onChange={e => setF({ ...f, due: e.target.value })} style={{ ...S.fDate, width: '100%' }} /></div>
           </div>
-          <div><label style={S.fLabel} htmlFor="nf-sizes">Size split</label>
-            <input id="nf-sizes" value={f.sizes} onChange={e => setF({ ...f, sizes: e.target.value })} onKeyDown={enter} placeholder="S 6 · M 9 · L 10 · XL 8 · XXL 3" style={S.fInput} /></div>
+          <div><label style={S.fLabel} htmlFor="nf-sizes">{sz.sizes.length > 1 ? 'How many of each size *' : 'Size split'}</label>
+            {sz.sizes.length > 1 ? <SizeQty sizes={sz.sizes} unit="pcs" value={split} onChange={setPlan} onEnter={save} noFree />
+              : sz.sizes.length === 1 ? <div style={{ fontSize: 12, color: T.tx2 }}>One size for this design: <b>{sz.sizes[0]}</b> — filled in for you.</div>
+              : sz.label ? <div style={{ fontSize: 12, color: T.tx2 }}>{sz.label}</div>
+              : <input id="nf-sizes" value={f.sizes} onChange={e => setF({ ...f, sizes: e.target.value })} onKeyDown={enter} placeholder="S 6 · M 9 · L 10 · XL 8 · XXL 3" style={S.fInput} />}
+            {sz.sizes.length > 1 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>{sz.label} · cutting and stitching open with these quantities</div>}</div>
           <div><label style={S.fLabel} htmlFor="nf-tpl">Steps</label>
             <select id="nf-tpl" value={f.template} onChange={e => { setF({ ...f, template: e.target.value }); setTouched(t => ({ ...t, template: true })); }} style={S.fInput} disabled={templates === null}>
               {templates === null && <option value="">Loading templates…</option>}
