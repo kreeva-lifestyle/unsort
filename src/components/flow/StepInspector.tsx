@@ -9,13 +9,17 @@ import { KINDS, STEP_STATUS, tint } from './flowModel';
 import LinkPicker from './LinkPicker';
 import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
-import type { FlowStep, FlowEdge, FlowAttachment, FlowStepStatus } from '../../types/flow';
+import StockHistory from './StockHistory';
+import type { FlowStep, FlowEdge, FlowAttachment, FlowStepStatus, FlowPipeline } from '../../types/flow';
 import type { LinkInfo } from './flowData';
 
 const label = S.fLabel;
 
-export default function StepInspector({ step, sku, steps, edges, links, files, people, onPatch, onRemove, onFiles, addToast }: {
+export default function StepInspector({ step, pipeline, onLocal, sku, steps, edges, links, files, people, onPatch, onRemove, onFiles, addToast }: {
   step: FlowStep;
+  pipeline: FlowPipeline;
+  /** Show a change the database has already made to this step (Ready stock lots keep Done themselves). */
+  onLocal: (patch: Partial<FlowStep>) => void;
   /** The pipeline's SKU — the link picker opens on its orders. */
   sku: string | null;
   steps: FlowStep[];
@@ -44,6 +48,10 @@ export default function StepInspector({ step, sku, steps, edges, links, files, p
   const linkId = linkKind === 'po' ? step.po_id : step.jobwork_order_id;
   // Several people on the step: their rows replace the single name, and Done is their total.
   const many = !linkKind && (step.people?.length ?? 0) > 0;
+  // Ready stock: once lots are entered, Done is their total.
+  const [lots, setLots] = useState(false);
+  useEffect(() => { setLots(false); }, [step.id]);
+  const fixed = !!linkId || many || lots;
   const stepNames = Object.fromEntries(steps.map(s => [s.id, s.title || KINDS[s.kind].label]));
 
   return (
@@ -62,9 +70,9 @@ export default function StepInspector({ step, sku, steps, edges, links, files, p
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}
             onBlur={() => { const v = num(f.planned); if (v !== (step.qty_planned ?? null)) onPatch({ qty_planned: v }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
-        <div><label style={label} htmlFor="fs-done">{linkId ? 'Done · from the order' : many ? 'Done · total' : 'Done'}</label>
-          <input id="fs-done" inputMode="decimal" readOnly={!!linkId || many} value={linkId || many ? String(step.qty_done ?? 0) : f.done} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, done: e.target.value })}
-            onBlur={() => { if (linkId || many) return; const v = num(f.done) ?? 0; if (v !== Number(step.qty_done)) onPatch({ qty_done: v, ...(step.qty_planned && v >= Number(step.qty_planned) ? { status: 'done' as const } : v > 0 && step.status === 'planned' ? { status: 'active' as const } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
+        <div><label style={label} htmlFor="fs-done">{linkId ? 'Done · from the order' : many ? 'Done · total' : lots ? 'Done · from lots' : 'Done'}</label>
+          <input id="fs-done" inputMode="decimal" readOnly={fixed} value={fixed ? String(step.qty_done ?? 0) : f.done} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, done: e.target.value })}
+            onBlur={() => { if (fixed) return; const v = num(f.done) ?? 0; if (v !== Number(step.qty_done)) onPatch({ qty_done: v, ...(step.qty_planned && v >= Number(step.qty_planned) ? { status: 'done' as const } : v > 0 && step.status === 'planned' ? { status: 'active' as const } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
         <div><label style={label} htmlFor="fs-unit">Unit</label>
           <input id="fs-unit" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} onBlur={blurText('unit')} placeholder={k.unit} style={S.fInput} /></div>
       </div>
@@ -76,6 +84,7 @@ export default function StepInspector({ step, sku, steps, edges, links, files, p
         <div><label style={label} htmlFor="fs-due">Due</label>
           <input id="fs-due" type="date" value={step.due_date ?? ''} onChange={e => onPatch({ due_date: e.target.value || null })} style={S.fDate} /></div>
       </div>
+      {step.kind === 'stock' && !linkKind && <StockHistory key={step.id} pipeline={pipeline} step={step} onStep={onLocal} onHas={setLots} addToast={addToast} />}
       <div><span style={label}>Starts when</span>
         {waitsFor.length === 0 && <div style={{ fontSize: 11, color: T.tx3 }}>Nothing before it — it can start any time.</div>}
         {waitsFor.map(w => (

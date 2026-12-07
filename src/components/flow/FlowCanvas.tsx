@@ -74,7 +74,7 @@ export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBac
         <FlowPalette busy={f.busy} onAdd={async (kind, label) => { const nid = await f.addStepOf(kind, label); if (nid) setSel({ type: 'step', id: nid }); }} />
         <FlowBoard steps={f.steps} edges={f.edges} links={f.links} sel={sel} onSelect={setSel} onMove={f.moveStep} onConnect={f.connect} />
         <aside className="flow-inspector" aria-label="Details" style={{ background: T.glass1, border: `1px solid ${T.bd}`, borderRadius: 10, padding: 14, overflowY: 'auto', maxHeight: 'calc(100dvh - 210px)' }}>
-          {step && <StepInspector step={step} sku={p.sku} steps={f.steps} edges={f.edges} links={f.links} files={f.files} people={people} addToast={addToast}
+          {step && <StepInspector step={step} pipeline={p} onLocal={patch => f.showStep(step.id, patch)} sku={p.sku} steps={f.steps} edges={f.edges} links={f.links} files={f.files} people={people} addToast={addToast}
             onPatch={patch => f.patchStep(step.id, patch)} onRemove={removeStep} onFiles={f.setFiles} />}
           {edge && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
