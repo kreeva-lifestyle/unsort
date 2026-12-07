@@ -8,6 +8,7 @@ import { numericKeyDown } from '../../lib/numericInput';
 import { KINDS, STEP_STATUS, tint } from './flowModel';
 import LinkPicker from './LinkPicker';
 import FlowAttachments from './FlowAttachments';
+import StepPeople from './StepPeople';
 import type { FlowStep, FlowEdge, FlowAttachment, FlowStepStatus } from '../../types/flow';
 import type { LinkInfo } from './flowData';
 
@@ -41,6 +42,8 @@ export default function StepInspector({ step, sku, steps, edges, links, files, p
   const waitsFor = edges.filter(e => e.to_step === step.id).map(e => steps.find(s => s.id === e.from_step)).filter(Boolean) as FlowStep[];
   const linkKind = step.kind === 'po' ? 'po' : step.kind === 'jobwork' ? 'jobwork' : null;
   const linkId = linkKind === 'po' ? step.po_id : step.jobwork_order_id;
+  // Several people on the step: their rows replace the single name, and Done is their total.
+  const many = !linkKind && (step.people?.length ?? 0) > 0;
   const stepNames = Object.fromEntries(steps.map(s => [s.id, s.title || KINDS[s.kind].label]));
 
   return (
@@ -51,16 +54,17 @@ export default function StepInspector({ step, sku, steps, edges, links, files, p
       {linkKind && <div><span style={label}>Linked {linkKind === 'po' ? 'purchase order' : 'job work'}</span>
         <LinkPicker kind={linkKind} sku={sku} linkedId={linkId} info={linkId ? links[linkId] ?? null : null} addToast={addToast}
           onPick={id => onPatch(linkKind === 'po' ? { po_id: id } : { jobwork_order_id: id })} /></div>}
-      <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? 'Tailor' : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
-        <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={S.fInput} />
-        <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist></div>
+      <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (many ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
+        {!many && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
+        {linkKind ? <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist>
+          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} onPatch={onPatch} />}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}
             onBlur={() => { const v = num(f.planned); if (v !== (step.qty_planned ?? null)) onPatch({ qty_planned: v }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
-        <div><label style={label} htmlFor="fs-done">{linkId ? 'Done · from the order' : 'Done'}</label>
-          <input id="fs-done" inputMode="decimal" readOnly={!!linkId} value={linkId ? String(step.qty_done ?? 0) : f.done} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, done: e.target.value })}
-            onBlur={() => { if (linkId) return; const v = num(f.done) ?? 0; if (v !== Number(step.qty_done)) onPatch({ qty_done: v, ...(step.qty_planned && v >= Number(step.qty_planned) ? { status: 'done' as const } : v > 0 && step.status === 'planned' ? { status: 'active' as const } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
+        <div><label style={label} htmlFor="fs-done">{linkId ? 'Done · from the order' : many ? 'Done · total' : 'Done'}</label>
+          <input id="fs-done" inputMode="decimal" readOnly={!!linkId || many} value={linkId || many ? String(step.qty_done ?? 0) : f.done} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, done: e.target.value })}
+            onBlur={() => { if (linkId || many) return; const v = num(f.done) ?? 0; if (v !== Number(step.qty_done)) onPatch({ qty_done: v, ...(step.qty_planned && v >= Number(step.qty_planned) ? { status: 'done' as const } : v > 0 && step.status === 'planned' ? { status: 'active' as const } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
         <div><label style={label} htmlFor="fs-unit">Unit</label>
           <input id="fs-unit" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} onBlur={blurText('unit')} placeholder={k.unit} style={S.fInput} /></div>
       </div>

@@ -16,6 +16,7 @@ import { friendlyError } from '../../lib/friendlyError';
 import { KINDS, PIPE_STATUS, tint } from './flowModel';
 import { useSkuFinds } from './skuFinds';
 import { useSkuPhotos } from './SkuPhotos';
+import { namesOf } from './flowPeople';
 
 export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBack: () => void; addToast: (m: string, t?: string) => void }) {
   const f = useFlowPipeline(id, addToast);
@@ -24,7 +25,7 @@ export default function FlowCanvas({ id, onBack, addToast }: { id: string; onBac
   const [sel, setSel] = useState<Selection>(null);
   const step = sel?.type === 'step' ? f.steps.find(s => s.id === sel.id) ?? null : null;
   const edge = sel?.type === 'edge' ? f.edges.find(e => e.id === sel.id) ?? null : null;
-  const people = [...new Set(f.steps.map(s => s.assignee).filter(Boolean))] as string[];
+  const people = [...new Set(f.steps.flatMap(namesOf))];
   const canDelete = ['admin', 'manager'].includes(profile?.role || '');
   const { finds } = useSkuFinds(f.pipeline?.sku);
   const photo = useSkuPhotos(f.pipeline?.sku, finds?.image ?? null).pics[0]?.thumb;

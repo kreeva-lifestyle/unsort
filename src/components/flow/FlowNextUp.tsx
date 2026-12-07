@@ -5,6 +5,7 @@
 import { T, S } from '../../lib/theme';
 import { KINDS, fmtDay, qtyText } from './flowModel';
 import type { PipelineRow } from './flowData';
+import { perPerson } from './flowPeople';
 import type { FlowKind, FlowStep } from '../../types/flow';
 
 type Item = FlowStep & { pipe: PipelineRow };
@@ -14,7 +15,7 @@ const GROUPS: { kind: FlowKind; title: string }[] = [
 
 function queues(pipes: PipelineRow[], kind: FlowKind) {
   const open = pipes.filter(p => p.status === 'planning' || p.status === 'running');
-  const items: Item[] = open.flatMap(p => p.flow_steps.filter(s => s.kind === kind && s.assignee && s.status !== 'done').map(s => ({ ...s, pipe: p })));
+  const items: Item[] = open.flatMap(p => p.flow_steps.filter(s => s.kind === kind && s.status !== 'done').flatMap(perPerson).map(s => ({ ...s, pipe: p })));
   const by = new Map<string, Item[]>();
   for (const it of items) by.set(it.assignee!, [...(by.get(it.assignee!) || []), it]);
   const order = (a: Item, b: Item) => (a.due_date || a.pipe.due_date || '9999').localeCompare(b.due_date || b.pipe.due_date || '9999') || a.pipe.flow_number - b.pipe.flow_number;
