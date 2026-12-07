@@ -5,20 +5,24 @@
 // receipts and Ready stock lots are entered size by size; where it has none,
 // there is one quantity box and nothing else to fill.
 import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
+import { canonicalComponent } from '../../lib/componentNames';
 
 export interface SkuSizes {
   /** The design's sizes in the sheet's order; empty for semi-stitched / unstitched. */
   sizes: string[];
   /** One line for the screen and the stock note: "Stitched · XS, S, M" or "SEMI-STITCHED · no sizes". '' when the SKU is not in the sheet. */
   label: string;
+  /** The pieces one set is made of, from the sheet's INCLUDES (LEHENGA, BLOUSE, DUPATTA); empty when not known. */
+  parts: string[];
 }
 
 export function useSkuSizes(sku: string | null | undefined): SkuSizes {
   const { index } = useProductCatalog();
   const p = sku ? resolveSku(index, sku)?.product : undefined;
-  if (!p) return { sizes: [], label: '' };
+  if (!p) return { sizes: [], label: '', parts: [] };
   const sizes = p.sizes.map(s => s.trim().toUpperCase()).filter(Boolean);
-  return { sizes, label: sizes.length ? `Stitched · ${sizes.join(', ')}` : `${(p.size || 'No sizes').trim().toUpperCase()} · no sizes` };
+  const parts = [...new Set(p.includes.map(canonicalComponent).filter(Boolean))];
+  return { sizes, parts, label: sizes.length ? `Stitched · ${sizes.join(', ')}` : `${(p.size || 'No sizes').trim().toUpperCase()} · no sizes` };
 }
 
 /** What is typed in the size boxes: size → text. The key '' is "no size". */

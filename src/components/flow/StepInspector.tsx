@@ -53,7 +53,12 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   // A design with sizes is given out size by size at cutting and stitching: those steps always show the list.
   const sz = useSkuSizes(sku);
   const bySizes = step.kind === 'cutting' || step.kind === 'stitching' ? sz.sizes : [];
-  const list = many || bySizes.length > 0;
+  // The pieces of the set, for the same two steps: from the master sheet, else from the pipeline's QC step.
+  const parts = step.kind === 'cutting' || step.kind === 'stitching' ? (sz.parts.length ? sz.parts : [...new Set(steps.filter(s => s.kind === 'qc').flatMap(s => s.components ?? []))]) : [];
+  const list = many || bySizes.length > 0 || parts.length > 1;
+  // Ready stock may not pass what QC has passed (the database refuses it too); null = the pipeline has no QC step.
+  const qcSteps = steps.filter(s => s.kind === 'qc');
+  const qcPassed = qcSteps.length ? qcSteps.reduce((t, s) => t + Number(s.qty_done || 0), 0) : null;
   // Ready stock: once lots are entered, Done is their total. QC: once receipts are entered, Done is the whole sets.
   const [lots, setLots] = useState(false);
   useEffect(() => { setLots(false); }, [step.id]);
@@ -71,7 +76,7 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
       <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (list ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
         {!list && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
         {linkKind ? <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist>
-          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} sizes={bySizes} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
+          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} sizes={bySizes} parts={parts} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}
@@ -91,7 +96,7 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
           <input id="fs-due" type="date" value={step.due_date ?? ''} onChange={e => onPatch({ due_date: e.target.value || null })} style={S.fDate} /></div>
       </div>
       {step.kind === 'qc' && <QcReceipts key={step.id} step={step} sku={sku} people={people} onPatch={onPatch} onLocal={onLocal} onHas={setLots} addToast={addToast} />}
-      {step.kind === 'stock' && !linkKind && <StockHistory key={step.id} pipeline={pipeline} step={step} onStep={onLocal} onHas={setLots} addToast={addToast} />}
+      {step.kind === 'stock' && !linkKind && <StockHistory key={step.id} pipeline={pipeline} step={step} qcPassed={qcPassed} onStep={onLocal} onHas={setLots} addToast={addToast} />}
       <div><span style={label}>Starts when</span>
         {waitsFor.length === 0 && <div style={{ fontSize: 11, color: T.tx3 }}>Nothing before it — it can start any time.</div>}
         {waitsFor.map(w => (

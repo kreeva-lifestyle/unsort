@@ -56,6 +56,7 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   if (['sealed period', 'nothing was saved', 'same customer', 'void that return first', 'credit left', 'unpay it first', 'first, then void',
     'were credited', 'can credit at most', 'round up by less', 'left to return', 'source challan charged', 'between sale and return',
     'customer cannot be changed', 'not on the source invoice', 'part of a signed cash handover'].some(p => l.includes(p))) return msg;
+  if (l.includes('ready stock cannot be more than qc has passed')) return msg; // Flow: the database's own sentence says the two numbers
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

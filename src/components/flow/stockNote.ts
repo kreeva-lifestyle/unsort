@@ -27,7 +27,7 @@ export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): s
   return t + '…';
 }
 
-export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>, photo: HTMLImageElement | null, sz: SkuSizes = { sizes: [], label: '' }): HTMLCanvasElement {
+export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>, photo: HTMLImageElement | null, sz: SkuSizes = { sizes: [], label: '', parts: [] }): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d')!;
   const font = (px: number, weight = 400) => { x.font = `${weight} ${px}px Inter, Arial, sans-serif`; };

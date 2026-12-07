@@ -22,7 +22,7 @@ export interface FlowPipeline {
 }
 
 /** One of several people on a step, with their share of the pieces. */
-export interface FlowPerson { name: string; planned: number | null; done: number; /** The size this person is given (a design with sizes). */ size?: string | null }
+export interface FlowPerson { name: string; planned: number | null; done: number; /** The size this person is given (a design with sizes). */ size?: string | null; /** The piece of the set this person makes (LEHENGA); empty = the whole set. */ component?: string | null }
 
 export interface FlowStep {
   id: string;

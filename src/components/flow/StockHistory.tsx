@@ -13,9 +13,11 @@ import SizeQty from './SizeQty';
 import { useSkuSizes, sizeLots, bySize, type SizeDraft } from './flowSizes';
 import type { FlowPipeline, FlowStep, FlowStockEntry } from '../../types/flow';
 
-export default function StockHistory({ pipeline, step, onStep, onHas, addToast }: {
+export default function StockHistory({ pipeline, step, qcPassed, onStep, onHas, addToast }: {
   pipeline: FlowPipeline;
   step: FlowStep;
+  /** Whole sets QC has passed on this pipeline — stock cannot be more. null = the pipeline has no QC step. */
+  qcPassed: number | null;
   /** The step's new done / status after a lot was added or removed (already saved by the database). */
   onStep: (patch: Partial<FlowStep>) => void;
   /** Whether the step has any lot — its Done box is then read-only. */
@@ -44,6 +46,8 @@ export default function StockHistory({ pipeline, step, onStep, onHas, addToast }
     const lots = sizeLots(qty), total = Math.round(lots.reduce((s, l) => s + l.qty, 0) * 1000) / 1000;
     if (!lots.length) { setError(sz.sizes.length ? 'Enter how many reached stock, under each size.' : 'Enter how many reached stock.'); return; }
     if (!f.date || f.date > todayIST()) { setError('The date cannot be in the future.'); return; }
+    const after = Math.round((stockTotal(rows ?? []) + total) * 1000) / 1000;
+    if (qcPassed != null && after > qcPassed) { setError(`QC has passed ${qcPassed} ${unit}. This would make ${after} in ready stock — enter what came in at the QC step first.`); return; }
     setError(''); setBusy('add');
     try {
       const added = await addStock(step, { date: f.date, lots, note: f.note });
@@ -76,6 +80,7 @@ export default function StockHistory({ pipeline, step, onStep, onHas, addToast }
         <span style={{ ...S.fLabel, marginBottom: 0 }}>Stock received</span>
         <button type="button" onClick={share} disabled={saving || !rows?.length} style={{ ...S.btnGhost, minHeight: 36, pointerEvents: saving ? 'none' : 'auto', opacity: saving || !rows?.length ? 0.5 : 1 }}>{busy === 'share' ? 'Preparing…' : 'Share PDF'}</button>
       </div>
+      {qcPassed != null && <div style={{ fontSize: 11, color: T.tx2 }}>QC has passed <b style={{ fontFamily: T.mono }}>{qcPassed}</b> · <b style={{ fontFamily: T.mono }}>{Math.max(0, Math.round((qcPassed - stockTotal(rows ?? [])) * 1000) / 1000)}</b> can still go to stock</div>}
       {sz.label && <div style={{ fontSize: 11, color: T.tx3 }}>{sz.label}</div>}
       <SizeQty sizes={sz.sizes} unit={unit} value={qty} onChange={setQty} onEnter={add} />
       <input type="date" aria-label="Date the stock came" value={f.date} max={todayIST()} onChange={e => setF({ ...f, date: e.target.value })} style={S.fDate} />
