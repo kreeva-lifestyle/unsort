@@ -23,7 +23,7 @@ export async function addStock(step: Pick<FlowStep, 'id' | 'pipeline_id'>, e: { 
 export async function removeStock(id: string): Promise<void> { must(await supabase.from('flow_stock_entries').delete().eq('id', id).select('id')); }
 
 /** id → name of whoever entered each lot. A failed look-up only costs the names. */
-export async function stockNames(rows: FlowStockEntry[]): Promise<Record<string, string>> {
+export async function stockNames(rows: { created_by: string | null }[]): Promise<Record<string, string>> {
   const ids = [...new Set(rows.map(r => r.created_by).filter((x): x is string => !!x))];
   const names: Record<string, string> = {};
   if (!ids.length) return names;

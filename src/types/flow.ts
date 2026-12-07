@@ -32,6 +32,8 @@ export interface FlowStep {
   assignee: string | null;
   /** Several people on this step (empty = the single `assignee`). assignee and qty_done are kept in step with it. */
   people: FlowPerson[];
+  /** QC: the pieces one set is made of, in capitals (LEHENGA, BLOUSE, DUPATTA). */
+  components: string[];
   po_id: string | null;
   jobwork_order_id: string | null;
   qty_planned: number | null;
@@ -74,6 +76,21 @@ export interface FlowStockEntry {
   step_id: string;
   entry_date: string;
   qty: number;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Pieces of one component handed to QC (migration 20261207170000_flow_qc_receipts). Added and removed, never edited. */
+export interface FlowQcReceipt {
+  id: string;
+  pipeline_id: string;
+  step_id: string;
+  component: string;
+  /** Who gave them — the tailor or job worker. */
+  giver: string | null;
+  qty: number;
+  entry_date: string;
   note: string | null;
   created_by: string | null;
   created_at: string;
