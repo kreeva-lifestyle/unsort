@@ -20,6 +20,7 @@ import OrderDetail from './OrderDetail';
 import type { CashChallanOrder, CashChallanOrderStatus } from '../../types/database';
 import { fetchOrders, fetchOrder, cancelOrder, reopenOrder, pieceCount, lineLeft, deliveredCount, leftCount, challansOf, fmtOrderNo, type OrderRow } from './pendingOrdersModel';
 import UrgentPill from '../ui/UrgentPill';
+import { creatorNames } from './orderCreators';
 
 const TABS: { key: CashChallanOrderStatus; label: string }[] = [{ key: 'pending', label: 'Pending' }, { key: 'converted', label: 'Processed' }, { key: 'cancelled', label: 'Cancelled' }];
 const daysOld = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
@@ -37,6 +38,7 @@ export default function PendingOrders({ canEdit, onConvert, addToast }: {
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<OrderRow[] | null>(null);
+  const [by, setBy] = useState<Record<string, string>>({});
   const [form, setForm] = useState<{ open: boolean; editing: CashChallanOrder | null }>({ open: false, editing: null });
   const [picking, setPicking] = useState<OrderRow | null>(null);
   const [viewing, setViewing] = useState<OrderRow | null>(null);
@@ -47,7 +49,7 @@ export default function PendingOrders({ canEdit, onConvert, addToast }: {
   const seq = useRef(0);
   const load = useCallback(() => {
     const my = ++seq.current;
-    fetchOrders(tab, search).then(r => { if (my === seq.current) setRows(r); }).catch(e => { if (my !== seq.current) return; addToast(friendlyError(e), 'error'); setRows([]); });
+    fetchOrders(tab, search).then(r => { if (my !== seq.current) return; setRows(r); void creatorNames(r).then(n => setBy(p => ({ ...p, ...n }))); }).catch(e => { if (my !== seq.current) return; addToast(friendlyError(e), 'error'); setRows([]); });
   }, [tab, search, addToast]);
   useEffect(() => { const t = setTimeout(load, search ? 250 : 0); return () => clearTimeout(t); }, [load, search]);
 
@@ -137,7 +139,7 @@ export default function PendingOrders({ canEdit, onConvert, addToast }: {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span style={{ fontSize: 11, fontFamily: T.mono, fontWeight: 600, color: T.ac2 }}>{fmtOrderNo(o.order_number)}</span><UrgentPill row={o} /></div>
                   <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.customer_name}</div>
                   <div style={{ fontSize: 11, color: T.tx3, marginTop: 2 }}>
-                    {o.items.length} item{o.items.length === 1 ? '' : 's'} · {total} pcs · <span style={o.status === 'pending' ? { color: ageColor(daysOld(o.created_at)), fontWeight: daysOld(o.created_at) > 7 ? 600 : 400 } : undefined}>{o.status === 'pending' && daysOld(o.created_at) > 7 ? `waiting ${daysOld(o.created_at)} days` : ago(o.created_at)}</span>{o.customer_phone ? ` · ${o.customer_phone}` : ''}
+                    {o.items.length} item{o.items.length === 1 ? '' : 's'} · {total} pcs · <span style={o.status === 'pending' ? { color: ageColor(daysOld(o.created_at)), fontWeight: daysOld(o.created_at) > 7 ? 600 : 400 } : undefined}>{o.status === 'pending' && daysOld(o.created_at) > 7 ? `waiting ${daysOld(o.created_at)} days` : ago(o.created_at)}</span>{o.customer_phone ? ` · ${o.customer_phone}` : ''}{o.created_by && by[o.created_by] ? ` · by ${by[o.created_by]}` : ''}
                   </div>
                 </div>
                 {part && o.status === 'pending' && <span style={{ fontSize: 11, fontWeight: 600, color: T.yl, whiteSpace: 'nowrap' }}>{sent} of {total} sent</span>}
