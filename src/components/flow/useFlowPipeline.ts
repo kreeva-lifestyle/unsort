@@ -58,6 +58,8 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
     } catch (e) { fail(e); }
   };
   const moveStep = (sid: string, x: number, y: number) => patchStep(sid, { x, y });
+  /** Show on screen what the database already did to a step (no save). */
+  const showStep = (sid: string, patch: Partial<FlowStep>) => setSteps(prev => prev.map(s => (s.id === sid ? { ...s, ...patch } : s)));
 
   const addStepOf = async (kind: FlowKind, label: string): Promise<string | null> => {
     if (busy) return null;
@@ -97,5 +99,5 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
     catch (e) { addToast(friendlyError(e), 'error'); }
   };
 
-  return { pipeline, steps, edges, files, setFiles, links, error, busy, load, patchStep, moveStep, addStepOf, removeStep, connect, labelEdge, removeEdge, patchPipeline, saveTemplate };
+  return { pipeline, steps, edges, files, setFiles, links, error, busy, load, patchStep, showStep, moveStep, addStepOf, removeStep, connect, labelEdge, removeEdge, patchPipeline, saveTemplate };
 }

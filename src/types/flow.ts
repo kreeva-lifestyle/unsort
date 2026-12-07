@@ -67,6 +67,18 @@ export interface FlowAttachment {
   created_at: string;
 }
 
+/** One lot put into ready stock (migration 20261207140000_flow_stock_entries). Added and removed, never edited. */
+export interface FlowStockEntry {
+  id: string;
+  pipeline_id: string;
+  step_id: string;
+  entry_date: string;
+  qty: number;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface FlowTemplate {
   id: string;
   name: string;
