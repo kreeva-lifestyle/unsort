@@ -401,10 +401,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   as today. New for admin only: the work order, which pieces are cut and
   stitched (by kind and by stitched, semi-stitched or unstitched) and the
   list of Flow people. A tailor's next job stays locked until QC has
-  passed the whole job he is on. The drawing is the Claude canvas "Flow
-  floor entry on phone" (7 Dec). Not built: it adds a new kind of user and
-  changes Settings → Users, so it waits for your go-ahead. Say yes or
-  change each:
+  passed the whole job he is on. The tailor, cutting master and QC screens
+  are all in Hindi (you, 7 Dec); design codes, F-numbers and sizes S M L
+  stay as they are. The drawing is the Claude canvas "Flow floor entry on
+  phone" (7 Dec). Not built: it adds a new kind of user and changes
+  Settings → Users, so it waits for your go-ahead. When it is built the
+  app also needs a Hindi font and a Hindi word list for piece names. Say
+  yes or change each:
   1. Sign-in: each person on their own phone, or one shared phone on the
      floor with a name and a 4-digit PIN.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
@@ -415,8 +418,7 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      plan.
   4. A tailor's pieces that can never be finished (damaged, lost): you
      close them as short, or move them to another tailor.
-  5. Words on the floor screens: English with small Hindi (as drawn), or
-     Hindi or Gujarati large.
+  5. Ready stock screens: English as drawn, or Hindi like the other three.
   6. QC's count fills the tailor's card by itself (today the card's Done
      is typed by hand), and QC cannot receive more than the card says.
   7. A tailor and the cutting master can mark their own step Stuck from
