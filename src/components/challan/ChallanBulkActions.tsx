@@ -1,12 +1,12 @@
 // Bulk-mode toolbar + Bulk Pay / Bulk Unpay modals + last-batch undo banner.
 // Extracted from CashChallan.tsx — parent owns the data + RPC calls.
-import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import ChallanKPIs from './ChallanKPIs';
 import type { CashChallan } from '../../types/database';
 import { useModalLock } from '../../hooks/useModalLock';
+import { pendingAfter, pendingList } from './bulkPayShort';
 
 type Challan = Omit<CashChallan, 'created_at' | 'updated_at'> & { created_at: string; updated_at: string };
 
@@ -50,14 +50,10 @@ interface Props {
 }
 
 export default function ChallanBulkActions(p: Props) {
-  // Short-payment acknowledgement: marking everything FULLY paid while the
-  // customer paid less writes the gap off — that needs an explicit tick, not
-  // just a hint. The gap is booked by pay_challan_batch as its own 'Write-off'
-  // ledger rows (never as cash), so the day's cash by mode stays true. Reset
-  // each time the modal opens.
-  const [shortAck, setShortAck] = useState(false);
+  // A short payment is never written off (owner, 7 Dec 2026): the bills are
+  // paid oldest first and what is short stays due on the newest one, which
+  // shows as Partial. The box below says which bill that will be.
   useModalLock(p.showBulkPay || p.showBulkUnpay);
-  useEffect(() => { if (p.showBulkPay) setShortAck(false); }, [p.showBulkPay]);
 
   const d = new Date();
   const todayISO = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -67,7 +63,10 @@ export default function ChallanBulkActions(p: Props) {
   // Refund: all the credit left goes back. A typed amount must match it —
   // a part refund would book money that was never handed over.
   const refundMismatch = p.netTotal < 0 && recvStr !== '' && Math.abs((Number(recvStr) || 0) - Math.abs(p.netTotal)) > 0.009;
-  const blocked = p.mixedCustomers || refundMismatch;
+  const stays = isShort ? pendingAfter(p.payable, (Number(recvStr) || 0) + p.returnsTotal) : [];
+  // Nothing would be paid at all: no money typed and no return credit to use.
+  const nothingPaid = isShort && stays.length === p.payable.length && stays.every(b => b.untouched);
+  const blocked = p.mixedCustomers || refundMismatch || nothingPaid;
 
   return (
     <>
@@ -122,15 +121,14 @@ export default function ChallanBulkActions(p: Props) {
                 <input type="date" value={p.bulkPayDate} max={todayISO} onChange={e => p.setBulkPayDate(e.target.value)} style={{ ...S.fInput, width: '100%' }} />
               </div>
             </div>
-            {isShort && (
-              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', background: 'oklch(0.78 0.18 75 / .06)', border: '1px solid oklch(0.78 0.18 75 / .25)', borderRadius: 6, padding: '8px 10px', fontSize: 10.5, color: T.yl, marginBottom: 12, lineHeight: 1.5, cursor: 'pointer' }}>
-                <input type="checkbox" checked={shortAck} onChange={e => setShortAck(e.target.checked)} style={{ width: 16, height: 16, marginTop: 1, flexShrink: 0 }} />
-                <span>Customer paid <b>₹{shortBy.toLocaleString('en-IN')} less</b> than the outstanding. Mark all challans FULLY paid anyway — the gap is booked as a <b>Write-off</b> entry in the payment ledger (not as {p.bulkPayMode || 'cash'}) and will NOT show as due anywhere.</span>
-              </label>
-            )}
+            {isShort && (nothingPaid
+              ? <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 12 }}>Enter the amount the customer paid.</div>
+              : <div style={{ background: 'oklch(0.78 0.18 75 / .06)', border: '1px solid oklch(0.78 0.18 75 / .25)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.yl, marginBottom: 12, lineHeight: 1.5 }}>
+                  Customer paid <b>₹{shortBy.toLocaleString('en-IN')} less</b>. Nothing is written off: the oldest bills are paid first and <b>{pendingList(stays)}</b> stay{stays.length === 1 ? 's' : ''} pending{stays.some(b => !b.untouched) ? <> — {stays.filter(b => !b.untouched).map(b => `#${b.number}`).join(', ')} will show as <b>Partial</b></> : null}.
+                </div>)}
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={p.onCloseBulkPay} style={{ ...S.btnGhost, flex: 1 }}>Cancel</button>
-              <button onClick={p.onConfirmBulkPay} disabled={!p.bulkPayMode || p.payable.length === 0 || p.bulkBusy || (isShort && !shortAck) || blocked} style={{ flex: 1, padding: '9px 0', borderRadius: 6, border: 'none', background: p.bulkPayMode ? `linear-gradient(135deg, ${p.netTotal < 0 ? T.re : T.gr}, ${p.netTotal < 0 ? T.reCC : T.grCC})` : 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 11, fontWeight: 600, cursor: p.bulkPayMode && !p.bulkBusy && !(isShort && !shortAck) && !blocked ? 'pointer' : 'default', opacity: p.bulkPayMode && !p.bulkBusy && !(isShort && !shortAck) && !blocked ? 1 : 0.4 }}>{p.bulkBusy ? 'Processing…' : p.netTotal < 0 ? 'Settle & Refund' : 'Confirm Pay'}</button>
+              <button onClick={p.onConfirmBulkPay} disabled={!p.bulkPayMode || p.payable.length === 0 || p.bulkBusy || blocked} style={{ flex: 1, padding: '9px 0', borderRadius: 6, border: 'none', background: p.bulkPayMode ? `linear-gradient(135deg, ${p.netTotal < 0 ? T.re : T.gr}, ${p.netTotal < 0 ? T.reCC : T.grCC})` : 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 11, fontWeight: 600, cursor: p.bulkPayMode && !p.bulkBusy && !blocked ? 'pointer' : 'default', opacity: p.bulkPayMode && !p.bulkBusy && !blocked ? 1 : 0.4 }}>{p.bulkBusy ? 'Processing…' : p.netTotal < 0 ? 'Settle & Refund' : 'Confirm Pay'}</button>
             </div>
           </div>
         </div>,
