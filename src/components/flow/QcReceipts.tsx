@@ -6,13 +6,14 @@
 // keeps it; onLocal() shows it on the canvas straight away.
 import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
-import { numericKeyDown } from '../../lib/numericInput';
 import { friendlyError } from '../../lib/friendlyError';
 import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
 import { listQc, addQc, removeQc, qcStats, stepAfterQc, comp } from './flowQc';
 import { stockNames, todayIST, fmtDate } from './flowStock';
 import QcSummary from './QcSummary';
+import SizeQty from './SizeQty';
+import { useSkuSizes, sizeLots, type SizeDraft } from './flowSizes';
 import type { FlowStep, FlowQcReceipt } from '../../types/flow';
 
 const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 36, borderRadius: 999, padding: '6px 12px', fontSize: 11, ...(on ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) });
@@ -32,7 +33,9 @@ export default function QcReceipts({ step, sku, people, onPatch, onLocal, onHas,
   const [rows, setRows] = useState<FlowQcReceipt[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string[]>([]);
-  const [f, setF] = useState({ giver: '', qty: '', date: todayIST(), note: '', more: '' });
+  const [f, setF] = useState({ giver: '', date: todayIST(), note: '', more: '' });
+  const [qty, setQty] = useState<SizeDraft>({});
+  const sz = useSkuSizes(sku);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -64,18 +67,18 @@ export default function QcReceipts({ step, sku, people, onPatch, onLocal, onHas,
     setPicked(picked.includes(c) ? picked.filter(x => x !== c) : [...picked, c]);
   };
   const add = async () => {
-    const qty = Math.round(parseFloat(f.qty) * 1000) / 1000;
+    const lots = sizeLots(qty), total = Math.round(lots.reduce((s, l) => s + l.qty, 0) * 1000) / 1000;
     if (!picked.length) { setError('Tap the component that came in.'); return; }
     if (!f.giver.trim()) { setError('Enter who gave them — the tailor or job worker.'); return; }
-    if (!(qty > 0)) { setError('Enter how many came in.'); return; }
+    if (!lots.length) { setError(sz.sizes.length ? 'Enter how many came in, under each size.' : 'Enter how many came in.'); return; }
     if (!f.date || f.date > todayIST()) { setError('The date cannot be in the future.'); return; }
     setError(''); setSaving(true);
     try {
-      const added = await addQc(step, { components: picked, giver: f.giver, qty, date: f.date, note: f.note });
+      const added = await addQc(step, { components: picked, giver: f.giver, lots, date: f.date, note: f.note });
       const next = [...(rows ?? []), ...added].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || a.created_at.localeCompare(b.created_at));
       show(next); onLocal(stepAfterQc(step, set, next));
-      setPicked([]); setF({ giver: f.giver, qty: '', date: todayIST(), note: '', more: '' });
-      addToast(`${qty} ${unit} of ${picked.join(' + ')} received from ${f.giver.trim()}`, 'success');
+      setPicked([]); setQty({}); setF({ giver: f.giver, date: todayIST(), note: '', more: '' });
+      addToast(`${total} ${unit} of ${picked.join(' + ')} received from ${f.giver.trim()}`, 'success');
     } catch (e) { setError(friendlyError(e)); addToast(friendlyError(e), 'error'); } finally { setSaving(false); }
   };
   const remove = async (r: FlowQcReceipt) => {
@@ -105,17 +108,16 @@ export default function QcReceipts({ step, sku, people, onPatch, onLocal, onHas,
       {!editing && set.length > 0 && <>
         <input list="flow-givers" aria-label="Given by" placeholder="Given by — tailor or job worker" value={f.giver} onChange={e => setF({ ...f, giver: e.target.value })} style={S.fInput} />
         <datalist id="flow-givers">{people.map(p => <option key={p} value={p} />)}</datalist>
-        <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 6 }}>
-          <input inputMode="decimal" aria-label="How many" placeholder={unit} value={f.qty} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') add(); }} onChange={e => setF({ ...f, qty: e.target.value })} style={{ ...S.fInput, fontFamily: T.mono, minWidth: 0 }} />
-          <input type="date" aria-label="Date received" value={f.date} max={todayIST()} onChange={e => setF({ ...f, date: e.target.value })} style={{ ...S.fDate, minWidth: 0 }} />
-        </div>
+        {sz.label && <div style={{ fontSize: 11, color: T.tx3 }}>{sz.label}</div>}
+        <SizeQty sizes={sz.sizes} unit={unit} value={qty} onChange={setQty} onEnter={add} />
+        <input type="date" aria-label="Date received" value={f.date} max={todayIST()} onChange={e => setF({ ...f, date: e.target.value })} style={S.fDate} />
         <input aria-label="Note" placeholder="Note — sizes, defects, bundle no." value={f.note} onKeyDown={e => { if (e.key === 'Enter') add(); }} onChange={e => setF({ ...f, note: e.target.value })} style={S.fInput} />
         {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
         <button type="button" onClick={add} disabled={saving} style={{ ...S.btnPrimary, minHeight: 36, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Saving…' : picked.length ? `+ Receive ${picked.join(' + ')}` : '+ Receive'}</button>
       </>}
       {rows === null && <div style={{ fontSize: 11, color: T.tx3 }}>Loading the receipts…</div>}
       {rows?.length === 0 && set.length > 0 && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>Nothing received yet. Each hand-over you enter is counted per component, and Done becomes the number of whole sets.</div>}
-      {!!rows?.length && <QcSummary stats={qcStats(set, rows, Number(step.qty_planned) || null)} rows={rows} names={names} planned={Number(step.qty_planned) || 0} unit={unit} onRemove={remove} />}
+      {!!rows?.length && <QcSummary stats={qcStats(set, rows, Number(step.qty_planned) || null, sz.sizes)} rows={rows} names={names} planned={Number(step.qty_planned) || 0} unit={unit} onRemove={remove} />}
       <ConfirmModal {...modalProps} />
     </div>
   );

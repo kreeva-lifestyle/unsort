@@ -75,6 +75,8 @@ export interface FlowStockEntry {
   pipeline_id: string;
   step_id: string;
   entry_date: string;
+  /** The size of the pieces (capitals); null for a design without sizes. */
+  size: string | null;
   qty: number;
   note: string | null;
   created_by: string | null;
@@ -89,6 +91,8 @@ export interface FlowQcReceipt {
   component: string;
   /** Who gave them — the tailor or job worker. */
   giver: string | null;
+  /** The size of the pieces (capitals); null for a design or a component without sizes (a dupatta). */
+  size: string | null;
   qty: number;
   entry_date: string;
   note: string | null;
