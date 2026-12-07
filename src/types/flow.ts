@@ -21,12 +21,17 @@ export interface FlowPipeline {
   updated_at: string;
 }
 
+/** One of several people on a step, with their share of the pieces. */
+export interface FlowPerson { name: string; planned: number | null; done: number }
+
 export interface FlowStep {
   id: string;
   pipeline_id: string;
   kind: FlowKind;
   title: string;
   assignee: string | null;
+  /** Several people on this step (empty = the single `assignee`). assignee and qty_done are kept in step with it. */
+  people: FlowPerson[];
   po_id: string | null;
   jobwork_order_id: string | null;
   qty_planned: number | null;

@@ -11,6 +11,7 @@ import NewFlowModal from './NewFlowModal';
 import { listPipelines, type PipelineRow } from './flowData';
 import { KINDS, isLate, tint } from './flowModel';
 import type { FlowKind } from '../../types/flow';
+import { namesOf } from './flowPeople';
 
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const inWeek = (d: string | null) => !!d && d >= today() && d <= new Date(Date.now() + 5.5 * 3600e3 + 7 * 864e5).toISOString().slice(0, 10);
@@ -32,13 +33,13 @@ export default function FlowList({ onOpen, addToast, active }: { onOpen: (id: st
 
   const all = rows || [];
   const late = (p: PipelineRow) => isLate(p.due_date, p.status === 'done' || p.status === 'cancelled') || p.flow_steps.some(s => isLate(s.due_date, s.status === 'done'));
-  const people = [...new Set(all.flatMap(p => p.flow_steps.map(s => s.assignee).filter(Boolean)))].sort() as string[];
+  const people = [...new Set(all.flatMap(p => p.flow_steps.flatMap(namesOf)))].sort();
   const text = q.trim().toLowerCase();
   const shown = all.filter(p =>
     (status === 'all' || (status === 'open' ? p.status === 'planning' || p.status === 'running' : p.status === status))
     && (!text || [p.title, p.sku, `f-${p.flow_number}`, ...p.flow_steps.map(s => `${s.title} ${s.assignee ?? ''}`)].join(' ').toLowerCase().includes(text))
     && (!at || p.flow_steps.some(s => s.kind === at && (s.status === 'active' || s.status === 'blocked')))
-    && (!who || p.flow_steps.some(s => s.assignee === who))
+    && (!who || p.flow_steps.some(s => namesOf(s).includes(who)))
     && (!due || (due === 'late' ? late(p) : inWeek(p.due_date))));
   const open = all.filter(p => p.status === 'planning' || p.status === 'running');
   const tile = (label: string, value: number, sub: string, c: string) => ({ label, value, sub, c });
