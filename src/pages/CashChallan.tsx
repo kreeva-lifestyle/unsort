@@ -46,6 +46,7 @@ import { escHtml as escHtmlShared, csvCell } from '../lib/escape';
 import { fetchPaged } from '../lib/fetchPaged';
 import { useProductCatalog } from '../hooks/useProductCatalog';
 import { missingSizeError } from '../components/challan/sizeCheck';
+import { readPayRows, pendingList, type PayRow } from '../components/challan/bulkPayShort';
 
 // The list's columns (explicit, house rule) — also used to open one challan by id.
 const CHALLAN_SELECT = `id, challan_number, customer_id, customer_name, customer_phone, status, subtotal, discount_type, discount_value, discount_amount, round_off, total, amount_paid, payment_mode, payment_date, notes, tags, shipping_charges, is_return, source_challan_id, handover_id, inventory_deducted, created_by, modified_by, voided_by, voided_at, created_at, updated_at, cash_challan_items(id, sku, quantity, price, discount_type, discount_value, discount_amount, total), handover:cash_handovers!handover_id(handover_number), ${CHALLAN_ORDER_EMBED}`;
@@ -1124,16 +1125,12 @@ export default function CashChallan({ active }: { active?: boolean } = {}) {
       p_return_ids: settleableReturns.map(c => c.id), p_received: isRefund && !typedRefund ? null : received,
     });
     if (payErr) { addToast(friendlyError(payErr), 'error'); setBulkBusy(false); return; }
-    const rows = ((payRes as { challan_id: string; challan_number?: number; paid?: number; skipped?: string; is_return?: boolean; written_off?: number }[] | null) || []);
-    const writtenOff = rows.reduce((s, r) => s + Number(r.written_off || 0), 0); const settleFail = 0; let settledCount = 0; // short payment → 'Write-off' rows on the last challans paid
-    for (const r of rows) {
-      if (r.written_off || r.is_return) { if (r.is_return) settledCount++; continue; }
-      const c = bulkPayable.find(x => x.id === r.challan_id);
-      if (r.skipped || !c) { failCount++; skipped.push({ challan_number: r.challan_number, reason: r.skipped || 'not in the batch' }); continue; }
-      paidOk.push(c);
-    }
+    // A short payment is not written off: the last bill(s) keep what is short as pending (bulkPayShort.ts).
+    const res = readPayRows((payRes as PayRow[] | null) || []); const settleFail = 0; const settledCount = res.settled;
+    for (const id of res.touched) { const c = bulkPayable.find(x => x.id === id); if (c) paidOk.push(c); }
+    skipped.push(...res.skipped); failCount = res.skipped.length;
     for (const s of skipped.slice(0, 3)) addToast(`${s.challan_number ? `#${s.challan_number}: ` : ''}${s.reason}`, 'error');
-    setLastBatch({ id: batchId, count: ids.length, mode: bulkPayMode, settled: settledCount });
+    setLastBatch({ id: batchId, count: paidOk.length, mode: bulkPayMode, settled: settledCount });
     setShowBulkPay(false); setBulkPayMode(''); setBulkReceivedAmount(''); setBulkPayDate(''); exitBulkMode(); fetchChallans();
     if (failCount > 0 || settleFail > 0) {
       const parts = [];
@@ -1141,21 +1138,21 @@ export default function CashChallan({ active }: { active?: boolean } = {}) {
       if (settleableReturns.length > 0) parts.push(`${settledCount} of ${settleableReturns.length} return credits settled${settleFail > 0 ? ` (${settleFail} failed)` : ''}`);
       addToast(`${parts.join(' · ')} (${batchId})`, 'error');
     }
-    else addToast(isRefund ? `Settled ${ids.length} challans, refunded ₹${received.toLocaleString('en-IN')} (${batchId})` : `${ids.length > 0 ? `${ids.length} challans marked as paid` : `${settledCount} return credit${settledCount === 1 ? '' : 's'} settled`}${writtenOff > 0 ? `, ₹${writtenOff.toLocaleString('en-IN')} written off` : ''} (${batchId})`, 'success');
+    else addToast(isRefund ? `Settled ${ids.length} challans, refunded ₹${received.toLocaleString('en-IN')} (${batchId})` : `${ids.length > 0 ? `${res.full.length} challan${res.full.length === 1 ? '' : 's'} marked as paid` : `${settledCount} return credit${settledCount === 1 ? '' : 's'} settled`}${res.pending.length > 0 ? ` · still pending: ${pendingList(res.pending)}` : ''} (${batchId})`, 'success');
     // Offer a WhatsApp receipt when the whole batch belongs to one customer
     // (the common per-customer settlement case). Mixed selections: skip.
     if (paidOk.length > 0) {
       const custKeys = new Set(paidOk.map(c => c.customer_id || `name:${c.customer_name}`));
       const phone = String((paidOk[0] as any).customer_phone || '').trim();
       if (custKeys.size === 1 && isValidPhone(phone)) {
-        const nums = paidOk.map(c => `#${c.challan_number}`);
+        const nums = res.full.map(n => `#${n}`);
         const numsStr = nums.length > 6 ? `${nums.slice(0, 6).join(', ')} +${nums.length - 6} more` : nums.join(', ');
         const lead = isRefund
           ? `Settlement recorded — ₹${received.toLocaleString('en-IN')} refunded via ${bulkPayMode} on ${receiptDate(payDate)}`
           : `Payment received — thank you!\n₹${received.toLocaleString('en-IN')} via ${bulkPayMode} on ${receiptDate(payDate)}`;
         const msg = await buildReceiptMsg({
           name: paidOk[0].customer_name, customerId: paidOk[0].customer_id,
-          lead, lines: [`Challan${paidOk.length > 1 ? 's' : ''} ${numsStr} — fully settled`],
+          lead, lines: [...(nums.length ? [`Challan${nums.length > 1 ? 's' : ''} ${numsStr} — fully settled`] : []), ...(res.pending.length ? [`Still pending: ${pendingList(res.pending)}`] : [])],
         });
         setWhatsAppShare({ phone, url: `https://wa.me/${waPhone(phone)}?text=${msg}` });
       }
