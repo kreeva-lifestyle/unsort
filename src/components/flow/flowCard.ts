@@ -23,8 +23,8 @@ const LH = 30;
 
 /** Who has a step, one line each: "Ramesh · M · 6/9", the linked order, or the single name. */
 function whoLines(s: FlowStep, link: LinkInfo | null): string[] {
-  const people = (s.people ?? []).filter(p => p.name.trim() || p.size || p.planned);
-  if (people.length) return people.map(p => [p.name.trim() || 'not given yet', p.size, p.planned ? `${n(p.done)}/${n(p.planned)}` : p.done ? n(p.done) : ''].filter(Boolean).join(' · '));
+  const people = (s.people ?? []).filter(p => p.name.trim() || p.size || p.component || p.planned);
+  if (people.length) return people.map(p => [p.name.trim() || 'not given yet', p.component, p.size, p.planned ? `${n(p.done)}/${n(p.planned)}` : p.done ? n(p.done) : ''].filter(Boolean).join(' · '));
   const out = [s.assignee, link ? [link.label, link.sub].filter(Boolean).join(' · ') : ''].filter(Boolean) as string[];
   return out.length ? [...new Set(out)] : ['—'];
 }
