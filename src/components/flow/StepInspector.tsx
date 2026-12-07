@@ -11,6 +11,7 @@ import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
 import StockHistory from './StockHistory';
 import QcReceipts from './QcReceipts';
+import { useSkuSizes, parseSplit } from './flowSizes';
 import type { FlowStep, FlowEdge, FlowAttachment, FlowStepStatus, FlowPipeline } from '../../types/flow';
 import type { LinkInfo } from './flowData';
 
@@ -49,6 +50,10 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   const linkId = linkKind === 'po' ? step.po_id : step.jobwork_order_id;
   // Several people on the step: their rows replace the single name, and Done is their total.
   const many = !linkKind && (step.people?.length ?? 0) > 0;
+  // A design with sizes is given out size by size at cutting and stitching: those steps always show the list.
+  const sz = useSkuSizes(sku);
+  const bySizes = step.kind === 'cutting' || step.kind === 'stitching' ? sz.sizes : [];
+  const list = many || bySizes.length > 0;
   // Ready stock: once lots are entered, Done is their total. QC: once receipts are entered, Done is the whole sets.
   const [lots, setLots] = useState(false);
   useEffect(() => { setLots(false); }, [step.id]);
@@ -63,10 +68,10 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
       {linkKind && <div><span style={label}>Linked {linkKind === 'po' ? 'purchase order' : 'job work'}</span>
         <LinkPicker kind={linkKind} sku={sku} linkedId={linkId} info={linkId ? links[linkId] ?? null : null} addToast={addToast}
           onPick={id => onPatch(linkKind === 'po' ? { po_id: id } : { jobwork_order_id: id })} /></div>}
-      <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (many ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
-        {!many && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
+      <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (list ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
+        {!list && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
         {linkKind ? <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist>
-          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} onPatch={onPatch} />}</div>
+          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} sizes={bySizes} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}

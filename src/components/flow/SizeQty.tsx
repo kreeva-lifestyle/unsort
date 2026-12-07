@@ -5,12 +5,14 @@ import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import type { SizeDraft } from './flowSizes';
 
-export default function SizeQty({ sizes, unit, value, onChange, onEnter }: {
+export default function SizeQty({ sizes, unit, value, onChange, onEnter, noFree }: {
   sizes: string[];
   unit: string;
   value: SizeDraft;
   onChange: (v: SizeDraft) => void;
   onEnter?: () => void;
+  /** Leave out the "No size" box (a size plan has none). */
+  noFree?: boolean;
 }) {
   const box = (key: string, label: string) => (
     <label key={key} style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
@@ -21,5 +23,5 @@ export default function SizeQty({ sizes, unit, value, onChange, onEnter }: {
     </label>
   );
   if (!sizes.length) return <div style={{ display: 'grid', gridTemplateColumns: '96px', gap: 6 }}>{box('', `How many (${unit})`)}</div>;
-  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 6 }}>{sizes.map(s => box(s, s))}{box('', 'No size')}</div>;
+  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 6 }}>{sizes.map(s => box(s, s))}{!noFree && box('', 'No size')}</div>;
 }

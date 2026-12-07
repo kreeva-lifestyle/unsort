@@ -38,3 +38,17 @@ export function bySize(rows: { size: string | null; qty: number | string }[], or
   const keys = [...order.filter(s => m.has(s)), ...[...m.keys()].filter(k => k && !order.includes(k)).sort(), ...(m.has('') ? [''] : [])];
   return keys.map(k => `${k || 'no size'} ${Number(m.get(k)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`).join(' · ');
 }
+
+/** The pipeline's size plan as it is kept on the pipeline: "S 6 · M 9 · L 10". */
+export const fmtSplit = (d: SizeDraft, order: string[]): string =>
+  bySize(sizeLots(d).filter(l => l.size).map(l => ({ size: l.size, qty: l.qty })), order);
+
+/** Read a size plan back ("S 6 · M 9", "S-4 M-8", "38:4, 40:6"). With the design's sizes given, only those are kept. */
+export function parseSplit(text: string | null | undefined, sizes: string[] = []): SizeLot[] {
+  const out: SizeLot[] = [];
+  for (const m of (text || '').toUpperCase().matchAll(/([A-Z0-9]{1,5})\s*[-:=\s]\s*(\d+(?:\.\d+)?)/g)) {
+    if (sizes.length && !sizes.includes(m[1])) continue;
+    if (!out.some(o => o.size === m[1])) out.push({ size: m[1], qty: Number(m[2]) });
+  }
+  return out;
+}
