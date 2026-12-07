@@ -5,9 +5,10 @@
 // only mirrors that rule so the canvas shows it without a reload.
 import { supabase } from '../../lib/supabase';
 import { logSwallowed } from '../../lib/errorLogger';
+import type { SizeLot } from './flowSizes';
 import type { FlowStep, FlowStockEntry, FlowStepStatus } from '../../types/flow';
 
-const COLS = 'id, pipeline_id, step_id, entry_date, qty, note, created_by, created_at';
+const COLS = 'id, pipeline_id, step_id, entry_date, size, qty, note, created_by, created_at';
 const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
 /** Oldest first, as the lots came in. */
@@ -15,10 +16,11 @@ export async function listStock(stepId: string): Promise<FlowStockEntry[]> {
   return must(await supabase.from('flow_stock_entries').select(COLS).eq('step_id', stepId)
     .order('entry_date').order('created_at').limit(500)) as FlowStockEntry[];
 }
-export async function addStock(step: Pick<FlowStep, 'id' | 'pipeline_id'>, e: { date: string; qty: number; note: string }): Promise<FlowStockEntry> {
+/** One row for each size that came in the lot (one row in all for a design without sizes). */
+export async function addStock(step: Pick<FlowStep, 'id' | 'pipeline_id'>, e: { date: string; lots: SizeLot[]; note: string }): Promise<FlowStockEntry[]> {
   return must(await supabase.from('flow_stock_entries')
-    .insert({ pipeline_id: step.pipeline_id, step_id: step.id, entry_date: e.date, qty: e.qty, note: e.note.trim() || null })
-    .select(COLS).single()) as FlowStockEntry;
+    .insert(e.lots.map(l => ({ pipeline_id: step.pipeline_id, step_id: step.id, entry_date: e.date, size: l.size, qty: l.qty, note: e.note.trim() || null })))
+    .select(COLS)) as FlowStockEntry[];
 }
 export async function removeStock(id: string): Promise<void> { must(await supabase.from('flow_stock_entries').delete().eq('id', id).select('id')); }
 

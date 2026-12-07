@@ -28,10 +28,12 @@ export default function QcSummary({ stats, rows, names, planned, unit, onRemove 
           <span style={{ fontSize: 11, color: T.tx3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Whole sets</span>
           <span style={{ fontFamily: T.mono, fontWeight: 700, color: T.tx }}>{n(stats.sets)}{planned ? ` of ${n(planned)}` : ''}</span>
         </div>
+        {stats.setSizes && <div style={{ padding: '6px 10px', borderBottom: `1px solid ${T.bd}`, fontSize: 11, color: T.tx2 }}><span style={{ color: T.tx3 }}>Sets by size </span>{stats.setSizes}</div>}
         {stats.lines.map(l => (
-          <div key={l.name} style={row}>
+          <div key={l.name} style={{ ...row, flexWrap: 'wrap', rowGap: 2 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, color: T.tx2 }}>{dot(l.short > 0 ? T.yl : T.gr)}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span></span>
             <span style={{ whiteSpace: 'nowrap' }}><span style={{ fontFamily: T.mono, color: T.tx }}>{n(l.got)}</span><span style={{ fontSize: 11, color: l.short > 0 ? T.yl : T.gr }}> · {l.short > 0 ? `${n(l.short)} short` : 'all in'}</span></span>
+            {(l.sizes || l.unsized > 0) && <span style={{ flex: '1 0 100%', fontSize: 11, color: T.tx3, paddingLeft: 14 }}>{l.sizes}{l.unsized > 0 && <span style={{ color: T.yl }}>{l.sizes ? ' · ' : ''}{n(l.unsized)} entered without a size — not counted</span>}</span>}
           </div>
         ))}
         {stats.extra.map(l => (
@@ -58,7 +60,7 @@ export default function QcSummary({ stats, rows, names, planned, unit, onRemove 
           {[...rows].reverse().map(r => (
             <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 4px 6px 10px', borderBottom: `1px solid ${T.bd}` }}>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontSize: 12, color: T.tx }}><span style={{ fontFamily: T.mono, fontWeight: 600 }}>{n(Number(r.qty))} {unit}</span> {r.component}{r.giver ? ` · from ${r.giver}` : ''}</span>
+                <span style={{ fontSize: 12, color: T.tx }}><span style={{ fontFamily: T.mono, fontWeight: 600 }}>{n(Number(r.qty))} {unit}</span> {r.component}{r.size ? ` ${r.size}` : ''}{r.giver ? ` · from ${r.giver}` : ''}</span>
                 <span style={{ fontSize: 11, color: T.tx3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[fmtDate(r.entry_date), r.note, r.created_by && names[r.created_by] ? `entered by ${names[r.created_by]}` : ''].filter(Boolean).join(' · ')}</span>
               </span>
               <button type="button" onClick={() => onRemove(r)} aria-label={`Remove the receipt of ${n(Number(r.qty))} ${r.component}`} style={{ ...S.btnGhost, minWidth: 36, minHeight: 36, padding: 0, fontSize: 16, lineHeight: 1, border: 'none' }}>&#215;</button>

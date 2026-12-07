@@ -12,6 +12,7 @@ import { exportName } from '../../lib/exportName';
 import { loadForCanvas } from '../minis/costing/costingShare';
 import { jpegToPdf } from './stockNotePdf';
 import { fmtDate, stockTotal, todayIST } from './flowStock';
+import { bySize, type SkuSizes } from './flowSizes';
 import type { FlowPipeline, FlowStep, FlowStockEntry } from '../../types/flow';
 
 const W = 1240, H = 1754, M = 70, MAX_ROWS = 26;
@@ -25,7 +26,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   return t + '…';
 }
 
-export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>, photo: HTMLImageElement | null): HTMLCanvasElement {
+export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>, photo: HTMLImageElement | null, sz: SkuSizes = { sizes: [], label: '' }): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d')!;
   const font = (px: number, weight = 400) => { x.font = `${weight} ${px}px Inter, Arial, sans-serif`; };
@@ -49,7 +50,7 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
   x.fillStyle = INK; font(58, 700); x.fillText(fit(x, p.sku || '—', textW), M, y + 28);
   font(28, 500); x.fillText(fit(x, p.title, textW), M, y + 104);
   const unit = step.unit || 'pcs';
-  const facts: [string, string][] = [['Flow', `F-${p.flow_number}`], ['Step', step.title || 'Ready stock'], ...(p.sizes ? [['Sizes', p.sizes] as [string, string]] : [])];
+  const facts: [string, string][] = [['Flow', `F-${p.flow_number}`], ['Step', step.title || 'Ready stock'], ...(sz.label ? [['Type', sz.label] as [string, string]] : []), ...(p.sizes ? [['Plan', p.sizes] as [string, string]] : [])];
   facts.forEach(([k, v], i) => {
     x.fillStyle = SOFT; font(22); x.fillText(k, M, y + 152 + i * 34);
     x.fillStyle = INK; font(24, 500); x.fillText(fit(x, v, textW - 110), M + 110, y + 151 + i * 34);
@@ -65,13 +66,16 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
     x.fillStyle = SOFT; font(22, 600); x.fillText(k.toUpperCase(), tx + 20, y + 18);
     x.fillStyle = INK; font(44, 700); x.fillText(v, tx + 20, y + 52);
   });
-  y += 152;
+  y += 140;
+  const split = bySize(rows, sz.sizes);
+  if (split) { x.fillStyle = SOFT; font(22, 600); x.fillText('IN STOCK BY SIZE', M, y); x.fillStyle = INK; font(26, 600); x.fillText(fit(x, split, W - 2 * M - 250), M + 250, y - 3); y += 44; }
+  y += 12;
   // The lots
   const shown = rows.slice(-MAX_ROWS), hidden = rows.length - shown.length;
-  const col = [M + 16, M + 86, M + 300, M + 500, W - M - 250];
+  const col = [M + 16, M + 86, M + 290, M + 410, M + 590, W - M - 250];
   x.fillStyle = INK; x.fillRect(M, y, W - 2 * M, 46);
   x.fillStyle = '#ffffff'; font(21, 600);
-  ['#', 'DATE', 'QUANTITY', 'NOTE', 'ENTERED BY'].forEach((h, i) => x.fillText(h, col[i], y + 13));
+  ['#', 'DATE', 'SIZE', 'QUANTITY', 'NOTE', 'ENTERED BY'].forEach((h, i) => x.fillText(h, col[i], y + 13));
   y += 46;
   if (!shown.length) { x.fillStyle = SOFT; font(24); x.fillText('Nothing has reached ready stock yet.', col[0], y + 16); y += 56; }
   shown.forEach((r, i) => {
@@ -79,9 +83,10 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
     x.fillStyle = INK; font(23);
     x.fillText(String(hidden + i + 1), col[0], y + 11);
     x.fillText(fmtDate(r.entry_date), col[1], y + 11);
-    font(23, 700); x.fillText(`${n(Number(r.qty))} ${unit}`, col[2], y + 11);
-    font(23); x.fillText(fit(x, r.note || '—', col[4] - col[3] - 20), col[3], y + 11);
-    x.fillStyle = SOFT; x.fillText(fit(x, (r.created_by && names[r.created_by]) || '—', 240), col[4], y + 11);
+    x.fillText(fit(x, r.size || '—', 110), col[2], y + 11);
+    font(23, 700); x.fillText(`${n(Number(r.qty))} ${unit}`, col[3], y + 11);
+    font(23); x.fillText(fit(x, r.note || '—', col[5] - col[4] - 20), col[4], y + 11);
+    x.fillStyle = SOFT; x.fillText(fit(x, (r.created_by && names[r.created_by]) || '—', 240), col[5], y + 11);
     y += 44;
   });
   x.strokeStyle = LINE; x.lineWidth = 2; x.strokeRect(M, y - 44 * Math.max(shown.length, 1) - (shown.length ? 0 : 12), W - 2 * M, 44 * Math.max(shown.length, 1) + (shown.length ? 0 : 12));
@@ -98,9 +103,9 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
 }
 
 /** Build the note and hand it over: the share sheet on a phone, a download on a computer. False = the user closed the share sheet. */
-export async function shareStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>): Promise<boolean> {
+export async function shareStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEntry[], names: Record<string, string>, sz?: SkuSizes): Promise<boolean> {
   const [, photo] = await Promise.all([loadLogo(), p.sku ? skuBigPhoto(p.sku).then(u => (u ? loadForCanvas(u) : null)).catch(() => null) : Promise.resolve(null)]);
-  const canvas = drawStockNote(p, step, rows, names, photo);
+  const canvas = drawStockNote(p, step, rows, names, photo, sz);
   const jpeg = await new Promise<Blob>((res, rej) => canvas.toBlob(b => (b ? res(b) : rej(new Error('Could not draw the stock note'))), 'image/jpeg', 0.92));
   const pdf = jpegToPdf(new Uint8Array(await jpeg.arrayBuffer()), W, H);
   return downloadFile(pdf, exportName('Ready stock', [p.sku || `F-${p.flow_number}`, todayIST()], 'pdf'));
