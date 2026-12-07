@@ -397,23 +397,33 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 - **Flow: a simple screen for each kind of person (designed, not built).**
   Tailor, cutting master, QC and ready stock each get their own phone
-  screen; admin makes pipelines, sets their work order and sets which
-  pieces are cut and stitched (by kind and by stitched, semi-stitched or
-  unstitched). A tailor's next job stays locked until QC has passed the
-  whole job he is on. The drawing is the Claude canvas "Flow floor entry on
-  phone" (7 Dec). Not built: it adds a new kind of user and changes
-  Settings → Users, so it waits for your go-ahead. Say yes or change each:
+  screen, drawn in the app's own look. The pipeline screens stay exactly
+  as today. New for admin only: the work order, which pieces are cut and
+  stitched (by kind and by stitched, semi-stitched or unstitched) and the
+  list of Flow people. A tailor's next job stays locked until QC has
+  passed the whole job he is on. The drawing is the Claude canvas "Flow
+  floor entry on phone" (7 Dec). Not built: it adds a new kind of user and
+  changes Settings → Users, so it waits for your go-ahead. Say yes or
+  change each:
   1. Sign-in: each person on their own phone, or one shared phone on the
      floor with a name and a 4-digit PIN.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
      QC still counts it when it arrives, so a set is never called full
      with a piece missing.
-  3. Cutting: the cutting master may enter more or fewer than the plan;
-     extra pieces wait for you to allot.
+  3. Cutting: any number is saved, as today, and you see the yellow line
+     when it does not match the plan. Keep that, or stop numbers above the
+     plan.
   4. A tailor's pieces that can never be finished (damaged, lost): you
      close them as short, or move them to another tailor.
   5. Words on the floor screens: English with small Hindi (as drawn), or
      Hindi or Gujarati large.
+  6. QC's count fills the tailor's card by itself (today the card's Done
+     is typed by hand), and QC cannot receive more than the card says.
+  7. A tailor and the cutting master can mark their own step Stuck from
+     their screen (today only you can).
+  8. QC and ready stock screens have no Files and no Stuck button.
+     Purchase, job work, packing and other steps stay with you. Say if a
+     packing person needs a screen too.
 - **Jobwork JW #67: 1 m short of what you said.** It went out on 5 Dec as
   17 TPs, 1,591.5 m in all; you said the lot is 1,592.50 m. The first TP is
   saved as 82 (your screenshot showed 83). If 83 is right: ⋯ More → Edit
