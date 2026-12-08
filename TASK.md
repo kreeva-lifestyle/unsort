@@ -398,19 +398,24 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 - **Flow on the floor: built (8 Dec). What you do to start.**
   Tailor, cutting master, QC and ready stock each have their own phone
   screen, as drawn. The pipeline screens work as before. To start:
-  1. Settings → Users → Invite User, role "Flow floor". That login is for
-     the phone on the floor. It shows only Flow, nothing else.
-  2. Flow → Floor setup → Flow people: add each tailor, the cutting
-     master, QC and ready stock.
+  1. Flow → Floor setup → Flow people: add each tailor, the cutting
+     master, QC and ready stock, each with their phone number and a
+     4-digit PIN. Tell each person their PIN.
+  2. On any phone they open the app, tap "Floor login" and type their
+     number and PIN. They see only Flow, and only their own part.
   3. Make a pipeline as usual and start it. On the Stitching step, type
      each tailor's name on his cards (same spelling as in Flow people).
      Cutting, QC and ready stock then show it by themselves.
+  Wrong PINs: from the third wrong try the number has to wait, longer
+  each time. After ten in a row it is blocked until you set a new PIN
+  (Floor setup → Flow people → Sign-in). A new PIN signs that number out
+  on every phone.
   Floor setup also holds the work order and "which pieces get work"
   (a new pipeline opens with its cards from these rules).
 - **Flow on the floor: built as drawn, say yes or change each.**
-  1. Sign-in: one login on the floor phone, then each person taps their
-     own name. There is no PIN, so anyone holding the phone can tap any
-     name. Say if each name should ask a 4-digit PIN.
+  1. Sign-in: phone number and a 4-digit PIN (your decision, 8 Dec). You
+     or a manager set the PIN, and a person cannot change their own. Say
+     if they should be able to, or if the PIN should be longer.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
      QC still counts it when it comes from the store, so a set is never
      called full with a piece missing.
@@ -443,6 +448,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       he was on is locked until that one is done. To keep him on his job,
       put it first in Floor setup → Work order. Say if a job should stay
       his once his screen has shown it.
+- **Flow: lock a pipeline once its cutting job is taken — what should
+  the lock do?** You asked for this on 8 Dec. It can mean three things:
+  (a) nobody can change the plan any more (pieces, sizes, steps, card
+  numbers; no deleting), entries carry on, only admin unlocks; (b) the
+  pipeline keeps its place in the work order, so a tailor's job never
+  changes under him; (c) only the cutting master who took it can enter
+  cuts on it. Say which (one or more) and it is built.
 - **Flow: three old database functions to remove.** The first version of
   the floor's save functions is still in the database, unused. Removing
   them makes the database ask you to approve. Tell Claude when you are at

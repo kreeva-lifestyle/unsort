@@ -67,8 +67,7 @@ Deno.serve(async (req: Request) => {
       const password = String(body.password || '');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter a valid email address' }, 400);
       if (password.length < 8) return json({ error: 'Password must be at least 8 characters' }, 400);
-      // 'floor' = the Flow floor login: a phone on the floor that shows only the Flow floor screens.
-      if (!['admin', 'manager', 'operator', 'viewer', 'floor'].includes(role)) return json({ error: 'Unknown role' }, 400);
+      if (!['admin', 'manager', 'operator', 'viewer'].includes(role)) return json({ error: 'Unknown role' }, 400);
       const { data: made, error: mkErr } = await admin.auth.admin.createUser({
         email, password, email_confirm: true,
         user_metadata: { full_name: fullName },

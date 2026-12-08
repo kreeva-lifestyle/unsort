@@ -47,7 +47,7 @@ const LazyPasswordReset = retryImport(() => import('./pages/PasswordReset'));
 const LazyPublicRateCard = retryImport(() => import('./components/minis/vendorstudio/PublicRateCard'));
 // Playbook division: its own shell, loaded only when picked (src/playbook/).
 const LazyPlaybookApp = retryImport(() => import('./playbook/PlaybookApp'), PlaybookUnavailable);
-// A Flow floor login (role 'floor') gets these screens instead of the app (src/components/flow/floor/).
+// A Flow floor sign-in (phone number + PIN) gets these screens instead of the app (src/components/flow/floor/).
 const LazyFloorGate = retryImport(() => import('./components/flow/floor/FloorGate'));
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -318,7 +318,7 @@ const AppContent = () => {
 
   if (!auth?.ready && auth?.loading) return <div style={{ minHeight: '100dvh', width: '100%', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}><div style={{ fontSize: 20, fontWeight: 700, fontFamily: T.sora, letterSpacing: -0.5, background: `linear-gradient(135deg, ${T.ac}, ${T.ac2})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>DailyOffice</div><div className="spinner" /><p style={{ color: T.tx3, fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase' }}>{auth?.slow ? 'Still connecting…' : 'LOADING'}</p></div>;
   if (!auth?.user || auth.locked) return <Login signIn={auth.signIn} locked={auth.locked} unlockWithFaceId={auth.unlockWithFaceId} />;
-  if (isFloorLogin(auth.profile)) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyFloorGate /></Suspense>;
+  if (isFloorLogin(auth.user)) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyFloorGate /></Suspense>;
   return <Divisions division={division} />;
 };
 

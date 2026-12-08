@@ -123,12 +123,16 @@ export interface FloorPerson {
   /** For a tailor: the name on his cards. */
   name: string;
   kind: FloorKind;
+  /** The 10-digit number this person signs in with (the PIN is kept apart, in flow_logins). Null = cannot sign in. */
+  phone: string | null;
   is_active: boolean;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 }
 export type FloorPersonInsert = Pick<FloorPerson, 'name' | 'kind'>;
+/** What staff see of a floor sign-in (flow_login_status): its state, never the PIN. */
+export interface FloorLoginState { phone: string; blocked: boolean; locked_until: string | null; last_login_at: string | null; pin_set_at: string }
 
 // --- flow_cut_entries (13 cols) --- what the cutting master cut. Added and removed, never edited.
 export interface FlowCutEntry {

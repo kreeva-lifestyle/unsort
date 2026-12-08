@@ -61,7 +61,7 @@ export const KIND_LABEL: Record<FloorKind, { hi: string; en: string; does: strin
 export const STATUS_HI = { planned: 'शुरू नहीं हुआ', active: 'चालू', done: 'पूरा', blocked: 'अटका' } as const;
 
 const SAID: Record<string, (d: Record<string, string | number | null>) => [hi: string, en: string]> = {
-  not_allowed: () => ['यह काम आपके लिए नहीं खुला है। एडमिन से पूछें।', 'This is not open for you. Ask admin.'],
+  not_allowed: () => ['यह आपके लिए नहीं खुला है। लॉग आउट करके नंबर और पिन फिर डालें, या एडमिन से पूछें।', 'This is not open for you. Log out and sign in again, or ask admin.'],
   step_closed: () => ['यह काम अब बंद हो गया है। पीछे जाकर फिर देखें।', 'This job is closed now. Go back and look again.'],
   future_date: () => ['तारीख़ आगे की नहीं हो सकती।', 'The date cannot be in the future.'],
   nothing: () => ['कितने हैं, यह लिखें।', 'Enter how many.'],

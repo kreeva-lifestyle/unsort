@@ -21,6 +21,12 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('link_check_approvals')) return 'This link is already marked correct.';
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('cash_challan_customers')) return 'A customer with this name already exists — open that contact instead.';
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('flow_people_name_key')) return 'That name is already on the Flow people list for this kind of person.';
+  // Flow floor sign-in (flow_person_set_login): the database names what is missing.
+  if (l.includes('flow_login_pin_needed')) return 'Type a 4-digit PIN for this phone number.';
+  if (l.includes('flow_login_phone') || l.includes('flow_people_phone_check')) return 'Type the 10-digit phone number.';
+  if (l.includes('flow_login_pin')) return 'The PIN is 4 digits.';
+  if (l.includes('flow_login_no_person')) return 'That person is no longer on the list. Close this and look again.';
+  if (l.includes('only an admin or manager can set a phone number and pin')) return 'Only an admin or manager can set a phone number and PIN.';
   if (code === '23505' || l.includes('duplicate key')) return 'A record with these details already exists.';
   if (code === '23503' || l.includes('foreign key')) return 'Cannot complete — this item is still referenced elsewhere.';
   // apply_return_credit's guidance messages are already human and DATED

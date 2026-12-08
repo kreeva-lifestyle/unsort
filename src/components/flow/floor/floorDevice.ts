@@ -1,16 +1,17 @@
-// Is this sign-in a Flow floor login (role 'floor')? Such a login never sees
-// the app, only the floor screens. The profile says so once it has loaded;
-// until then the phone goes by what it was last time, so a floor phone opens
-// straight on its own screens instead of flashing the app first. Kept tiny
-// and free of imports: App.tsx loads it on every start.
+// Is this sign-in a Flow floor sign-in (a phone number and a PIN)? Its account
+// is stamped app_metadata.flow_login by the flow-login function, and it never
+// sees the app, only the floor screens. The stamp is inside the kept session,
+// so a floor phone opens straight on its own screens. The phone also remembers
+// that it was last used this way: the sign-in page then opens on phone + PIN.
+// Kept tiny and free of imports: App.tsx loads it on every start.
 const KEY = 'do.floor.device';
 
-export function isFloorLogin(profile: { role?: string | null } | null | undefined): boolean {
-  try {
-    if (!profile) return localStorage.getItem(KEY) === '1';
-    const floor = profile.role === 'floor';
-    // Remembering it here (the same value every time it is asked) keeps App.tsx to one line.
-    if (floor) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY);
-    return floor;
-  } catch { return profile?.role === 'floor'; }
+export function isFloorLogin(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): boolean {
+  return user?.app_metadata?.flow_login === true;
+}
+export function wasFloorDevice(): boolean {
+  try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
+}
+export function markFloorDevice(on: boolean): void {
+  try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* private mode: just not remembered */ }
 }
