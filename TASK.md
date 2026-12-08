@@ -430,6 +430,10 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   17 TPs, 1,591.5 m in all; you said the lot is 1,592.50 m. The first TP is
   saved as 82 (your screenshot showed 83). If 83 is right: ⋯ More → Edit
   job, change it, save, then Send out the 1 m it shows as still to give.
+- **Purchase plan: 0.01 too much on some lines.** For 5.2 m a piece × 48
+  pieces the plan says 249.61 m, not 249.6 (a rounding slip; it is never
+  too little). About 1 line in 8 has it, and a PO raised from the plan
+  carries it. Say yes and the plan shows the exact figure.
 - **Old purchase orders without a rate.** The rate can now be typed while
   receiving. But 104 of the 111 finished orders have a line with no rate,
   and a finished order cannot be changed. Say yes and finished orders get

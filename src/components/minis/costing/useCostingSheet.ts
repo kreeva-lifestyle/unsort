@@ -159,14 +159,18 @@ export function useCostingSheet({ product, saved, library, onSaved, addToast, as
   const patchComp = (i: number, next: CostingComponent) => setP(prev => ({ ...prev, components: prev.components.map((c, j) => (j === i ? next : c)) }));
   const addComp = () => setP(prev => ({ ...prev, components: [...prev.components, blankComponent()] }));
   const removeComp = (i: number) => setP(prev => ({ ...prev, components: prev.components.filter((_, j) => j !== i) }));
-  // Raise POs → "Change vendor": the picked supplier becomes the default, saved straight away.
-  const pickSupplier = async (ci: number, si: number, k: number) => {
-    const comp = p.components[ci]; const sub = comp?.subs[si]; const sup = sub?.suppliers[k];
-    if (!comp || !sub || !sup) return;
-    const err = await saveDefaultSupplier(p.id, comp.name, sub.name, sup.name);
+  // Raise POs → "Change vendor": the picked supplier becomes the default, saved straight away. A line that
+  // combines one cloth for two components sends one pick per component.
+  const pickSupplier = async (picks: Array<{ ci: number; si: number; k: number }>) => {
+    const named = picks.flatMap(({ ci, si, k }) => {
+      const comp = p.components[ci]; const sub = comp?.subs[si]; const sup = sub?.suppliers[k];
+      return comp && sub && sup ? [{ ci, si, k, comp: comp.name, sub: sub.name, supplier: sup.name }] : [];
+    });
+    if (!named.length) return;
+    const err = await saveDefaultSupplier(p.id, named);
     if (err) { addToast(friendlyError(err), 'error'); return; }
-    setP(prev => ({ ...prev, components: withDefault(prev.components, ci, si, k) }));
-    addToast(`${sub.name.trim()}: ${sup.name.trim()} is now the default vendor`, 'success');
+    setP(prev => ({ ...prev, components: named.reduce((c, n) => withDefault(c, n.ci, n.si, n.k), prev.components) }));
+    addToast(`${named[0].sub.trim()}: ${named[0].supplier.trim()} is now the default vendor`, 'success');
   };
 
   return {
