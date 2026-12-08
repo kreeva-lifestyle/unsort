@@ -69,7 +69,7 @@ import { logError } from './lib/errorLogger';
 import { useViewportRestore } from './hooks/useViewportRestore';
 import { useDivision, getDivision } from './lib/division';
 import { PlaybookBoundary, PlaybookUnavailable } from './components/brand/DivisionFallback';
-import { isFloorLogin } from './components/flow/floor/floorDevice';
+import { useFloorSession } from './components/flow/floor/floorDevice';
 // Public routes (share links, password reset) render OUTSIDE .main-area, so
 // they don't get <main>'s scroll. #root is a fixed overflow:hidden frame -
 // without their own scroll container, tall public pages clip below the fold.
@@ -301,6 +301,7 @@ export default function App() {
 const AppContent = () => {
   const auth = useAuth();
   const division = useDivision();
+  const floor = useFloorSession();
 
   // Password recovery callback — Supabase redirects with #access_token=...&type=recovery
   const hash = window.location.hash;
@@ -316,9 +317,12 @@ const AppContent = () => {
   const shortMatch = hash.match(/^#\/s\/([a-zA-Z0-9_-]{3,32})$/);
   if (shortMatch) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyTracklyRedirect shortCode={shortMatch[1]} /></Suspense>;
 
+  // A Flow floor sign-in (phone number + PIN) holds a pass, not an account: it gets the floor screens and nothing
+  // else, without waiting for a staff session to be looked up. A staff sign-in that is open on this device comes first.
+  if (floor && (!auth?.user || auth.locked)) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyFloorGate pass={floor.token} /></Suspense>;
+
   if (!auth?.ready && auth?.loading) return <div style={{ minHeight: '100dvh', width: '100%', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}><div style={{ fontSize: 20, fontWeight: 700, fontFamily: T.sora, letterSpacing: -0.5, background: `linear-gradient(135deg, ${T.ac}, ${T.ac2})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>DailyOffice</div><div className="spinner" /><p style={{ color: T.tx3, fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase' }}>{auth?.slow ? 'Still connecting…' : 'LOADING'}</p></div>;
   if (!auth?.user || auth.locked) return <Login signIn={auth.signIn} locked={auth.locked} unlockWithFaceId={auth.unlockWithFaceId} />;
-  if (isFloorLogin(auth.user)) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyFloorGate /></Suspense>;
   return <Divisions division={division} />;
 };
 

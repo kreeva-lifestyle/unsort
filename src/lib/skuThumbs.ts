@@ -11,7 +11,7 @@
 // Photos are per design, so a sized variant (DRS171-L) shows its design's
 // photo (DRS171) — Dropbox has no per-size folders.
 import { useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { supabase, SUPABASE_ANON_KEY } from './supabase';
 import { logSwallowed } from './errorLogger';
 import { normSize } from './sizeAlteration';
 import type { SkuThumbRow } from '../types/database';
@@ -53,6 +53,8 @@ async function flush() {
   const batch = [...queued];
   queued.clear();
   batch.forEach(s => pending.add(s));
+  // A Flow floor phone is signed out and reads no table: the edge function answers for it (see floorPass below).
+  if (floorPass) { edgeChain = edgeChain.then(() => fill(batch)); return; }
   const todo: string[] = [];
   for (let i = 0; i < batch.length; i += 200) {
     const chunk = batch.slice(i, i + 200);
@@ -75,7 +77,7 @@ async function fill(skus: string[]) {
   for (let i = 0; i < skus.length; i += EDGE_BATCH) {
     const chunk = skus.slice(i, i + EDGE_BATCH);
     try {
-      const { data, error } = await supabase.functions.invoke('sku-thumbs', { body: { skus: chunk } });
+      const { data, error } = await supabase.functions.invoke('sku-thumbs', floorAsk({ skus: chunk }));
       if (error) throw error;
       const results = ((data as { results?: { sku: string; status: string; version: number }[] })?.results ?? []);
       const got = new Map(results.map(r => [r.sku, r]));
@@ -90,6 +92,21 @@ async function fill(skus: string[]) {
     }
   }
 }
+
+/** Thumbnails handed over with an answer (the Flow floor's door does this), so they need no lookup. */
+export function primeSkuThumbs(rows: { sku: string; version: number }[]) {
+  let changed = false;
+  for (const r of rows) { const url = urlFor(r.sku, Number(r.version) || 0); if (cache.get(r.sku) !== url) { cache.set(r.sku, url); changed = true; } }
+  if (changed) notify();
+}
+/** A Flow floor phone holds a pass, not a sign-in. While a person is open on it (set by the floor screens, null
+ *  otherwise) its photo requests carry the pass and go as a signed-out caller; the sku-thumbs function answers them
+ *  for the designs on that person's own jobs. */
+let floorPass: { token: string; person: string } | null = null;
+export const skuThumbsFloor = (p: { token: string; person: string } | null) => { floorPass = p; };
+const floorAsk = (body: Record<string, unknown>) => (floorPass
+  ? { body: { ...body, floor: floorPass }, headers: { Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+  : { body });
 
 /** The thumbnail URL: undefined while loading, null when there is no photo. */
 export function useSkuThumb(sku: string | null | undefined): string | null | undefined {
@@ -125,7 +142,7 @@ export function skuBigPhoto(sku: string): Promise<string | null> {
   const key = normSku(sku);
   let p = big.get(key);
   if (!p) {
-    p = supabase.functions.invoke('sku-thumbs', { body: { big: key } }).then(({ data, error }) => {
+    p = supabase.functions.invoke('sku-thumbs', floorAsk({ big: key })).then(({ data, error }) => {
       if (error || !(data instanceof Blob)) {
         if (error) logSwallowed('sku big photo', error);
         big.delete(key);   // a later tap may try again

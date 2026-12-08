@@ -4,9 +4,17 @@
 -- and PIN"). The first version had one shared login on the floor phone and
 -- then "tap your name", with no PIN: anyone holding the phone could be anyone
 -- (question 1 on the pending list). Now a Flow person is a phone number and a
--- 4-digit PIN that admin sets in Floor setup; they sign in on any phone, and
--- the database lets that sign-in act only as the people who carry that phone
--- number.
+-- 4-digit PIN that admin sets in Floor setup; they sign in on any phone.
+--
+-- A floor phone gets NO database account. A first design gave each number its
+-- own auth account; its trial showed that any signed-in account, even one
+-- with no profile, can read most business tables through the API (inventory,
+-- buyer leads, the audit log ...), because those tables are open to every
+-- signed-in user by design. So the floor stays signed out: a right PIN buys a
+-- pass (a long random token, kept here only as its hash), and the pass is good
+-- for one thing — flow_floor_call(), which runs a floor action as one of the
+-- people who carry that phone number. Nothing else in the project opens with
+-- it.
 --
 -- HOW
 --   flow_people.phone        the person's 10-digit number. Several rows may
@@ -14,30 +22,28 @@
 --                            QC): the sign-in is the number, and he then picks
 --                            which of his names to open.
 --   flow_logins              one row per phone number: the PIN (bcrypt, as the
---                            cash PIN), the wrong-try counter, and the auth
---                            account and sessions that belong to it. No client
---                            can read or write this table; only the functions
---                            below touch it.
---   The sign-in itself is the flow-login edge function (service role): it
---   calls flow_login_check(), and only when the PIN is right opens a session
---   on that number's own auth account and records the session with
---   flow_login_bind(). Such an account has NO profile: it is in no user list,
---   it is not staff, and RLS shows it no table. app_is_floor() and
---   flow_floor_person() recognise it by its recorded session.
+--                            cash PIN), the wrong-try counter, and the hashes
+--                            of the passes handed out with the current PIN
+--                            (the newest five). No client can read or write
+--                            this table; only the functions below touch it.
+--   flow_floor_login()       number + PIN -> a pass and the number's names.
+--   flow_floor_call()        pass + action -> the floor action, done as one
+--                            of the number's own names. It marks the request
+--                            with the person it acts for; flow_floor_person()
+--                            lets that person through, and staff (admin's look
+--                            at the floor screens) as before. A profile with
+--                            the role 'floor' no longer opens anything.
+--   Both are callable signed out: they are the floor's only door, and each
+--   checks what it is handed.
 --
 --   Wrong PINs: from the third wrong try in a row the number has to wait
 --   (5 s, 10 s, 20 s ... up to 5 minutes, the cash PIN's rule). After ten in
 --   a row it is blocked until admin sets a new PIN: a 4-digit PIN that can be
 --   tried from anywhere must not be guessable by patience.
---   A new PIN signs every phone of that number out (its sessions are forgotten
---   here, so they stop being recognised at once).
---   A number that no active person carries any more cannot sign in, and its
---   old PIN never comes back: typing that number on a person again asks for a
---   new PIN (flow_person_set_login).
---
---   The earlier idea — a profile with role 'floor' and "tap your name" — is
---   no longer used: app_is_floor() does not look at profiles. The role value
---   stays allowed by profiles_role_check; the app no longer offers it.
+--   A new PIN ends every pass of that number at once.
+--   A number that no active person carries cannot sign in, and its old PIN
+--   never comes back: typing that number on a person again asks for a new
+--   PIN (flow_person_set_login).
 
 -- ── 1. The phone number on a Flow person ────────────────────────────────────
 -- "0 98765 43210", "+91 98765 43210" and "9876543210" are the same number.
@@ -63,59 +69,30 @@ create table public.flow_logins (
   pin_hash text not null,
   failed_count int not null default 0,            -- wrong PINs in a row
   locked_until timestamptz,                       -- the wait after a wrong PIN
-  user_id uuid unique,                            -- its auth account (auth.users.id), made at the first sign-in
-  session_ids uuid[] not null default '{}',       -- the sessions opened with the current PIN (newest first, at most 5)
+  tokens text[] not null default '{}',            -- sha256 of the passes handed out with the current PIN (newest first, at most 5)
   last_login_at timestamptz,
   pin_set_by uuid,                                -- the admin or manager who set the PIN (auth.users.id)
   pin_set_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- user_id and pin_set_by are plain ids, not foreign keys: the account's life is the auth service's business,
--- and a sign-in whose account is gone simply gets a new one at its next sign-in.
 comment on table public.flow_logins is
-  'Flow floor sign-ins, one per phone number: PIN hash, wrong-try counter, auth account and its recognised sessions. Closed to every client; used only by the flow_login_* / flow_person_* functions.';
+  'Flow floor sign-ins, one per phone number: PIN hash, wrong-try counter and the hashes of its passes. Closed to every client; used only by the flow_floor_login / flow_floor_call / flow_person_* functions.';
 alter table public.flow_logins enable row level security;
 create policy "flow logins are closed" on public.flow_logins for all to authenticated using (false) with check (false);
 revoke all on public.flow_logins from anon, authenticated;
 
--- ── 3. A floor sign-in's account is not a DailyOffice user ──────────────────
--- Unchanged except for the first line: an account stamped flow_login (only the
--- service role can stamp app metadata) gets no profile row.
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if coalesce(new.raw_app_meta_data ->> 'flow_login', '') <> '' then return new; end if;
-  if exists (select 1 from public.profiles)
-     and coalesce(new.raw_app_meta_data ->> 'created_by_admin', '') = ''
-     and new.invited_at is null then
-    raise exception 'Sign-up is closed. Ask an admin to invite you.' using errcode = '42501';
-  end if;
-  insert into public.profiles (id, email, full_name, role)
-  values (new.id, new.email,
-          coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)),
-          case when (select count(*) from public.profiles) = 0 then 'admin' else 'viewer' end);
-  return new;
-end;
+create or replace function public.flow_token_hash(p text)
+returns text language sql immutable set search_path = public as $$
+  select encode(sha256(convert_to(coalesce(p, ''), 'utf8')), 'hex')
 $$;
+revoke all on function public.flow_token_hash(text) from public, anon, authenticated;
 
--- ── 4. Who is a floor sign-in ───────────────────────────────────────────────
--- The caller's account belongs to a phone number, this very session was opened
--- with that number's current PIN, and the number is still on an active person.
-create or replace function public.app_is_floor()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from flow_logins l
-     where l.user_id = (select auth.uid())
-       and nullif((select auth.jwt()) ->> 'session_id', '')::uuid = any (l.session_ids)
-       and exists (select 1 from flow_people f where f.phone = l.phone and f.is_active)
-  )
-$$;
-revoke all on function public.app_is_floor() from public, anon;
-grant execute on function public.app_is_floor() to authenticated, service_role;
-
--- The person an action is done as. Staff (admin's look at the floor screens)
--- may be any active person; a floor sign-in only the people with its number.
+-- ── 3. Who may act as a person ──────────────────────────────────────────────
+-- Staff (admin's look at the floor screens) may be any active person. A floor
+-- sign-in is let through only as the person flow_floor_call() marked this
+-- request with — a setting that lives for one request and that no client can
+-- set.
 create or replace function public.flow_floor_person(p_person uuid, p_kinds text[])
 returns public.flow_people language plpgsql stable security definer set search_path = public as $$
 declare v public.flow_people;
@@ -125,34 +102,26 @@ begin
     raise exception 'floor:not_allowed' using errcode = '42501';
   end if;
   if (select public.app_is_staff()) then return v; end if;
-  if v.phone is null or not exists (
-       select 1 from flow_logins l
-        where l.phone = v.phone and l.user_id = (select auth.uid())
-          and nullif((select auth.jwt()) ->> 'session_id', '')::uuid = any (l.session_ids)) then
-    raise exception 'floor:not_allowed' using errcode = '42501';
-  end if;
-  return v;
+  if coalesce(current_setting('flow.floor_person', true), '') = p_person::text then return v; end if;
+  raise exception 'floor:not_allowed' using errcode = '42501';
 end $$;
 revoke all on function public.flow_floor_person(uuid, text[]) from public, anon, authenticated;
 
--- The names to choose from: everyone for staff, a sign-in's own names otherwise.
+-- Everyone on the list, for staff only (a floor sign-in gets its own names from flow_floor_call).
 create or replace function public.flow_floor_people()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_staff boolean := (select public.app_is_staff());
 begin
-  if not (v_staff or (select public.app_is_floor())) then
+  if not (select public.app_is_staff()) then
     raise exception 'floor:not_allowed' using errcode = '42501';
   end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'kind', f.kind)
             order by array_position(array['tailor', 'cutting', 'qc', 'stock'], f.kind), lower(f.name)), '[]'::jsonb)
-            from flow_people f
-           where f.is_active
-             and (v_staff or f.phone = (select l.phone from flow_logins l where l.user_id = (select auth.uid()))));
+            from flow_people f where f.is_active);
 end $$;
 revoke all on function public.flow_floor_people() from public, anon;
 grant execute on function public.flow_floor_people() to authenticated;
 
--- ── 5. Admin: a person's phone number and PIN ───────────────────────────────
+-- ── 4. Admin: a person's phone number and PIN ───────────────────────────────
 -- One call, so the number and its PIN change together. Admin and managers
 -- only (the people who may take a Flow person off the list). A number needs
 -- a PIN in the same call unless an active person already signs in with it (a
@@ -183,7 +152,7 @@ begin
     insert into flow_logins (phone, pin_hash, pin_set_by)
     values (v_phone, extensions.crypt(v_pin, extensions.gen_salt('bf', 10)), (select auth.uid()))
     on conflict (phone) do update set pin_hash = excluded.pin_hash, failed_count = 0, locked_until = null,
-      session_ids = '{}', pin_set_by = excluded.pin_set_by, pin_set_at = now(), updated_at = now();
+      tokens = '{}', pin_set_by = excluded.pin_set_by, pin_set_at = now(), updated_at = now();
   end if;
 end $$;
 revoke all on function public.flow_person_set_login(uuid, text, text) from public, anon;
@@ -217,29 +186,32 @@ $$;
 revoke all on function public.flow_login_status() from public, anon;
 grant execute on function public.flow_login_status() to authenticated;
 
--- ── 6. The check behind the sign-in (the flow-login function only) ──────────
--- Answers ok with the number's account and names, or why not: 'wrong',
+-- ── 5. The sign-in: a number and a PIN buy a pass ───────────────────────────
+-- Answers ok with the pass and the number's names, or why not: 'wrong',
 -- 'wait' (with the seconds) or 'blocked'. A number nobody has gets the same
--- 'wrong' and about the same work as a wrong PIN.
-create or replace function public.flow_login_check(p_phone text, p_pin text)
+-- 'wrong' as a wrong PIN.
+create or replace function public.flow_floor_login(p_phone text, p_pin text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_phone text := public.flow_phone(p_phone);
-  l public.flow_logins; v_next int; v_wait int;
+  l public.flow_logins; v_next int; v_wait int; v_token text;
 begin
   select * into l from flow_logins where phone = v_phone for update;
   if not found or not exists (select 1 from flow_people f where f.phone = v_phone and f.is_active) then
-    perform extensions.crypt(coalesce(p_pin, ''), extensions.gen_salt('bf', 10));
-    return jsonb_build_object('ok', false, 'reason', 'wrong');
+    return jsonb_build_object('ok', false, 'reason', 'wrong', 'seconds', 0);
   end if;
-  if l.failed_count >= 10 then return jsonb_build_object('ok', false, 'reason', 'blocked'); end if;
+  if l.failed_count >= 10 then return jsonb_build_object('ok', false, 'reason', 'blocked', 'seconds', 0); end if;
   if l.locked_until is not null and l.locked_until > now() then
     return jsonb_build_object('ok', false, 'reason', 'wait', 'seconds', ceil(extract(epoch from (l.locked_until - now())))::int);
   end if;
   if extensions.crypt(coalesce(p_pin, ''), l.pin_hash) = l.pin_hash then
-    update flow_logins set failed_count = 0, locked_until = null, last_login_at = now(), updated_at = now() where id = l.id;
-    return jsonb_build_object('ok', true, 'phone', v_phone, 'user_id', l.user_id,
-      'people', (select jsonb_agg(jsonb_build_object('name', f.name, 'kind', f.kind) order by lower(f.name))
+    v_token := encode(extensions.gen_random_bytes(32), 'hex');
+    update flow_logins set failed_count = 0, locked_until = null, last_login_at = now(), updated_at = now(),
+           tokens = (array_prepend(public.flow_token_hash(v_token), tokens))[1:5]
+     where id = l.id;
+    return jsonb_build_object('ok', true, 'token', v_token,
+      'people', (select jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'kind', f.kind)
+                   order by array_position(array['tailor', 'cutting', 'qc', 'stock'], f.kind), lower(f.name))
                    from flow_people f where f.phone = v_phone and f.is_active));
   end if;
   v_next := l.failed_count + 1;
@@ -249,18 +221,77 @@ begin
    where id = l.id;
   return jsonb_build_object('ok', false, 'reason', case when v_next >= 10 then 'blocked' else 'wrong' end, 'seconds', v_wait);
 end $$;
-revoke all on function public.flow_login_check(text, text) from public, anon, authenticated;
-grant execute on function public.flow_login_check(text, text) to service_role;
+revoke all on function public.flow_floor_login(text, text) from public;
+grant execute on function public.flow_floor_login(text, text) to anon, authenticated;
 
--- The session the function opened after a right PIN: remembered as this
--- number's (the newest five), with the account it belongs to.
-create or replace function public.flow_login_bind(p_phone text, p_user uuid, p_session uuid)
-returns void language sql security definer set search_path = public as $$
-  update flow_logins l
-     set user_id = p_user,
-         session_ids = (array_prepend(p_session, array_remove(l.session_ids, p_session)))[1:5],
-         updated_at = now()
-   where l.phone = public.flow_phone(p_phone)
-$$;
-revoke all on function public.flow_login_bind(text, uuid, uuid) from public, anon, authenticated;
-grant execute on function public.flow_login_bind(text, uuid, uuid) to service_role;
+-- ── 6. The floor's door: a pass and an action ───────────────────────────────
+-- 'people' (the pass's own names) · 'load' · 'cut' · 'qc' · 'stock' · 'stuck'
+-- · 'files' (which of the asked paths are this person's files) · 'logout'.
+-- Every action but 'people' and 'logout' is done as p_args.person, who must
+-- carry the pass's number. A pass that is no longer good is answered with
+-- 'floor:signed_out'. The pictures of the designs are handed along with the
+-- answer, because a signed-out phone cannot look them up itself.
+create or replace function public.flow_floor_call(p_token text, p_action text, p_args jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_hash text := public.flow_token_hash(p_token);
+  v_phone text; v_person uuid; v_out jsonb;
+  a jsonb := coalesce(p_args, '{}'::jsonb);
+begin
+  select l.phone into v_phone from flow_logins l
+   where v_hash = any (l.tokens) and exists (select 1 from flow_people f where f.phone = l.phone and f.is_active);
+  if v_phone is null then raise exception 'floor:signed_out' using errcode = '42501'; end if;
+
+  if p_action = 'logout' then
+    update flow_logins set tokens = array_remove(tokens, v_hash), updated_at = now() where phone = v_phone;
+    return '{}'::jsonb;
+  end if;
+  if p_action = 'people' then
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'kind', f.kind)
+              order by array_position(array['tailor', 'cutting', 'qc', 'stock'], f.kind), lower(f.name)), '[]'::jsonb)
+              from flow_people f where f.is_active and f.phone = v_phone);
+  end if;
+
+  select f.id into v_person from flow_people f
+   where f.id::text = a->>'person' and f.is_active and f.phone = v_phone;
+  if v_person is null then raise exception 'floor:not_allowed' using errcode = '42501'; end if;
+  perform set_config('flow.floor_person', v_person::text, true);
+
+  if p_action = 'load' then
+    v_out := public.flow_floor_load(v_person);
+  elsif p_action = 'cut' then
+    v_out := public.flow_floor_cut(p_person => v_person, p_step => (a->>'step')::uuid, p_component => a->>'component',
+      p_lots => a->'lots', p_date => (a->>'date')::date, p_key => (a->>'key')::uuid, p_note => a->>'note');
+  elsif p_action = 'qc' then
+    v_out := public.flow_floor_qc(p_person => v_person, p_step => (a->>'step')::uuid, p_giver => a->>'giver',
+      p_components => array(select jsonb_array_elements_text(case when jsonb_typeof(a->'components') = 'array' then a->'components' else '[]'::jsonb end)),
+      p_lots => a->'lots', p_date => (a->>'date')::date, p_key => (a->>'key')::uuid, p_note => a->>'note');
+  elsif p_action = 'stock' then
+    v_out := public.flow_floor_stock(p_person => v_person, p_step => (a->>'step')::uuid,
+      p_lots => a->'lots', p_date => (a->>'date')::date, p_key => (a->>'key')::uuid, p_note => a->>'note');
+  elsif p_action = 'stuck' then
+    v_out := public.flow_floor_stuck(v_person, (a->>'step')::uuid, a->>'reason', a->>'note');
+  elsif p_action = 'files' then
+    v_out := jsonb_build_object('paths', (
+      select coalesce(jsonb_agg(distinct f->>'path'), '[]'::jsonb)
+        from jsonb_array_elements(public.flow_floor_load(v_person)->'pipelines') p
+        cross join lateral jsonb_array_elements(p->'files') f
+       where case when jsonb_typeof(a->'paths') = 'array' then a->'paths' else '[]'::jsonb end ? (f->>'path')));
+  else
+    raise exception 'floor:not_allowed' using errcode = '42501';
+  end if;
+  -- The mark is for this call only: nothing that runs after it in the same request may lean on it.
+  perform set_config('flow.floor_person', '', true);
+  if p_action = 'files' then return v_out; end if;
+
+  return v_out || jsonb_build_object('thumbs', (
+    select coalesce(jsonb_agg(jsonb_build_object('sku', t.sku, 'version', t.version)), '[]'::jsonb)
+      from sku_thumbs t
+     where t.status = 'ok'
+       and t.sku in (
+         select k.sku from jsonb_array_elements(v_out->'pipelines') p
+          cross join lateral (values (upper(btrim(p->>'sku'))), (regexp_replace(upper(btrim(p->>'sku')), '-[0-9A-Z]{1,5}$', ''))) k(sku)
+          where coalesce(p->>'sku', '') <> '')));
+end $$;
+revoke all on function public.flow_floor_call(text, text, jsonb) from public;
+grant execute on function public.flow_floor_call(text, text, jsonb) to anon, authenticated;

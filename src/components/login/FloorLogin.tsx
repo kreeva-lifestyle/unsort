@@ -1,18 +1,19 @@
 // The Flow floor sign-in on the sign-in page (owner, 8 Dec 2026: "Flow users
 // will be able to login via phone number and PIN"). A tailor, the cutting
 // master, QC or ready stock types their phone number and 4-digit PIN; the
-// flow-login function checks them and hands back a session, and the app opens
-// on that person's floor screens. The phone remembers the numbers that signed
-// in on it (the name and the number, never the PIN), so the next time it is
-// one tap and the PIN. Hindi first: most of the people here read Hindi.
+// database checks them (flow_floor_login) and hands back a pass, and the app
+// opens on that person's floor screens. The phone never becomes a signed-in
+// account: the pass opens the floor screens and nothing else. The phone
+// remembers the numbers that signed in on it (the name and the number, never
+// the PIN), so the next time it is one tap and the PIN. Hindi first: most of
+// the people here read Hindi.
 import { useEffect, useRef, useState } from 'react';
 import { T, S } from '../../lib/theme';
-import { supabase } from '../../lib/supabase';
-import { useAuth } from '../../hooks/useAuth';
-import { markFloorDevice } from '../flow/floor/floorDevice';
+import { supabase, SUPABASE_ANON_KEY } from '../../lib/supabase';
+import { clearFloorEnded, floorEnded, markFloorDevice, setFloorSession } from '../flow/floor/floorDevice';
 
 type Kept = { phone: string; name: string };
-type Answer = { ok?: boolean; reason?: string; seconds?: number; access_token?: string; refresh_token?: string; people?: { name?: string }[] };
+type Answer = { ok?: boolean; reason?: string; seconds?: number; token?: string; people?: { name?: string }[] };
 const KEY = 'do.floor.numbers';
 const MAX = 6;
 const read = (): Kept[] => {
@@ -31,6 +32,7 @@ const W = {
   wrong: 'नंबर या पिन गलत है। · Wrong number or PIN.',
   blocked: 'बहुत बार गलत पिन डाला गया। एडमिन से नया पिन लें। · Too many wrong PINs. Ask admin for a new PIN.',
   offline: 'नहीं खुल पाया। इंटरनेट देखें और फिर कोशिश करें। · Could not sign in. Check the internet and try again.',
+  ended: 'यह फ़ोन लॉग आउट हो गया था। नंबर और पिन फिर डालें। · This phone was signed out. Type the number and PIN again.',
 };
 const label: React.CSSProperties = { display: 'block', fontSize: 12, color: T.tx2, fontWeight: 500, marginBottom: 6 };
 const inp: React.CSSProperties = { ...S.fInput, height: 48, fontSize: 18, padding: '12px 16px', borderRadius: 10, fontFamily: T.mono, letterSpacing: '0.06em' };
@@ -40,8 +42,9 @@ export default function FloorLogin({ onStaff }: {
   /** Back to the email and password form (staff). */
   onStaff: () => void;
 }) {
-  const { signInWithSession } = useAuth();
   const [numbers] = useState<Kept[]>(read);
+  /** The pass this phone held stopped working (a new PIN, or five newer sign-ins on the number): said once. */
+  const [ended] = useState(floorEnded);
   const [phone, setPhone] = useState(() => (numbers.length === 1 ? numbers[0].phone : ''));
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -52,7 +55,7 @@ export default function FloorLogin({ onStaff }: {
   const sending = useRef(false);
   const alive = useRef(true);
   const pinRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { alive.current = true; clearFloorEnded(); return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (wait <= 0) return;
     const t = window.setTimeout(() => setWait(w => w - 1), 1000);
@@ -68,11 +71,12 @@ export default function FloorLogin({ onStaff }: {
     if (!/^\d{4}$/.test(pin)) { setError(W.pin); return; }
     sending.current = true; setBusy(true); setError('');
     try {
-      const { data, error: fnErr } = await supabase.functions.invoke('flow-login', { body: { phone: p, pin } });
+      // Asked as a signed-out caller, whatever else is kept on this phone.
+      const { data, error: rpcErr } = await supabase.rpc('flow_floor_login', { p_phone: p, p_pin: pin }).setHeader('Authorization', `Bearer ${SUPABASE_ANON_KEY}`);
       const res = (data ?? null) as Answer | null;
       if (!alive.current) return;
-      if (fnErr || !res) { setError(W.offline); return; }
-      if (!res.ok || !res.access_token || !res.refresh_token) {
+      if (rpcErr || !res) { setError(W.offline); return; }
+      if (!res.ok || !res.token) {
         setPin('');
         if (res.reason === 'blocked') setError(W.blocked);
         else if (res.reason === 'wait') setWait(Math.max(1, res.seconds ?? 1));
@@ -83,8 +87,7 @@ export default function FloorLogin({ onStaff }: {
       const names = (res.people ?? []).map(x => (x.name ?? '').trim()).filter(Boolean);
       write([{ phone: p, name: names.join(', ') || p }, ...read().filter(k => k.phone !== p)]);
       markFloorDevice(true);
-      const { error: sErr } = await signInWithSession(res.access_token, res.refresh_token);
-      if (sErr && alive.current) setError(W.offline);
+      setFloorSession({ token: res.token, phone: p });   // the app now shows this number's floor screens
     } catch { if (alive.current) setError(W.offline); }
     finally { sending.current = false; if (alive.current) setBusy(false); }
   };
@@ -110,6 +113,7 @@ export default function FloorLogin({ onStaff }: {
           style={{ ...inp, textAlign: 'center', fontSize: 24, letterSpacing: '0.5em', WebkitTextSecurity: 'disc' } as React.CSSProperties} />
       </div>
       {wait > 0 && <div role="status" style={{ background: T.glass2, border: `1px solid ${T.bd2}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, color: T.yl, marginBottom: 14 }}>{wait} सेकंड रुकें, फिर कोशिश करें। · Wait {wait} seconds, then try again.</div>}
+      {ended && !error && wait <= 0 && <div role="status" style={{ background: T.glass2, border: `1px solid ${T.bd2}`, borderRadius: 10, padding: '10px 14px', fontSize: 13, color: T.tx2, marginBottom: 14 }}>{W.ended}</div>}
       {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: T.re, marginBottom: 14 }}>{error}</div>}
       <button type="submit" disabled={off} style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', cursor: off ? 'default' : 'pointer', fontSize: 15, fontWeight: 600, fontFamily: T.sora, color: '#fff', background: `linear-gradient(135deg, ${T.ac}, ${T.bl})`, boxShadow: `0 8px 24px ${T.ac44}`, transition: 'all .2s', filter: off ? 'brightness(0.7)' : 'none', pointerEvents: off ? 'none' : 'auto' }}>
         {busy ? 'खुल रहा है… · Signing in…' : 'अंदर जाएँ · Sign in'}

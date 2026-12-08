@@ -18,8 +18,6 @@ interface AuthContextValue {
   /** The app was opened from a password-recovery link: show the reset form. */
   recovery: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
-  /** Take a session opened elsewhere for this device (the Flow floor sign-in: phone number + PIN). */
-  signInWithSession: (access_token: string, refresh_token: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   reloadProfile: () => Promise<void>;
@@ -171,26 +169,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const reloadProfile = async () => { if (user) await loadProfile.current(user.id); };
 
-  // What a completed sign-in does on this device, whichever way it came in.
-  // A full re-auth always clears the biometric lock.
-  const signedIn = (uid?: string) => {
-    unlockApp(); setLocked(false); clearFaceIdFails();
-    try { localStorage.removeItem('signOutReason'); } catch {}
-    // If a DIFFERENT user's Face ID enrollment is still on this device, drop
-    // it — otherwise the lock screen shows a stranger's email and offers
-    // their Face ID. The signed-in user comes straight from the sign-in
-    // response, so there is no second request that could fail silently.
-    const enr = getFaceIdEnrollment();
-    if (uid && enr && enr.userId !== uid) disableFaceId();
-  };
   const signIn = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (!error) signedIn(data?.user?.id);
-    return { error };
-  };
-  const signInWithSession = async (access_token: string, refresh_token: string) => {
-    const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
-    if (!error) signedIn(data?.user?.id);
+    // A full email re-auth always clears the biometric lock.
+    if (!error) {
+      unlockApp(); setLocked(false); clearFaceIdFails();
+      try { localStorage.removeItem('signOutReason'); } catch {}
+      // If a DIFFERENT user's Face ID enrollment is still on this device, drop
+      // it — otherwise the lock screen shows a stranger's email and offers
+      // their Face ID. The signed-in user comes straight from the sign-in
+      // response, so there is no second request that could fail silently.
+      const enr = getFaceIdEnrollment();
+      if (data?.user && enr && enr.userId !== data.user.id) disableFaceId();
+    }
     return { error };
   };
 
@@ -264,5 +255,5 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, resetTimer, { capture: true })); };
   }, [user, locked]);
 
-  return <AuthContext.Provider value={{ user, profile, profileError, loading, ready, slow, locked, recovery, signIn, signInWithSession, signUp, signOut, reloadProfile, unlockWithFaceId }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, profile, profileError, loading, ready, slow, locked, recovery, signIn, signUp, signOut, reloadProfile, unlockWithFaceId }}>{children}</AuthContext.Provider>;
 };

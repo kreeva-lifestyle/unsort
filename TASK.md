@@ -402,20 +402,24 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      master, QC and ready stock, each with their phone number and a
      4-digit PIN. Tell each person their PIN.
   2. On any phone they open the app, tap "Floor login" and type their
-     number and PIN. They see only Flow, and only their own part.
+     number and PIN. They see only Flow, and only their own part. The
+     phone has no account in the app: it can open nothing else.
   3. Make a pipeline as usual and start it. On the Stitching step, type
      each tailor's name on his cards (same spelling as in Flow people).
      Cutting, QC and ready stock then show it by themselves.
   Wrong PINs: from the third wrong try the number has to wait, longer
   each time. After ten in a row it is blocked until you set a new PIN
   (Floor setup → Flow people → Sign-in). A new PIN signs that number out
-  on every phone.
+  on every phone. One number can be signed in on five phones; a sixth
+  signs the oldest one out.
   Floor setup also holds the work order and "which pieces get work"
   (a new pipeline opens with its cards from these rules).
 - **Flow on the floor: built as drawn, say yes or change each.**
   1. Sign-in: phone number and a 4-digit PIN (your decision, 8 Dec). You
      or a manager set the PIN, and a person cannot change their own. Say
-     if they should be able to, or if the PIN should be longer.
+     if they should be able to, or if the PIN should be longer. A floor
+     phone stays signed in until Log out (the office app locks after 30
+     minutes). Say if it should lock by itself too.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
      QC still counts it when it comes from the store, so a set is never
      called full with a piece missing.
@@ -448,17 +452,22 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       he was on is locked until that one is done. To keep him on his job,
       put it first in Floor setup → Work order. Say if a job should stay
       his once his screen has shown it.
-- **Flow: lock a pipeline once its cutting job is taken — what should
-  the lock do?** You asked for this on 8 Dec. It can mean three things:
-  (a) nobody can change the plan any more (pieces, sizes, steps, card
-  numbers; no deleting), entries carry on, only admin unlocks; (b) the
-  pipeline keeps its place in the work order, so a tailor's job never
-  changes under him; (c) only the cutting master who took it can enter
-  cuts on it. Say which (one or more) and it is built.
-- **Flow: three old database functions to remove.** The first version of
-  the floor's save functions is still in the database, unused. Removing
-  them makes the database ask you to approve. Tell Claude when you are at
-  the screen and it is done in a minute.
+- **Flow: once cutting starts, the pipeline keeps its place in the order.**
+  Your answer of 8 Dec: "once cutting start admin can't change order of
+  that pipeline". Claude builds this next: a started pipeline is fixed at
+  the top of Floor setup → Work order, in the order cutting started, and
+  only the others can be moved. This also settles point 11 above.
+- **Flow: old database leftovers to remove.** Three unused save functions
+  of the first version, and what is left of the first floor login (a role
+  name and one file rule; nothing uses them). Removing them makes the
+  database ask you to approve. Tell Claude when you are at the screen and
+  it is done in a minute.
+- **Staff accounts can read more than their screens show.** The module
+  switches in Settings → Users hide screens. The lists behind many of
+  them (inventory, brand tags, tasks, activity and more) can still be read
+  by any signed-in account with some technical skill. Floor phones are not
+  affected: they have no account. Say if this should be closed. It is a
+  bigger job: each list gets its own rule per role.
 - **Who may delete in today's app?** You said no user should be able to
   delete on their side (8 Dec). The floor screens are built that way.
   In today's app every manager can still delete in most parts: inventory,

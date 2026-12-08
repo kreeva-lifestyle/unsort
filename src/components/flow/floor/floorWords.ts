@@ -62,6 +62,7 @@ export const STATUS_HI = { planned: 'शुरू नहीं हुआ', activ
 
 const SAID: Record<string, (d: Record<string, string | number | null>) => [hi: string, en: string]> = {
   not_allowed: () => ['यह आपके लिए नहीं खुला है। लॉग आउट करके नंबर और पिन फिर डालें, या एडमिन से पूछें।', 'This is not open for you. Log out and sign in again, or ask admin.'],
+  signed_out: () => ['यह फ़ोन लॉग आउट हो गया है। नंबर और पिन फिर डालें।', 'This phone was signed out. Sign in again with the number and PIN.'],
   step_closed: () => ['यह काम अब बंद हो गया है। पीछे जाकर फिर देखें।', 'This job is closed now. Go back and look again.'],
   future_date: () => ['तारीख़ आगे की नहीं हो सकती।', 'The date cannot be in the future.'],
   nothing: () => ['कितने हैं, यह लिखें।', 'Enter how many.'],

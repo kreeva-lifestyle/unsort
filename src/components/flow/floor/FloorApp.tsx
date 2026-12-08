@@ -10,7 +10,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { T } from '../../../lib/theme';
 import { friendlyError } from '../../../lib/friendlyError';
 import { useActiveRefetch } from '../../../hooks/useActiveRefetch';
-import { floorLoad, floorPeople, floorRefusal, type FloorData, type FloorWho } from './floorApi';
+import { floorLoad, floorPeople, floorRefusal, floorVia, type FloorData, type FloorWho } from './floorApi';
 import { floorSaid, langOf, type Lang } from './floorWords';
 import { Bar, Box, FONT, Ghost, Page } from './floorUi';
 import FloorStart from './FloorStart';
@@ -36,14 +36,16 @@ const keep = (id: string | null) => { try { if (id) localStorage.setItem(KEY, id
 /** A refusal in both languages (nobody is chosen yet, so there is no one language to use), else the usual words. */
 const why = (e: unknown) => (floorRefusal(e) ? `${floorSaid(e, 'hi')} · ${floorSaid(e, 'en')}` : friendlyError(e));
 
-export default function FloorApp({ onExit, exitLabel, remember, own }: {
+export default function FloorApp({ onExit, exitLabel, remember, pass }: {
   /** Leave the floor screens: log out (a floor sign-in) or go back to Flow (admin). */
   onExit: () => void; exitLabel: string;
   /** Keep the chosen name across reloads (a floor sign-in; not admin's look). */
   remember: boolean;
-  /** The names are this sign-in's own: a single one opens by itself, and leaving it is logging out. */
-  own?: boolean;
+  /** A floor sign-in's pass. The names are then that number's own: a single one opens by itself, and leaving it is
+   *  logging out. Without it (admin's look) everyone is listed. */
+  pass?: string;
 }) {
+  const own = !!pass;
   const [people, setPeople] = useState<FloorWho[] | null>(null);
   const [who, setWho] = useState<FloorWho | null>(null);
   const [d, setD] = useState<FloorData | null>(null);
@@ -51,6 +53,8 @@ export default function FloorApp({ onExit, exitLabel, remember, own }: {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
 
+  // First of all: every call below goes through the pass (or, without one, straight to the functions as staff).
+  useEffect(() => { floorVia(pass ?? null); return () => floorVia(null); }, [pass]);
   useEffect(() => {
     // The Hindi screens need a Devanagari face; loaded here so the rest of the app does not carry it.
     if (!document.getElementById('floor-font')) {
@@ -67,7 +71,7 @@ export default function FloorApp({ onExit, exitLabel, remember, own }: {
       if (back) setWho(back); else if (own && list.length === 1) setWho(list[0]);
     }).catch(e => { if (alive) { setPeople([]); setError(why(e)); } });
     return () => { alive = false; };
-  }, [remember, own]);
+  }, [remember, own, pass]);
 
   const load = useCallback((id: string) => floorLoad(id).then(x => { setD(x); setError(''); }).catch(e => setError(friendlyError(e))), []);
   useEffect(() => { if (who) void load(who.id); else setD(null); }, [who, load]);
