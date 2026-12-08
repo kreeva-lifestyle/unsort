@@ -6,7 +6,7 @@
 import { T } from '../../../lib/theme';
 import type { Ctx } from './FloorApp';
 import type { QcDone } from './QcCount';
-import { lc, leftBySize, sizesAfter, stitchJobs } from './floorModel';
+import { lc, leftBySize, savedBy, sizesAfter, stitchJobs } from './floorModel';
 import { holders, qcHistory, qcPipes } from './floorQcModel';
 import { count, day, num, piece } from './floorWords';
 import { Box, Head, KIND_COLOR, LockNote, Page, Primary, mono, soft } from './floorUi';
@@ -15,6 +15,7 @@ import { EntryCard, Row, Rows, SavedTop, Sect, Stat, Stats } from './floorParts'
 export function QcSaved({ ctx, s, onDone }: { ctx: Ctx; s: QcDone; onDone: () => void }) {
   const { d } = ctx;
   const pipe = d.pipelines.find(p => p.id === s.pipeId), q = qcPipes(d).find(x => x.pipe.id === s.pipeId);
+  const w = savedBy(pipe, pipe?.qc, s.key);   // one line for each piece that came in together
   const jobs = stitchJobs(d).filter(j => j.job.who_key === lc(s.giver));
   const job = jobs.find(j => j.pipe.id === s.pipeId && j.job.component === s.job);
   const next = jobs.find(j => j.job.seq === 1);
@@ -24,8 +25,8 @@ export function QcSaved({ ctx, s, onDone }: { ctx: Ctx; s: QcDone; onDone: () =>
   return (
     <Page top={12}>
       <SavedTop title="सेव हो गया" />
-      {pipe && <EntryCard pipe={pipe} pill="QC में आया" color={KIND_COLOR.qc} tail={` · ${s.giver} से`}
-        big={<>{s.comps.map(c => count(s.qty, c, 'hi')).join(' + ')}{s.sizes ? ` · ${s.sizes}` : ''}</>} small={<>{day(s.date, 'hi')} · {d.person.name}</>} />}
+      {pipe && w[0] && <EntryCard pipe={pipe} pill="QC में आया" color={KIND_COLOR.qc} tail={` · ${s.giver} से`}
+        big={<>{w.map(x => count(x.qty, x.component, 'hi')).join(' + ')}{w[0].sizes ? ` · ${w[0].sizes}` : ''}</>} small={<>{day(w[0].date, 'hi')} · {d.person.name}</>} />}
       {s.tailor && <Box tone="plain">
         {job
           ? <>{s.giver} के काम में अब {job.planned != null ? `${num(job.planned)} में से ` : ''}{num(job.done)} पूरे दिखेंगे।

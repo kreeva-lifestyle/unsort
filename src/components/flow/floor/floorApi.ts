@@ -14,7 +14,11 @@ export interface FloorStep {
   stuck: { reason: string | null; note: string | null; by: string | null; at: string } | null;
 }
 export interface FloorFile { id: string; step_id: string | null; name: string; path: string; type: string | null; size: number | null }
-interface Entry { id: string; step_id: string; size: string | null; qty: number; entry_date: string; note: string | null; entered_by: string | null; created_at: string }
+interface Entry {
+  id: string; step_id: string; size: string | null; qty: number; entry_date: string; note: string | null; entered_by: string | null; created_at: string;
+  /** The key of the save that wrote this row (null for rows entered on the pipeline screen). */
+  client_key: string | null;
+}
 export interface FloorCut extends Entry { component: string | null }
 export interface FloorQc extends Entry { component: string; giver: string | null }
 export type FloorLot = Entry;
@@ -48,12 +52,21 @@ const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) th
 
 export const floorPeople = async (): Promise<FloorWho[]> => must(await supabase.rpc('flow_floor_people')) as FloorWho[];
 export const floorLoad = async (person: string): Promise<FloorData> => shape(must(await supabase.rpc('flow_floor_load', { p_person: person })));
-export const floorCut = async (person: string, step: string, component: string | null, lots: Lot[], date: string, note = ''): Promise<FloorData> =>
-  shape(must(await supabase.rpc('flow_floor_cut', { p_person: person, p_step: step, p_component: component, p_lots: lots, p_date: date, p_note: note })));
-export const floorQc = async (person: string, step: string, giver: string, components: string[], lots: Lot[], date: string, note = ''): Promise<FloorData> =>
-  shape(must(await supabase.rpc('flow_floor_qc', { p_person: person, p_step: step, p_giver: giver, p_components: components, p_lots: lots, p_date: date, p_note: note })));
-export const floorStock = async (person: string, step: string, lots: Lot[], date: string, note = ''): Promise<FloorData> =>
-  shape(must(await supabase.rpc('flow_floor_stock', { p_person: person, p_step: step, p_lots: lots, p_date: date, p_note: note })));
+/** A key for one save. The form makes it once when it opens and sends it with every try, so a save that reached the
+ *  server while the phone said "not saved" is not written a second time (the server ignores a key it already has). */
+export function newKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+export const floorCut = async (person: string, step: string, component: string | null, lots: Lot[], date: string, key: string, note = ''): Promise<FloorData> =>
+  shape(must(await supabase.rpc('flow_floor_cut', { p_person: person, p_step: step, p_component: component, p_lots: lots, p_date: date, p_key: key, p_note: note })));
+export const floorQc = async (person: string, step: string, giver: string, components: string[], lots: Lot[], date: string, key: string, note = ''): Promise<FloorData> =>
+  shape(must(await supabase.rpc('flow_floor_qc', { p_person: person, p_step: step, p_giver: giver, p_components: components, p_lots: lots, p_date: date, p_key: key, p_note: note })));
+export const floorStock = async (person: string, step: string, lots: Lot[], date: string, key: string, note = ''): Promise<FloorData> =>
+  shape(must(await supabase.rpc('flow_floor_stock', { p_person: person, p_step: step, p_lots: lots, p_date: date, p_key: key, p_note: note })));
 export const floorStuck = async (person: string, step: string, reason: string, note = ''): Promise<FloorData> =>
   shape(must(await supabase.rpc('flow_floor_stuck', { p_person: person, p_step: step, p_reason: reason, p_note: note })));
 

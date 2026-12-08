@@ -88,6 +88,8 @@ export interface FlowStockEntry {
   note: string | null;
   /** The floor person who entered it (null when entered on the pipeline screen). */
   entered_by: string | null;
+  /** Floor screens: the key of the save that made this row (the pipeline screen does not read it). */
+  client_key?: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -107,6 +109,8 @@ export interface FlowQcReceipt {
   note: string | null;
   /** The floor person who entered it (null when entered on the pipeline screen). */
   entered_by: string | null;
+  /** Floor screens: the key of the save that made this row (the pipeline screen does not read it). */
+  client_key?: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -126,7 +130,7 @@ export interface FloorPerson {
 }
 export type FloorPersonInsert = Pick<FloorPerson, 'name' | 'kind'>;
 
-// --- flow_cut_entries (12 cols) --- what the cutting master cut. Added and removed, never edited.
+// --- flow_cut_entries (13 cols) --- what the cutting master cut. Added and removed, never edited.
 export interface FlowCutEntry {
   id: string;
   pipeline_id: string;
@@ -139,6 +143,8 @@ export interface FlowCutEntry {
   note: string | null;
   person_id: string | null;
   entered_by: string | null;
+  /** Floor screens: the key of the save that made this row (the pipeline screen does not read it). */
+  client_key?: string | null;
   created_by: string | null;
   created_at: string;
 }

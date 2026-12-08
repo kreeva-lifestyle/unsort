@@ -5,7 +5,7 @@
 // remembers who signed in until they tap sign out. Everything shown comes
 // from flow_floor_load(); the picture refreshes when the phone comes back to
 // the front, and after every entry.
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { T } from '../../../lib/theme';
 import { friendlyError } from '../../../lib/friendlyError';
 import { useActiveRefetch } from '../../../hooks/useActiveRefetch';
@@ -66,16 +66,25 @@ export default function FloorApp({ onExit, exitLabel, remember }: {
   const load = useCallback((id: string) => floorLoad(id).then(x => { setD(x); setError(''); }).catch(e => setError(friendlyError(e))), []);
   useEffect(() => { if (who) void load(who.id); else setD(null); }, [who, load]);
   useActiveRefetch(true, () => { if (who && !busy) void load(who.id); });
+  // A phone left open on a table: the picture is read again every minute while it is on screen, so a job that has
+  // opened (or a count someone else entered) shows without anyone touching it.
+  const saving = useRef(false);
+  useEffect(() => {
+    if (!who) return;
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible' && !saving.current) void load(who.id); }, 60_000);
+    return () => window.clearInterval(t);
+  }, [who, load]);
 
   const pick = (p: FloorWho) => { setSaid(''); setError(''); setWho(p); if (remember) keep(p.id); };
   const out = () => { setWho(null); setSaid(''); setError(''); keep(null); };
   const lang: Lang = who ? langOf(who.kind) : 'en';
+  // The lock is a ref, not the `busy` state: two quick taps land before the screen has drawn the disabled button.
   const run: Ctx['run'] = async fn => {
-    if (busy) return null;
-    setBusy(true); setSaid('');
+    if (saving.current) return null;
+    saving.current = true; setBusy(true); setSaid('');
     try { const x = await fn(); setD(x); return x; }
     catch (e) { setSaid(floorSaid(e, lang)); return null; }
-    finally { setBusy(false); }
+    finally { saving.current = false; setBusy(false); }
   };
 
   const Screens = !who ? null : who.kind === 'tailor' ? TailorScreens : who.kind === 'cutting' ? CutScreens : who.kind === 'qc' ? QcScreens : StockScreens;

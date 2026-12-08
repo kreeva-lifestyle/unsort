@@ -11,7 +11,7 @@ import type { FlowPipeline, FlowStep, FlowStockEntry } from '../../../types/flow
 import type { FloorPipe, FloorStep } from './floorApi';
 import type { Ctx } from './FloorApp';
 import type { StockDone } from './StockSend';
-import { sizeOrder } from './floorModel';
+import { savedBy, sizeOrder, sizesFull } from './floorModel';
 import { inStockLine, stockHistory, stockPipes } from './floorQcModel';
 import { day, num } from './floorWords';
 import { Box, Code, Ghost, Head, KIND_COLOR, LockNote, Page, Primary, chip, mono, soft } from './floorUi';
@@ -38,12 +38,12 @@ function ShareNote({ pipe, step, wide }: { pipe: FloorPipe; step: FloorStep; wid
 
 export function StockSaved({ ctx, s, onDone }: { ctx: Ctx; s: StockDone; onDone: () => void }) {
   const { d } = ctx, sp = stockPipes(d).find(x => x.pipe.id === s.pipeId), pipe = sp?.pipe ?? d.pipelines.find(p => p.id === s.pipeId);
-  const step = sp?.step ?? pipe?.steps.find(x => x.kind === 'stock');
+  const step = sp?.step ?? pipe?.steps.find(x => x.kind === 'stock'), w = savedBy(pipe, pipe?.stock, s.key)[0];
   return (
     <Page top={12}>
       <SavedTop title="Saved" sub="सेव हो गया" />
-      {pipe && <EntryCard pipe={pipe} pill="Ready stock" color={KIND_COLOR.stock} tail={s.note ? ` · ${s.note}` : undefined}
-        big={<>{num(s.qty)} pcs{s.sizes ? ` · ${s.sizes}` : ''}</>} small={<>{day(s.date, 'en')} · by {d.person.name}</>} />}
+      {pipe && w && <EntryCard pipe={pipe} pill="Ready stock" color={KIND_COLOR.stock} tail={w.note ? ` · ${w.note}` : undefined}
+        big={<>{num(w.qty)} pcs{w.sizes ? ` · ${sizesFull(w)}` : ''}</>} small={<>{day(w.date, 'en')} · by {d.person.name}</>} />}
       {sp && <Box tone="ok">{inStockLine(sp)}.{sp.inBySize ? ` By size: ${sp.inBySize}.` : ''}</Box>}
       {pipe && step && <ShareNote pipe={pipe} step={step} wide />}
       <LockNote lead="Wrong entry? Tell admin." rest="Only admin can change or remove a saved lot." />
@@ -75,8 +75,8 @@ export function StockHistory({ ctx, onBack }: { ctx: Ctx; onBack: () => void }) 
         {lots.length > 0 && <Rows>
           {lots.slice(0, 80).map((x, i) => (
             <Row key={x.key} first={i === 0}
-              top={<><span style={{ ...mono, fontWeight: 600 }}>{num(x.qty)}</span> pcs{x.sizes ? ` · ${x.sizes.includes(' ') ? x.sizes : `${x.sizes} ${num(x.qty)}`}` : ''}</>}
-              bottom={[day(x.date, 'en'), x.by ? `by ${x.by}` : ''].filter(Boolean).join(' · ')} />
+              top={<><span style={{ ...mono, fontWeight: 600 }}>{num(x.qty)}</span> pcs{x.sizes ? ` · ${sizesFull(x)}` : ''}</>}
+              bottom={[day(x.date, 'en'), x.note, x.by ? `by ${x.by}` : ''].filter(Boolean).join(' · ')} />
           ))}
         </Rows>}
       </>}

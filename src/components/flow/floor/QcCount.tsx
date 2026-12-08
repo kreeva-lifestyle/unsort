@@ -3,8 +3,8 @@
 // hand in only the job he is on, so his name fills the design and the piece
 // by itself and each size box shows how many he still holds; anyone else (a
 // job worker, the store) is taken as typed. The server checks it all again.
-import { useState } from 'react';
-import { floorQc, type Lot } from './floorApi';
+import { useRef, useState } from 'react';
+import { floorQc, newKey, type Lot } from './floorApi';
 import type { Ctx } from './FloorApp';
 import { lc, sizeOrder } from './floorModel';
 import { held, holders, partsOf, qcPipes } from './floorQcModel';
@@ -13,8 +13,8 @@ import { Box, Code, Head, Label, Page, Primary, SizeBoxes, chip, dateField, fiel
 
 /** Where the count starts from: a tailor's card, a store piece, or nothing ("कोई और"). */
 export interface QcTarget { pipeId?: string; giver?: string; comps?: string[] }
-/** What was just saved, for the "सेव हो गया" screen. */
-export interface QcDone { pipeId: string; giver: string; comps: string[]; qty: number; sizes: string; date: string; tailor: boolean; job: string }
+/** Which save the "सेव हो गया" screen is about (it reads what was written by the save's key), and whose card it filled. */
+export interface QcDone { pipeId: string; key: string; giver: string; tailor: boolean; job: string }
 
 export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; target: QcTarget; onBack: () => void; onSaved: (s: QcDone) => void }) {
   const { d } = ctx, pipes = qcPipes(d);
@@ -24,6 +24,7 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
   const [val, setVal] = useState<Record<string, string>>({});
   const [date, setDate] = useState(d.today);
   const [note, setNote] = useState('');
+  const key = useRef(newKey());
 
   const holder = holders(d).find(h => h.job.who_key === lc(giver)) ?? null;
   const q = pipes.find(x => x.pipe.id === (holder ? holder.pipe.id : pipeId)) ?? null;
@@ -59,8 +60,8 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
       const typed = bareKeys.reduce((t, k) => t + Number(val[k] || 0), 0);
       if (bare && bare.left != null && typed > bare.left) return ctx.setSaid(refusal('over_card', { name: holder.job.who, size: '', have: bare.left, typed }, 'hi'));
     }
-    if (await ctx.run(() => floorQc(d.person.id, q.step.id, name, comps, lots, date, note)))
-      onSaved({ pipeId: q.pipe.id, giver: holder?.job.who ?? name, comps, qty: total, sizes, date, tailor: !!holder, job: fixed });
+    if (await ctx.run(() => floorQc(d.person.id, q.step.id, name, comps, lots, date, key.current, note)))
+      onSaved({ pipeId: q.pipe.id, key: key.current, giver: holder?.job.who ?? name, tailor: !!holder, job: fixed });
   };
 
   return (

@@ -16,7 +16,9 @@ import FloorFiles from './FloorFiles';
 import FloorStuck from './FloorStuck';
 import { TailorHistory, TailorLocked } from './TailorMore';
 
-type View = { v: 'home' | 'history' | 'files' | 'stuck' } | { v: 'locked'; i: number };
+// The stuck sheet carries the job it was opened for, so a refresh cannot point it at another one.
+type View = { v: 'home' | 'history' | 'files' } | { v: 'stuck'; id: string } | { v: 'locked'; i: number };
+const jobId = (j: TailorJob) => `${j.job.step_id}|${j.job.component}`;
 
 export default function TailorScreens({ ctx }: { ctx: Ctx }) {
   const [view, setView] = useState<View>({ v: 'home' });
@@ -28,7 +30,7 @@ export default function TailorScreens({ ctx }: { ctx: Ctx }) {
   if (view.v === 'files' && cur) return <FloorFiles pipe={cur.pipe} files={cur.files} stepWord="सिलाई" backWord="मेरे काम पर वापस" onBack={home} />;
   return (<>
     <Home ctx={ctx} jobs={jobs} go={setView} />
-    {view.v === 'stuck' && cur && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what={`${piece(cur.job.component, 'hi')} · सिलाई`} onClose={home} />}
+    {view.v === 'stuck' && cur && jobId(cur) === view.id && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what={`${piece(cur.job.component, 'hi')} · सिलाई`} onClose={home} />}
   </>);
 }
 
@@ -62,7 +64,7 @@ function Home({ ctx, jobs, go }: { ctx: Ctx; jobs: TailorJob[]; go: (v: View) =>
       {stuck && <Box tone="err"><b>एडमिन को बता दिया गया है कि काम अटका है।</b>{cur.step.stuck?.note ? ` ${cur.step.stuck.note}` : ''} एडमिन इसे ठीक करेगा।</Box>}
       <div style={{ display: 'grid', gridTemplateColumns: stuck ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <Ghost onClick={() => go({ v: 'files' })}>फ़ाइलें · {cur.files.length}</Ghost>
-        {!stuck && <button type="button" onClick={() => go({ v: 'stuck' })} style={{ ...S.btnDanger, minHeight: 44, fontSize: 14, fontFamily: 'inherit' }}>अटक गए? बताएँ</button>}
+        {!stuck && <button type="button" onClick={() => go({ v: 'stuck', id: jobId(cur) })} style={{ ...S.btnDanger, minHeight: 44, fontSize: 14, fontFamily: 'inherit' }}>अटक गए? बताएँ</button>}
       </div>
       {jobs.length > 1 && <>
         <Sect>इसके बाद</Sect>

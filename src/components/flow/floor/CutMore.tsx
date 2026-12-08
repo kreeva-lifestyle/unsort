@@ -5,7 +5,7 @@
 import { T } from '../../../lib/theme';
 import type { Ctx } from './FloorApp';
 import type { CutDone } from './CutEnter';
-import { cutHistory, cutLines, cutQueue, leftBySize, sizesAfter, stitchersOf } from './floorModel';
+import { cutHistory, cutLines, cutQueue, leftBySize, savedBy, sizesAfter, stitchersOf } from './floorModel';
 import { count, day, num, piece } from './floorWords';
 import { Box, Code, Head, KIND_COLOR, LockNote, Page, Primary, mono, soft } from './floorUi';
 import { EntryCard, Row, Rows, SavedTop, Sect, Stat, Stats, setLine } from './floorParts';
@@ -13,21 +13,23 @@ import { EntryCard, Row, Rows, SavedTop, Sect, Stat, Stats, setLine } from './fl
 export function CutSaved({ ctx, s, onDone }: { ctx: Ctx; s: CutDone; onDone: () => void }) {
   const { d } = ctx;
   const pipe = d.pipelines.find(p => p.id === s.pipeId), step = pipe?.steps.find(x => x.id === s.stepId);
-  const next = cutQueue(d)[0];
-  if (!pipe || !step) return <Page top={28}><SavedTop title="सेव हो गया" /><div style={{ marginTop: 'auto' }}><Primary onClick={onDone}>ठीक है</Primary></div></Page>;
-  const code = pipe.sku || pipe.title, lines = cutLines(pipe, step), line = lines.find(l => l.component === s.component);
-  const who = stitchersOf(pipe, s.component);
+  const next = cutQueue(d)[0], w = savedBy(pipe, pipe?.cuts, s.key)[0];
+  if (!pipe || !step || !w) return <Page top={28}><SavedTop title="सेव हो गया" /><div style={{ marginTop: 'auto' }}><Primary onClick={onDone}>ठीक है</Primary></div></Page>;
+  const code = pipe.sku || pipe.title, lines = cutLines(pipe, step), line = lines.find(l => l.component === w.component);
+  const who = stitchersOf(pipe, w.component);
   const left = lines.filter(l => l.left > 0);
+  const extra = line && line.planned != null ? Math.max(0, line.done - line.planned) : 0;
   return (
     <Page top={12}>
       <SavedTop title="सेव हो गया" />
-      <EntryCard pipe={pipe} pill="कटिंग" color={KIND_COLOR.cutting} big={<>{count(s.qty, s.component, 'hi')}{s.sizes ? ` · ${s.sizes}` : ''}</>} small={<>{day(s.date, 'hi')} · {d.person.name}</>} />
+      <EntryCard pipe={pipe} pill="कटिंग" color={KIND_COLOR.cutting} big={<>{count(w.qty, w.component, 'hi')}{w.sizes ? ` · ${w.sizes}` : ''}</>} small={<>{day(w.date, 'hi')} · {d.person.name}</>} />
       <Box tone="ok">
         {step.status === 'done'
           ? `${code} की कटिंग पूरी हो गई${step.qty_planned != null ? `: ${num(step.qty_planned)} में से ${num(step.qty_done)} सेट` : ''}।`
-          : line && line.planned != null ? `${piece(s.component, 'hi')}: ${num(line.planned)} में से ${num(line.done)} कट गए।` : `${code}: लिख लिया गया।`}
-        {who.length > 0 && ` ये ${count(s.qty, s.component, 'hi')} अब ${who.join(', ')} की स्क्रीन पर दिख रहे हैं।`}
+          : line && line.planned != null ? `${piece(w.component, 'hi')}: ${num(line.planned)} में से ${num(line.done)} कट गए।` : `${code}: लिख लिया गया।`}
+        {who.length > 0 && ` ये ${count(w.qty, w.component, 'hi')} अब ${who.join(', ')} की स्क्रीन पर दिख रहे हैं।`}
       </Box>
+      {extra > 0 && line && <Box tone="warn">{piece(w.component, 'hi')}: {num(line.done)} तय गिनती से {num(extra)} ज़्यादा है। सेव हो गया। एडमिन को कटिंग पर पीली लाइन दिखेगी।</Box>}
       <LockNote lead="ग़लत लिखा गया? एडमिन को बताएँ।" rest="सेव की हुई एंट्री सिर्फ़ एडमिन बदल या हटा सकता है।" />
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ fontSize: 13, color: T.tx2, textAlign: 'center' }}>

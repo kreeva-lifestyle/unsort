@@ -18,7 +18,9 @@ import FloorStuck from './FloorStuck';
 import CutEnter, { type CutDone } from './CutEnter';
 import { CutHistory, CutSaved } from './CutMore';
 
-type View = { v: 'home' | 'enter' | 'history' | 'files' | 'stuck' } | { v: 'saved'; s: CutDone };
+// The form and the stuck sheet carry the step they were opened for: the picture refreshes by itself, and if the job
+// at the top changes meanwhile they close instead of quietly pointing at another design.
+type View = { v: 'home' | 'history' | 'files' } | { v: 'enter' | 'stuck'; id: string } | { v: 'saved'; s: CutDone };
 
 export default function CutScreens({ ctx }: { ctx: Ctx }) {
   const [view, setView] = useState<View>({ v: 'home' });
@@ -27,11 +29,11 @@ export default function CutScreens({ ctx }: { ctx: Ctx }) {
   const q = cutQueue(ctx.d), cur = q[0];
   if (view.v === 'history') return <CutHistory ctx={ctx} onBack={home} />;
   if (view.v === 'saved') return <CutSaved ctx={ctx} s={view.s} onDone={home} />;
-  if (view.v === 'enter' && cur) return <CutEnter ctx={ctx} view={cur} onBack={home} onSaved={s => setView({ v: 'saved', s })} />;
+  if (view.v === 'enter' && cur?.step.id === view.id) return <CutEnter ctx={ctx} view={cur} onBack={home} onSaved={s => setView({ v: 'saved', s })} />;
   if (view.v === 'files' && cur) return <FloorFiles pipe={cur.pipe} files={cur.files} stepWord="कटिंग" backWord="कटिंग पर वापस" onBack={home} />;
   return (<>
     <Home ctx={ctx} q={q} go={setView} />
-    {view.v === 'stuck' && cur && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what="कटिंग" onClose={home} />}
+    {view.v === 'stuck' && cur?.step.id === view.id && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what="कटिंग" onClose={home} />}
   </>);
 }
 
@@ -66,9 +68,9 @@ function Home({ ctx, q, go }: { ctx: Ctx; q: CutView[]; go: (v: View) => void })
       {stuck && <Box tone="err"><b>एडमिन को बता दिया गया है कि काम अटका है।</b>{cur.step.stuck?.note ? ` ${cur.step.stuck.note}` : ''} जो कट सकता है वह काटकर लिखते रहें।</Box>}
       <div style={{ display: 'grid', gridTemplateColumns: stuck ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <Ghost onClick={() => go({ v: 'files' })}>फ़ाइलें · {cur.files.length}</Ghost>
-        {!stuck && <button type="button" onClick={() => go({ v: 'stuck' })} style={{ ...S.btnDanger, minHeight: 44, fontSize: 14, fontFamily: 'inherit' }}>अटक गए? बताएँ</button>}
+        {!stuck && <button type="button" onClick={() => go({ v: 'stuck', id: cur.step.id })} style={{ ...S.btnDanger, minHeight: 44, fontSize: 14, fontFamily: 'inherit' }}>अटक गए? बताएँ</button>}
       </div>
-      <Primary onClick={() => go({ v: 'enter' })}>जो काटा वह लिखें</Primary>
+      <Primary onClick={() => go({ v: 'enter', id: cur.step.id })}>जो काटा वह लिखें</Primary>
       {q.length > 1 && <>
         <Sect>इसके बाद</Sect>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

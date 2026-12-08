@@ -3,15 +3,15 @@
 // closed, so a number cannot land on the wrong one; the count itself is his —
 // fewer or more than planned, as it really was. Saving fills the cutting
 // card on the pipeline screen and the waiting tailor's screen by itself.
-import { useState } from 'react';
-import { floorCut, type Lot } from './floorApi';
+import { useRef, useState } from 'react';
+import { floorCut, newKey, type Lot } from './floorApi';
 import type { Ctx } from './FloorApp';
 import type { CutLine, CutView } from './floorModel';
 import { count, day, num, piece } from './floorWords';
 import { Box, Code, Ghost, Head, Label, Page, Primary, SizeBoxes, chip, dateField, soft, type SizeBox } from './floorUi';
 
-/** What was just saved, for the "सेव हो गया" screen. */
-export interface CutDone { pipeId: string; stepId: string; component: string; qty: number; sizes: string; date: string }
+/** Which save the "सेव हो गया" screen is about: it reads what was written from the fresh picture, by the save's key. */
+export interface CutDone { pipeId: string; stepId: string; key: string }
 
 const isOpen = (l: CutLine) => l.planned == null || l.left > 0;
 
@@ -24,6 +24,7 @@ export default function CutEnter({ ctx, view, onBack, onSaved }: { ctx: Ctx; vie
   const [comp, setComp] = useState<string | null>(lines.length === 1 ? lines[0].component : only);
   const [val, setVal] = useState<Record<string, string>>({});
   const [date, setDate] = useState(d.today);
+  const key = useRef(newKey());
   const line = lines.find(l => l.component === comp) ?? null;
 
   const boxes: SizeBox[] = (line?.rows ?? []).map(r => {
@@ -34,13 +35,15 @@ export default function CutEnter({ ctx, view, onBack, onSaved }: { ctx: Ctx; vie
   const total = lots.reduce((t, l) => t + l.qty, 0);
   const sizes = !lots.some(l => l.size) ? '' : lots.length > 1 ? lots.map(l => `${l.size ?? '—'} ${num(l.qty)}`).join(' · ') : String(lots[0].size);
   const leftRows = (line?.rows ?? []).filter(r => r.left > 0), leftSum = leftRows.reduce((t, r) => t + r.left, 0);
+  // More than the plan is allowed (as it really was) — but said before saving, because the floor cannot take it back.
+  const over = free ? 0 : (line?.rows ?? []).reduce((t, r) => t + (r.planned == null ? 0 : Math.max(0, Number(val[r.size] || 0) - r.left)), 0);
 
   const pick = (c: string) => { setComp(c); setVal({}); ctx.setSaid(''); };
   const save = async () => {
     if (comp == null) { ctx.setSaid('पहले चुनें कि कौन सा पीस काटा।'); return; }
     if (!total) { ctx.setSaid('कितने काटे, यह लिखें।'); return; }
     if (!date || date > d.today) { ctx.setSaid('तारीख़ आज की या पहले की ही चलेगी।'); return; }
-    if (await ctx.run(() => floorCut(d.person.id, step.id, comp || null, lots, date))) onSaved({ pipeId: pipe.id, stepId: step.id, component: comp, qty: total, sizes, date });
+    if (await ctx.run(() => floorCut(d.person.id, step.id, comp || null, lots, date, key.current))) onSaved({ pipeId: pipe.id, stepId: step.id, key: key.current });
   };
 
   return (
@@ -72,6 +75,7 @@ export default function CutEnter({ ctx, view, onBack, onSaved }: { ctx: Ctx; vie
       </div>
       <span style={soft}>जितने सच में काटे उतने ही लिखें, चाहे तय गिनती से कम हों या ज़्यादा। तारीख़ आज की या पहले की ही चलेगी।</span>
       {total > 0 && comp != null && <Box tone="plain">{count(total, comp, 'hi')}{sizes ? ` · ${sizes}` : ''} · {d.person.name} ने काटे · {day(date, 'hi')}</Box>}
+      {over > 0 && <Box tone="warn">यह तय गिनती से {num(over)} ज़्यादा है। सच में इतने काटे हों तभी सेव करें — सेव होने के बाद इसे सिर्फ़ एडमिन बदल सकता है।</Box>}
       {ctx.said && <Box tone="err">{ctx.said}</Box>}
       <div style={{ marginTop: 'auto' }}>
         <Primary onClick={save} busy={ctx.busy}>{ctx.busy ? 'सेव हो रहा है…' : total > 0 ? `${num(total)} कटे पीस सेव करें` : 'सेव करें'}</Primary>

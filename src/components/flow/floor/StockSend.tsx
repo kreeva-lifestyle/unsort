@@ -2,21 +2,22 @@
 // One box for each size, each showing how many whole sets of that size QC
 // has passed and are not in stock yet; a size with none is closed. The
 // server refuses more than QC has passed, size by size and in all.
-import { useState } from 'react';
-import { floorStock, type Lot } from './floorApi';
+import { useRef, useState } from 'react';
+import { floorStock, newKey, type Lot } from './floorApi';
 import type { Ctx } from './FloorApp';
 import type { StockPipe } from './floorQcModel';
 import { day, num, refusal } from './floorWords';
 import { Box, Code, Ghost, Head, Label, Page, Primary, SizeBoxes, dateField, field, soft, type SizeBox } from './floorUi';
 
-/** What was just saved, for the "Saved" screen. */
-export interface StockDone { pipeId: string; qty: number; sizes: string; date: string; note: string }
+/** Which save the "Saved" screen is about: it reads what was written from the fresh picture, by the save's key. */
+export interface StockDone { pipeId: string; key: string }
 
 export default function StockSend({ ctx, sp, onBack, onSaved }: { ctx: Ctx; sp: StockPipe; onBack: () => void; onSaved: (s: StockDone) => void }) {
   const { d } = ctx, { pipe, step } = sp, code = pipe.sku || pipe.title;
   const [val, setVal] = useState<Record<string, string>>({});
   const [date, setDate] = useState(d.today);
   const [note, setNote] = useState('');
+  const key = useRef(newKey());
 
   const boxes: SizeBox[] = sp.rows.map(r => ({ key: r.size, label: r.size || 'pcs', hint: r.can == null ? '' : r.can > 0 ? `${num(r.can)} can go` : 'none yet', fixed: r.can === 0 ? 0 : undefined }));
   const lots: Lot[] = boxes.filter(b => b.fixed == null).map(b => ({ size: b.key || null, qty: Number(val[b.key] || 0) })).filter(l => l.qty > 0);
@@ -35,7 +36,7 @@ export default function StockSend({ ctx, sp, onBack, onSaved }: { ctx: Ctx; sp: 
     if (!date || date > d.today) return ctx.setSaid(refusal('future_date', {}, 'en'));
     for (const r of sp.rows) { const typed = Number(val[r.size] || 0); if (r.can != null && typed > r.can) return ctx.setSaid(r.size ? refusal('over_size', { size: r.size, can: r.can, typed }, 'en') : `Only ${num(r.can)} can still go to stock. You typed ${num(typed)}.`); }
     if (sp.canTotal != null && total > sp.canTotal) return ctx.setSaid(`Only ${num(sp.canTotal)} can still go to stock in all. You typed ${num(total)}.`);
-    if (await ctx.run(() => floorStock(d.person.id, step.id, lots, date, note))) onSaved({ pipeId: pipe.id, qty: total, sizes, date, note: note.trim() });
+    if (await ctx.run(() => floorStock(d.person.id, step.id, lots, date, key.current, note))) onSaved({ pipeId: pipe.id, key: key.current });
   };
 
   return (

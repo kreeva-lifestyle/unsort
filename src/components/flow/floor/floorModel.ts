@@ -94,12 +94,13 @@ export function tailorHistory(d: FloorData) {
 export interface CutLine { component: string; rows: SizeRow[]; planned: number | null; done: number; left: number }
 export interface CutView { job: CutJob; pipe: FloorPipe; step: FloorStep; lines: CutLine[]; waits: Wait[]; files: FloorFile[] }
 
-/** What to cut on a step, piece by piece. The cards are the plan; a step with no piece on its cards is cut as whole
- *  sets, one row for each size of the pipeline's size plan (or one row in all for a design without sizes). */
+/** What to cut on a step, piece by piece. The cards are the plan. Only a step whose cards carry no number at all (no
+ *  cards, or cards an entry added) is cut as whole sets against the pipeline's own size plan: one row for each of its
+ *  sizes, or one row in all for a design without sizes. */
 export function cutLines(pipe: FloorPipe, step: FloorStep): CutLine[] {
   const order = sizeOrder(pipe, step.people.map(c => c.size));
   const comps = [...new Set(step.people.map(c => up(c.component)))];
-  if (comps.some(Boolean)) return comps.map(component => { const rows = sizeRows(step.people.filter(c => up(c.component) === component), order); return { component, rows, ...totals(rows) }; });
+  if (comps.some(Boolean) || step.people.some(c => c.planned != null)) return comps.map(component => { const rows = sizeRows(step.people.filter(c => up(c.component) === component), order); return { component, rows, ...totals(rows) }; });
   const plan = parseSplit(pipe.sizes);
   const want: { size: string; qty: number | null }[] = plan.length ? plan.map(l => ({ size: l.size as string, qty: l.qty })) : [{ size: '', qty: step.qty_planned ?? pipe.pieces ?? null }];
   const got = sizeRows(step.people, order);
@@ -120,8 +121,8 @@ export function cutQueue(d: FloorData): CutView[] {
 
 /** One tap on a save button: a piece (or whole sets), a date and its sizes ("30 पीस · दुपट्टा · S 6 · M 12 · L 12").
  *  The sizes saved together share their time stamp, so they are shown as one. */
-export interface Save { key: string; pipe: FloorPipe; component: string; giver: string; by: string; date: string; qty: number; sizes: string }
-type Entry = { step_id: string; component?: string | null; giver?: string | null; size: string | null; qty: number; entry_date: string; created_at: string; entered_by: string | null };
+export interface Save { key: string; pipe: FloorPipe; component: string; giver: string; by: string; date: string; qty: number; sizes: string; note: string }
+type Entry = { step_id: string; component?: string | null; giver?: string | null; size: string | null; qty: number; entry_date: string; created_at: string; entered_by: string | null; note?: string | null; client_key?: string | null };
 export function saves(rows: { pipe: FloorPipe; e: Entry }[]): Save[] {
   const sorted = rows.slice().sort((a, b) => b.e.entry_date.localeCompare(a.e.entry_date) || b.e.created_at.localeCompare(a.e.created_at));
   const groups = new Map<string, { pipe: FloorPipe; e: Entry }[]>();
@@ -130,12 +131,17 @@ export function saves(rows: { pipe: FloorPipe; e: Entry }[]): Save[] {
     const order = sizeOrder(g[0].pipe, g.map(x => x.e.size));
     const sized = g.filter(x => up(x.e.size)).sort((a, b) => order.indexOf(up(a.e.size)) - order.indexOf(up(b.e.size)));
     return {
-      key, pipe: g[0].pipe, component: up(g[0].e.component), giver: (g[0].e.giver || '').trim(), by: (g[0].e.entered_by || '').trim(), date: g[0].e.entry_date,
+      key, pipe: g[0].pipe, component: up(g[0].e.component), giver: (g[0].e.giver || '').trim(), by: (g[0].e.entered_by || '').trim(), date: g[0].e.entry_date, note: (g[0].e.note || '').trim(),
       qty: r3(g.reduce((t, x) => t + Number(x.e.qty), 0)),
       sizes: sized.length > 1 || sized.length < g.length ? sized.map(x => `${up(x.e.size)} ${Number(x.e.qty)}`).join(' · ') : sized.map(x => up(x.e.size)).join(''),
     };
   });
 }
+/** The rows one save wrote (found by its key), as one line. undefined when the picture does not hold them. */
+export const savedBy = (pipe: FloorPipe | undefined, rows: Entry[] | undefined, key: string): Save[] =>
+  pipe && rows ? saves(rows.filter(e => e.client_key === key).map(e => ({ pipe, e }))) : [];
+/** "S 5" / "S 1 · M 2" — a save's sizes with their numbers, also when it was one size. */
+export const sizesFull = (x: Pick<Save, 'sizes' | 'qty'>): string => (x.sizes && !x.sizes.includes(' ') ? `${x.sizes} ${x.qty}` : x.sizes);
 /** "ब्लाउज़ L" / "दुपट्टा · S 6 · M 12" — a save's sizes after its piece. */
 export const sizesAfter = (sizes: string): string => !sizes ? '' : sizes.includes(' ') ? ` · ${sizes}` : ` ${sizes}`;
 
