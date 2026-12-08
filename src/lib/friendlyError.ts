@@ -20,6 +20,7 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('short_code')) return 'This short code is already taken. Try a different one.';
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('link_check_approvals')) return 'This link is already marked correct.';
   if ((code === '23505' || l.includes('duplicate key')) && l.includes('cash_challan_customers')) return 'A customer with this name already exists — open that contact instead.';
+  if ((code === '23505' || l.includes('duplicate key')) && l.includes('flow_people_name_key')) return 'That name is already on the Flow people list for this kind of person.';
   if (code === '23505' || l.includes('duplicate key')) return 'A record with these details already exists.';
   if (code === '23503' || l.includes('foreign key')) return 'Cannot complete — this item is still referenced elsewhere.';
   // apply_return_credit's guidance messages are already human and DATED
@@ -57,6 +58,8 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
     'were credited', 'can credit at most', 'round up by less', 'left to return', 'source challan charged', 'between sale and return',
     'customer cannot be changed', 'not on the source invoice', 'part of a signed cash handover'].some(p => l.includes(p))) return msg;
   if (l.includes('ready stock cannot be more than qc has passed')) return msg; // Flow: the database's own sentence says the two numbers
+  // Flow's ready-stock guard already says it in plain words, with the two numbers.
+  if (l.includes('ready stock cannot be more than qc has passed')) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

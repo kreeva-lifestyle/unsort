@@ -93,14 +93,14 @@ export default function Users({ addToast, profile }: { addToast: (msg: string, t
     } finally { setTogglingMod(null); }
   };
 
-  const ROLE_COLORS: Record<string, string> = { admin: T.yl, manager: T.ac2, operator: T.bl, viewer: T.tx3 };
+  const ROLE_COLORS: Record<string, string> = { admin: T.yl, manager: T.ac2, operator: T.bl, viewer: T.tx3, floor: T.gd };
 
   const ModuleAccess = ({ u }: { u: any }) => {
-    if (u.role === 'admin') {
+    if (u.role === 'admin' || u.role === 'floor') {
       return (
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.bd}`, display: 'flex', alignItems: 'center', gap: 8 }}>
           <svg viewBox="0 0 24 24" style={{ width: 14, height: 14, fill: 'none', stroke: T.yl, strokeWidth: 2, flexShrink: 0 }}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>
-          <span style={{ fontSize: 11, color: T.tx2, fontWeight: 500 }}>Full access to all modules</span>
+          <span style={{ fontSize: 11, color: T.tx2, fontWeight: 500 }}>{u.role === 'admin' ? 'Full access to all modules' : 'Sees only the Flow floor screens, nothing else in the app'}</span>
         </div>
       );
     }
@@ -205,7 +205,7 @@ export default function Users({ addToast, profile }: { addToast: (msg: string, t
                   <div style={{ fontSize: 11, color: T.tx3, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.email}</div>
                 </div>
                 <div className="user-card-controls" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <select value={u.role} onChange={(e) => updateRole(u.id, e.target.value)} disabled={isYou} style={{ background: 'rgba(255,255,255,.04)', border: `1px solid ${ring}44`, borderRadius: 8, color: T.tx, fontSize: 12, fontWeight: 600, padding: '7px 10px', height: 36, outline: 'none', cursor: isYou ? 'not-allowed' : 'pointer', opacity: isYou ? 0.55 : 1 }}><option value="admin">Admin</option><option value="manager">Manager</option><option value="operator">Operator</option><option value="viewer">Viewer</option></select>
+                  <select value={u.role} onChange={(e) => updateRole(u.id, e.target.value)} disabled={isYou} style={{ background: 'rgba(255,255,255,.04)', border: `1px solid ${ring}44`, borderRadius: 8, color: T.tx, fontSize: 12, fontWeight: 600, padding: '7px 10px', height: 36, outline: 'none', cursor: isYou ? 'not-allowed' : 'pointer', opacity: isYou ? 0.55 : 1 }}><option value="admin">Admin</option><option value="manager">Manager</option><option value="operator">Operator</option><option value="viewer">Viewer</option><option value="floor">Flow floor</option></select>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 20, fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap', ...(u.is_active ? { background: 'rgba(45,212,160,.10)', color: T.gr } : { background: 'rgba(245,87,92,.10)', color: T.re }) }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', boxShadow: '0 0 6px currentColor' }} />{u.is_active ? 'Active' : 'Inactive'}
                   </span>
@@ -249,7 +249,7 @@ export default function Users({ addToast, profile }: { addToast: (msg: string, t
             <div style={{ marginBottom: 10 }}><label style={S.fLabel}>Email *</label><input type="email" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} required placeholder="user@aryadesigns.co.in" style={S.fInput} /></div>
             <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
               <div><label style={S.fLabel}>Password</label><input value={inviteForm.password} onChange={(e) => setInviteForm({ ...inviteForm, password: e.target.value })} placeholder="Auto-generate if empty" style={S.fInput} /></div>
-              <div><label style={S.fLabel}>Role</label><select value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })} style={S.fInput}><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+              <div><label style={S.fLabel}>Role</label><select value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })} style={S.fInput}><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="manager">Manager</option><option value="admin">Admin</option><option value="floor">Flow floor (the phone on the floor)</option></select></div>
             </div>
             <div style={{ background: 'oklch(0.55 0.22 265 / .05)', border: `1px solid oklch(0.55 0.22 265 / .15)`, borderRadius: T.r, padding: '8px 12px', fontSize: 10, color: T.ac2, marginBottom: 12 }}>The user will be created with the credentials above. Share the email and password with them so they can sign in.</div>
             <div style={{ padding: '12px 0 0', borderTop: `1px solid ${T.bd}`, display: 'flex', justifyContent: 'flex-end', gap: 7 }}>

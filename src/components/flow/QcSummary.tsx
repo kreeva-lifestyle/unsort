@@ -61,7 +61,7 @@ export default function QcSummary({ stats, rows, names, planned, unit, onRemove 
             <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 4px 6px 10px', borderBottom: `1px solid ${T.bd}` }}>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontSize: 12, color: T.tx }}><span style={{ fontFamily: T.mono, fontWeight: 600 }}>{n(Number(r.qty))} {unit}</span> {r.component}{r.size ? ` ${r.size}` : ''}{r.giver ? ` · from ${r.giver}` : ''}</span>
-                <span style={{ fontSize: 11, color: T.tx3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[fmtDate(r.entry_date), r.note, r.created_by && names[r.created_by] ? `entered by ${names[r.created_by]}` : ''].filter(Boolean).join(' · ')}</span>
+                <span style={{ fontSize: 11, color: T.tx3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[fmtDate(r.entry_date), r.note, r.entered_by ? `entered by ${r.entered_by}` : r.created_by && names[r.created_by] ? `entered by ${names[r.created_by]}` : ''].filter(Boolean).join(' · ')}</span>
               </span>
               <button type="button" onClick={() => onRemove(r)} aria-label={`Remove the receipt of ${n(Number(r.qty))} ${r.component}`} style={{ ...S.btnGhost, minWidth: 36, minHeight: 36, padding: 0, fontSize: 16, lineHeight: 1, border: 'none' }}>&#215;</button>
             </div>

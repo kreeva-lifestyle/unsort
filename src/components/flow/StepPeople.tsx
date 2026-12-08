@@ -14,7 +14,7 @@
 // cutting and stitching"): each card can also say which piece — lehenga,
 // blouse, dupatta — or stay on "Whole set". When cards name different
 // pieces, the step's Done is the smallest piece total.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { peoplePatch, byComponent } from './flowPeople';
@@ -48,12 +48,18 @@ export default function StepPeople({ step, word, names, sizes, parts, plan, onPa
     : plan.length ? plan.map(l => ({ name: step.assignee ?? '', component: '', size: l.size ?? '', planned: String(l.qty), done: '' })) : [first()]);
   const [rows, setRows] = useState<Row[]>(seed);
   useEffect(() => { setRows(seed()); }, [step.id, sizes.join('|'), parts.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The cards also change from outside this box (an entry from the floor fills Done, a reload): show that, but never
+  // re-read what this box has just saved itself — that would drop a card still being added.
+  const sig = JSON.stringify(step.people ?? []);
+  const own = useRef(sig);
+  useEffect(() => { if (sig !== own.current) { own.current = sig; setRows(seed()); } }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const filled = (r: Row) => !!(r.name.trim() || r.planned || r.done);
   const needSize = sizes.length > 1 ? rows.filter(r => filled(r) && !r.size) : [];
   const save = (next: Row[]) => {
     if (sizes.length > 1 && next.some(r => filled(r) && !r.size)) return; // the red line under the cards says why
     const people = toPeople(next.map(r => (one && !r.size ? { ...r, size: one } : r)));
-    if (JSON.stringify(peoplePatch(step, people).people) !== JSON.stringify(step.people ?? [])) onPatch(peoplePatch(step, people));
+    const patch = peoplePatch(step, people), next_ = JSON.stringify(patch.people);
+    if (next_ !== sig) { own.current = next_; onPatch(patch); }
   };
   const set = (i: number, key: keyof Row, v: string, now = false) => { const next = rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)); setRows(next); if (now) save(next); };
   // The first "+ Add another" keeps the name already on the step as card one, with the whole batch as its share.
@@ -100,6 +106,7 @@ export default function StepPeople({ step, word, names, sizes, parts, plan, onPa
       {one && rows.length > 0 && <div style={{ fontSize: 11, color: T.tx3 }}>One size for this design: {one}.</div>}
       {split && <div style={{ fontSize: 11, color: T.tx3 }}>Given out by size: {split}</div>}
       {off.map(g => <div key={g.name} style={{ fontSize: 11, color: T.yl }}>{g.name ? `${g.name}: the shares` : 'The shares'} add up to {g.planned}, the step plans {Number(step.qty_planned)}.</div>)}
+      {toPeople(rows).filter(p => p.planned != null && p.done > p.planned).map((p, i) => <div key={i} style={{ fontSize: 11, color: T.yl }}>{[p.name || word, p.component, p.size].filter(Boolean).join(' · ')}: {p.done} done is {Math.round((p.done - (p.planned ?? 0)) * 1000) / 1000} more than the {p.planned} planned.</div>)}
       <button type="button" onClick={add} style={{ ...S.btnGhost, alignSelf: 'flex-start', minHeight: 36 }}>+ Add another {word}</button>
       <datalist id="flow-people">{names.map(p => <option key={p} value={p} />)}</datalist>
     </div>

@@ -16,7 +16,7 @@ import { namesOf } from './flowPeople';
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const inWeek = (d: string | null) => !!d && d >= today() && d <= new Date(Date.now() + 5.5 * 3600e3 + 7 * 864e5).toISOString().slice(0, 10);
 
-export default function FlowList({ onOpen, addToast, active }: { onOpen: (id: string) => void; addToast: (m: string, t?: string) => void; active: boolean }) {
+export default function FlowList({ onOpen, onSetup, addToast, active }: { onOpen: (id: string) => void; /** Flow people, work order and work rules for the floor screens. */ onSetup: () => void; addToast: (m: string, t?: string) => void; active: boolean }) {
   const [rows, setRows] = useState<PipelineRow[] | null>(null);
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
@@ -59,7 +59,10 @@ export default function FlowList({ onOpen, addToast, active }: { onOpen: (id: st
     <div className="page-pad" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: T.sans, color: T.tx }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 12, color: T.tx3 }}>{open.length} open pipeline{open.length === 1 ? '' : 's'} · fabric → cutting → job work → tailor → stock</span>
-        <button type="button" className="desktop-only" onClick={() => setCreating(true)} style={S.btnPrimary}>+ New Pipeline</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button type="button" className="touch44" onClick={onSetup} style={S.btnGhost}>Floor setup</button>
+          <button type="button" className="desktop-only" onClick={() => setCreating(true)} style={S.btnPrimary}>+ New Pipeline</button>
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
         {tiles.map(t => (
