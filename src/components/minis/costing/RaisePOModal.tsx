@@ -10,8 +10,9 @@
 // and the cost — pieces to make stay the same — and saved on the PO line
 // (buffer_qty), so the PO shows "N for 48 pcs + buffer" from then on. The
 // costing's component (LEHENGA, DUPATTA …) fills the PO line's "Fabric is
-// for". A tap on the dark area outside does not close this sheet (the
-// buffers typed would be lost) — owner, 27 Nov 2026.
+// for"; the same cloth for two components is ONE line for both
+// (raiseLines.ts — owner, 8 Dec 2026). A tap on the dark area outside does
+// not close this sheet (the buffers typed would be lost) — owner, 27 Nov 2026.
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../../lib/supabase';
@@ -22,6 +23,7 @@ import { useBackClose } from '../../../hooks/useBackClose';
 import { CostingProduct, purchasePlan, money, num } from './costingModel';
 import { numericKeyDown } from '../../../lib/numericInput';
 import { loadInhouse, saveInhouse, isInhouse } from './inhouse';
+import { raiseLines, vendorPicks } from './raiseLines';
 import type { POPrefill } from '../../purchaseorders/POForm';
 import VendorSwitch from './VendorSwitch';
 
@@ -36,17 +38,17 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
   pieces: number;
   onClose: () => void;
   addToast: (m: string, t?: string) => void;
-  /** Makes supplier k the default of component ci / sub si (saved on the costing). */
-  onPickSupplier: (ci: number, si: number, k: number) => Promise<void>;
+  /** Makes supplier k the default of component ci / sub si, for each pick (saved on the costing in one go). */
+  onPickSupplier: (picks: Array<{ ci: number; si: number; k: number }>) => Promise<void>;
 }) {
   const plan = purchasePlan(product.components, pieces);
   const { suppliers } = plan;
-  // Buffer per plan line (keyed by its index), in that line's unit.
-  const [buffer, setBuffer] = useState<Record<number, string>>({});
-  const lines = plan.lines.map((l, idx) => {
-    const extra = Math.max(0, num(buffer[idx]));
-    const totalQty = Math.round((l.totalQty + extra) * 100) / 100;
-    return { ...l, idx, extra, planQty: l.totalQty, totalQty, cost: Math.round(totalQty * l.rate * 100) / 100 };
+  // Buffer per line (keyed by the line's key), in that line's unit.
+  const [buffer, setBuffer] = useState<Record<string, string>>({});
+  const lines = raiseLines(plan.lines).map(l => {
+    const extra = Math.max(0, num(buffer[l.key]));
+    const totalQty = Math.round((l.planQty + extra) * 100) / 100;
+    return { ...l, extra, totalQty, cost: Math.round(totalQty * l.rate * 100) / 100 };
   });
   // Vendor list is small by nature; one fetch, matched case-insensitively.
   const [vendors, setVendors] = useState<Map<string, Vendor> | null>(null);
@@ -100,7 +102,7 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
         </div>
         <div style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0 }}>
           <div style={{ fontSize: 11, color: T.tx3, marginBottom: 12, lineHeight: 1.5 }}>
-            One draft PO per supplier, filled from the purchase plan. Each opens in the PO form for you to check before saving — the PO links back to this costing. In-house work is listed at the bottom and gets no PO.
+            One draft PO per supplier, filled from the purchase plan. The same cloth for two parts is one line, for both. Each opens in the PO form for you to check before saving — the PO links back to this costing. In-house work is listed at the bottom and gets no PO.
           </div>
           {vendorSuppliers.length === 0 && <div style={{ padding: '18px 0', textAlign: 'center', color: T.tx3, fontSize: 11 }}>Everything on this sheet is in-house — nothing to order.</div>}
           {vendorSuppliers.map(sup => {
@@ -125,18 +127,19 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
                   </div>
                 </div>
                 {rows.map(l => (
-                  <div key={l.idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 8px', fontSize: 11, padding: '4px 0', borderTop: `1px solid ${T.bd}` }}>
+                  <div key={l.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 8px', fontSize: 11, padding: '4px 0', borderTop: `1px solid ${T.bd}` }}>
                     <span style={{ color: T.tx, minWidth: 0, flex: '1 1 140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.sub}{l.materialCode && <span style={{ color: T.tx3, fontFamily: T.mono }}> · {l.materialCode}</span>}<span style={{ color: T.tx3 }}> ({l.component})</span></span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-                      {!done && <input aria-label={`Buffer ${l.unit} for ${l.sub}`} inputMode="decimal" placeholder="+ buffer" value={buffer[l.idx] ?? ''} onKeyDown={e => numericKeyDown(e)}
-                        onChange={e => setBuffer(b => ({ ...b, [l.idx]: e.target.value.replace(/[^0-9.]/g, '') }))}
+                      {!done && <input aria-label={`Buffer ${l.unit} for ${l.sub}`} inputMode="decimal" placeholder="+ buffer" value={buffer[l.key] ?? ''} onKeyDown={e => numericKeyDown(e)}
+                        onChange={e => setBuffer(b => ({ ...b, [l.key]: e.target.value.replace(/[^0-9.]/g, '') }))}
                         style={{ ...S.fInput, width: 84, fontSize: 12, padding: '4px 8px', textAlign: 'right' }} />}
                       <div style={{ fontFamily: T.mono, color: T.tx2, whiteSpace: 'nowrap', textAlign: 'right' }}>
                         {qty(l.totalQty)} {l.unit} × {money(l.rate)}
                         {l.extra > 0 && <div style={{ fontSize: 10, color: T.ac2 }}>{qty(l.planQty)} for {pieces} pcs + {qty(l.extra)} buffer</div>}
                       </div>
                     </div>
-                    {!done && <VendorSwitch suppliers={product.components[l.ci]?.subs[l.si]?.suppliers ?? []} onPick={k => onPickSupplier(l.ci, l.si, k)} />}
+                    {l.parts.length > 1 && <div style={{ width: '100%', fontSize: 10, color: T.tx3, textAlign: 'right', fontFamily: T.mono }}>{l.parts.map(p => `${p.component} ${qty(p.totalQty)}`.trim()).join(' + ')}</div>}
+                    {!done && <VendorSwitch suppliers={product.components[l.parts[0].ci]?.subs[l.parts[0].si]?.suppliers ?? []} onPick={k => onPickSupplier(vendorPicks(l, product.components, k))} />}
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', fontSize: 11, fontFamily: T.mono, color: T.tx2, paddingTop: 6, borderTop: `1px solid ${T.bd}` }}>{money(total)}</div>
