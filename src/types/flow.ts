@@ -18,6 +18,9 @@ export interface FlowPipeline {
   notes: string | null;
   /** Admin's work order for the floor (1 = first); null = by due date, then pipeline number. */
   work_rank: number | null;
+  /** When cutting started on this pipeline. From then on its place in the floor's order is fixed (owner, 8 Dec 2026);
+   *  the database keeps it, the app only reads it. */
+  cut_started_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

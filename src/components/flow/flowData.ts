@@ -4,7 +4,7 @@
 import { supabase } from '../../lib/supabase';
 import type { FlowPipeline, FlowStep, FlowEdge, FlowAttachment, FlowTemplate, FlowKind } from '../../types/flow';
 
-export const PIPE_COLS = 'id, flow_number, title, sku, pieces, sizes, costing_product_id, status, due_date, notes, work_rank, created_by, created_at, updated_at';
+export const PIPE_COLS = 'id, flow_number, title, sku, pieces, sizes, costing_product_id, status, due_date, notes, work_rank, cut_started_at, created_by, created_at, updated_at';
 export const STEP_COLS = 'id, pipeline_id, kind, title, assignee, people, components, po_id, jobwork_order_id, qty_planned, qty_done, unit, status, due_date, notes, stuck_reason, stuck_note, stuck_by, stuck_at, x, y, created_at, updated_at';
 const EDGE_COLS = 'id, pipeline_id, from_step, to_step, label, created_at';
 const FILE_COLS = 'id, pipeline_id, step_id, path, name, type, size, uploaded_by, created_at';

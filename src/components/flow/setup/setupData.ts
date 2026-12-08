@@ -29,14 +29,18 @@ export async function loginStates(): Promise<Record<string, FloorLoginState>> {
 }
 export async function removePerson(id: string): Promise<void> { must(await supabase.from('flow_people').delete().eq('id', id).select('id')); }
 
-export interface OrderRow { id: string; flow_number: number; title: string; sku: string | null; pieces: number | null; due_date: string | null; work_rank: number | null; status: FlowPipelineStatus }
-/** The running pipelines in the order the floor sees them: admin's order, then due date, then pipeline number. */
+export interface OrderRow { id: string; flow_number: number; title: string; sku: string | null; pieces: number | null; due_date: string | null; work_rank: number | null; cut_started_at: string | null; status: FlowPipelineStatus }
+/** The running pipelines in the order the floor sees them. First the ones whose cutting has started, in the order it
+ *  started: their place is fixed (owner, 8 Dec 2026). Then the rest: admin's order, then due date, then number. */
 export async function listRunning(): Promise<OrderRow[]> {
-  const rows = must(await supabase.from('flow_pipelines').select('id, flow_number, title, sku, pieces, due_date, work_rank, status').eq('status', 'running').limit(300)) as OrderRow[];
-  return rows.sort(byDue).sort((a, b) => (a.work_rank ?? 1e9) - (b.work_rank ?? 1e9));
+  const rows = must(await supabase.from('flow_pipelines').select('id, flow_number, title, sku, pieces, due_date, work_rank, cut_started_at, status').eq('status', 'running').limit(300)) as OrderRow[];
+  const fixed = rows.filter(r => r.cut_started_at).sort((a, b) => Date.parse(a.cut_started_at as string) - Date.parse(b.cut_started_at as string) || byDue(a, b));
+  const open = rows.filter(r => !r.cut_started_at).sort(byDue).sort((a, b) => (a.work_rank ?? 1e9) - (b.work_rank ?? 1e9));
+  return [...fixed, ...open];
 }
 export const byDue = (a: OrderRow, b: OrderRow) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.flow_number - b.flow_number;
-/** Save the order (first = done first). An empty list goes back to the due-date order. */
+/** Save the order of the pipelines whose cutting has not started (first = done first). An empty list goes back to
+ *  the due-date order. The database leaves a started pipeline where it is, whatever is sent. */
 export async function saveOrder(ids: string[]): Promise<void> {
   const { error } = await supabase.rpc('flow_set_work_order', { p_ids: ids });
   if (error) throw error;

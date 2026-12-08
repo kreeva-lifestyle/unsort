@@ -413,7 +413,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   on every phone. One number can be signed in on five phones; a sixth
   signs the oldest one out.
   Floor setup also holds the work order and "which pieces get work"
-  (a new pipeline opens with its cards from these rules).
+  (a new pipeline opens with its cards from these rules). Once cutting
+  starts on a pipeline its place in the order is fixed; you can move
+  only the ones not yet started.
 - **Flow on the floor: built as drawn, say yes or change each.**
   1. Sign-in: phone number and a 4-digit PIN (your decision, 8 Dec). You
      or a manager set the PIN, and a person cannot change their own. Say
@@ -446,17 +448,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      Tell admin" button that marks the entry for you in the app.
   10. To rename a Flow person: remove the name, add the new one, and
       retype it on the cards. Say if a Rename button is wanted.
-  11. A tailor's job can change before he has given anything to QC. When
-      an earlier job (lower number, earlier due date, or higher in your
-      Work order) gets its cutting started, it goes to the top and the job
-      he was on is locked until that one is done. To keep him on his job,
-      put it first in Floor setup → Work order. Say if a job should stay
-      his once his screen has shown it.
-- **Flow: once cutting starts, the pipeline keeps its place in the order.**
-  Your answer of 8 Dec: "once cutting start admin can't change order of
-  that pipeline". Claude builds this next: a started pipeline is fixed at
-  the top of Floor setup → Work order, in the order cutting started, and
-  only the others can be moved. This also settles point 11 above.
+  11. Jobs reach a tailor in the order their cutting started (your rule
+      of 8 Dec); your Work order and due dates no longer change that. One
+      case is left: a design that was cut earlier comes back late from job
+      work, while he has given nothing to QC yet from the job on his
+      screen. The earlier design then goes first. Say if the job on his
+      screen should stay first.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the
