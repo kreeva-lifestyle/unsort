@@ -71,7 +71,7 @@ export default function FlowPeople({ addToast }: { addToast: Toast }) {
       {list.length > 0 && <span style={note}>A tailor’s name here is the name on his cards, so his screen and QC’s list fill by themselves.</span>}
       <div style={{ border: `1px solid ${T.bd}`, borderRadius: 10, padding: 14, background: T.glass1, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label style={{ ...S.fLabel, marginBottom: 0 }} htmlFor="fp-name">Add a person</label>
-        <input id="fp-name" value={name} maxLength={60} placeholder="Name — for a tailor, exactly as on his cards" onChange={e => { setName(e.target.value); setError(''); }} onKeyDown={e => { if (e.key === 'Enter') void add(); }} style={S.fInput} />
+        <input id="fp-name" value={name} maxLength={60} placeholder="Name (a tailor: as on his cards)" onChange={e => { setName(e.target.value); setError(''); }} onKeyDown={e => { if (e.key === 'Enter') void add(); }} style={S.fInput} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {FLOOR_KINDS.map(k => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setError(''); }}
             style={{ ...S.btnGhost, minHeight: 44, borderRadius: 999, ...(kind === k ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) }}>{KIND_LABEL[k].en}</button>)}

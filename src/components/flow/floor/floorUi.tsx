@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { T, S, alpha } from '../../../lib/theme';
 import { numericKeyDown } from '../../../lib/numericInput';
 import SkuThumb from '../../ui/SkuThumb';
+import { useSkuThumb } from '../../../lib/skuThumbs';
 import type { FloorKind } from '../../../types/flow';
 import { KIND_LABEL, type Lang } from './floorWords';
 
@@ -38,9 +39,13 @@ export function Bar({ name, kind, lang, onOut, outLabel }: { name?: string; kind
   );
 }
 
-/** The scrolling column under the bar. */
+/** The scrolling column under the bar. The scroller and the column are two boxes on purpose: as one flex box, a long
+ *  screen squeezed its lists (a box that hides its overflow may shrink to nothing) instead of scrolling. The column
+ *  is at least as tall as the screen, so a button pushed down with margin-top:auto sits at the bottom. */
 export const Page = ({ children, gap = 12, top = 12 }: { children: ReactNode; gap?: number; top?: number }) => (
-  <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', boxSizing: 'border-box', padding: `${top}px 16px max(16px, env(safe-area-inset-bottom))`, display: 'flex', flexDirection: 'column', gap }}>{children}</div>
+  <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+    <div style={{ minHeight: '100%', boxSizing: 'border-box', padding: `${top}px 16px max(16px, env(safe-area-inset-bottom))`, display: 'flex', flexDirection: 'column', gap }}>{children}</div>
+  </div>
 );
 
 export function Primary({ children, onClick, busy, off }: { children: ReactNode; onClick: () => void; busy?: boolean; off?: boolean }) {
@@ -66,12 +71,18 @@ export function Head({ onBack, title, sub, lang, right, photo }: { onBack: () =>
   );
 }
 
-/** The design's photo, portrait; tap to see it large. A quiet tile when there is none. */
-export const Tile = ({ sku, w = 60, h = 76 }: { sku: string | null; w?: number; h?: number }) => (
-  <div style={{ width: w, height: h, borderRadius: 8, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.s2, border: `1px solid ${T.bd}` }}>
-    {sku && <SkuThumb sku={sku} size={Math.max(w, h)} radius={0} zoom />}
-  </div>
-);
+/** The design's photo, portrait; tap to see it large. A quiet tile with a hanger when there is none (no words: the
+ *  screens around it are in Hindi or English). */
+export function Tile({ sku, w = 60, h = 76 }: { sku: string | null; w?: number; h?: number }) {
+  const thumb = useSkuThumb(sku);
+  return (
+    <div style={{ width: w, height: h, borderRadius: 8, overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.s2, border: `1px solid ${T.bd}`, color: T.tx3 }}>
+      {sku && thumb ? <SkuThumb sku={sku} size={Math.max(w, h)} radius={0} zoom />
+        : thumb === undefined && sku ? null
+        : <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8.5a2 2 0 1 0-2-2" /><path d="M12 8.5v2l8.2 5.6a1 1 0 0 1-.6 1.9H4.4a1 1 0 0 1-.6-1.9L12 10.5" /></svg>}
+    </div>
+  );
+}
 /** "F-12 DRS230" — the pipeline's number small and grey, the design code beside it. */
 export const Code = ({ n, sku }: { n: number; sku: string }) => (
   <span><span style={{ ...mono, fontSize: 11, color: T.tx3 }}>F-{n}</span> {sku}</span>

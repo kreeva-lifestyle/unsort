@@ -11,7 +11,7 @@ import { useBackClose } from '../../../hooks/useBackClose';
 import type { Ctx } from './FloorApp';
 import { holders, idleTailors, qcPipes, type QcPipe } from './floorQcModel';
 import { count, day, num, piece } from './floorWords';
-import { Box, Card, Code, Ghost, Page, SORA, mono, soft } from './floorUi';
+import { Box, Card, Code, Ghost, Page, SORA, soft } from './floorUi';
 import { Note, Sect } from './floorParts';
 import QcCount, { type QcDone, type QcTarget } from './QcCount';
 import { QcHistory, QcSaved } from './QcMore';
@@ -30,7 +30,7 @@ export default function QcScreens({ ctx }: { ctx: Ctx }) {
 
 const KV = ({ k, v, color }: { k: string; v: string; color?: string }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontSize: 13 }}>
-    <span style={{ color: T.tx2 }}>{k}</span><span style={{ ...mono, color: color ?? T.tx, textAlign: 'right' }}>{v}</span>
+    <span style={{ color: T.tx2 }}>{k}</span><span style={{ color: color ?? T.tx, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v}</span>
   </div>
 );
 

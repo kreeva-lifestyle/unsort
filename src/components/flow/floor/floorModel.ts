@@ -33,7 +33,7 @@ export const totals = (rows: SizeRow[]) => ({
   done: r3(rows.reduce((t, r) => t + r.done, 0)), left: r3(rows.reduce((t, r) => t + r.left, 0)),
 });
 /** "M 8 · L 12" for the sizes that still have pieces left; '' when the job has no sizes. */
-export const leftBySize = (rows: SizeRow[]): string => rows.some(r => r.size) ? rows.filter(r => r.left > 0).map(r => `${r.size || '—'} ${r.left}`).join(' · ') : '';
+export const leftBySize = (rows: SizeRow[]): string => rows.some(r => r.size) ? rows.filter(r => r.left > 0).map(r => `${r.size || '—'}\u00A0${r.left}`).join(' · ') : '';
 
 /** A step this job waits for ("Starts when" on the pipeline screen). */
 export interface Wait { kind: FlowKind; title: string; status: FlowStepStatus; planned: number | null; done: number; component: string }

@@ -36,10 +36,11 @@ export const Stats = ({ children, cols = 3 }: { children: ReactNode; cols?: numb
 /** Size | planned | done | left — "पूरा" in green where nothing is left. A row may carry its own name (a piece, on the
  *  cutting master's screen) and its own words for what is left ("L 12"). */
 export function SizeTable({ rows, heads, doneWord }: { rows: (SizeRow & { name?: string; leftText?: string })[]; heads: [string, string, string, string]; doneWord: string }) {
-  const line = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', padding: '7px 12px' } as const;
+  // Rows by piece carry what is left as sizes ("M 10 · L 10"): that column gets the room, and breaks only between sizes.
+  const line = { display: 'grid', gridTemplateColumns: rows.some(x => x.leftText) ? 'minmax(0, 1.1fr) minmax(0, 0.75fr) minmax(0, 0.75fr) minmax(0, 1.6fr)' : 'repeat(4, minmax(0, 1fr))', columnGap: 6, padding: '7px 12px', alignItems: 'baseline' } as const;
   const r = { textAlign: 'right' } as const;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 8, border: `1px solid ${T.bd}`, overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 8, border: `1px solid ${T.bd}`, overflow: 'hidden', flexShrink: 0 }}>
       <div style={{ ...line, background: 'oklch(1 0 0 / 0.015)', fontSize: 12, fontWeight: 600, color: T.tx2 }}><span>{heads[0]}</span><span style={r}>{heads[1]}</span><span style={r}>{heads[2]}</span><span style={r}>{heads[3]}</span></div>
       {rows.map(x => (
         <div key={x.name ?? x.size} style={{ ...line, ...mono, fontSize: 13, color: T.tx2, borderTop: `1px solid ${T.bd}` }}>
@@ -112,7 +113,7 @@ export const Note = ({ text, label = 'नोट' }: { text: string | null; label
 );
 /** A list in one bordered box, a thin line between rows. */
 export const Rows = ({ children }: { children: ReactNode }) => (
-  <div style={{ border: `1px solid ${T.bd}`, borderRadius: 8, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>{children}</div>
+  <div style={{ border: `1px solid ${T.bd}`, borderRadius: 8, overflow: 'hidden', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>{children}</div>
 );
 export const Row = ({ top, bottom, right, first }: { top: ReactNode; bottom?: ReactNode; right?: ReactNode; first: boolean }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderTop: first ? undefined : `1px solid ${T.bd}` }}>

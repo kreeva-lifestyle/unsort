@@ -395,48 +395,59 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
-- **Flow: a simple screen for each kind of person (being built).**
-  Tailor, cutting master, QC and ready stock each get their own phone
-  screen, drawn in the app's own look. The pipeline screens stay exactly
-  as today. New for admin only: the work order, which pieces are cut and
-  stitched (by kind and by stitched, semi-stitched or unstitched) and the
-  list of Flow people. A tailor's next job stays locked until QC has
-  passed the whole job he is on. The tailor, cutting master and QC screens
-  are all in Hindi (you, 7 Dec); design codes, F-numbers and sizes S M L
-  stay as they are. None of these people can delete or change a saved
-  entry (you, 8 Dec): their screens have no remove button, a wrong entry
-  is put right by you on the pipeline screen, and when it is built the
-  server refuses a delete from them too. The drawing is the Claude canvas
-  "Flow floor entry on phone" (8 Dec). You said to start building it as
-  drawn (8 Dec). Until you answer a question below, that part is built
-  the way it is drawn. Say yes or change each:
-  1. Sign-in: each person on their own phone, or one shared phone on the
-     floor with a name and a 4-digit PIN.
+- **Flow on the floor: built (8 Dec). What you do to start.**
+  Tailor, cutting master, QC and ready stock each have their own phone
+  screen, as drawn. The pipeline screens work as before. To start:
+  1. Settings → Users → Invite User, role "Flow floor". That login is for
+     the phone on the floor. It shows only Flow, nothing else.
+  2. Flow → Floor setup → Flow people: add each tailor, the cutting
+     master, QC and ready stock.
+  3. Make a pipeline as usual and start it. On the Stitching step, type
+     each tailor's name on his cards (same spelling as in Flow people).
+     Cutting, QC and ready stock then show it by themselves.
+  Floor setup also holds the work order and "which pieces get work"
+  (a new pipeline opens with its cards from these rules).
+- **Flow on the floor: built as drawn, say yes or change each.**
+  1. Sign-in: one login on the floor phone, then each person taps their
+     own name. There is no PIN, so anyone holding the phone can tap any
+     name. Say if each name should ask a 4-digit PIN.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
-     QC still counts it when it arrives, so a set is never called full
-     with a piece missing.
-  3. Cutting: any number is saved, as today, and you see the yellow line
-     when it does not match the plan. Keep that, or stop numbers above the
-     plan.
+     QC still counts it when it comes from the store, so a set is never
+     called full with a piece missing.
+  3. Cutting: any number is saved. Above the plan the cutting master is
+     warned before saving, and you see a yellow line on the Cutting step.
+     Keep that, or stop numbers above the plan.
   4. A tailor's pieces that can never be finished (damaged, lost): you
-     close them as short, or move them to another tailor.
+     lower the number on his card, or move it to another tailor. His next
+     job stays locked until then, also when he has marked the job Stuck.
+     (The cutting master's stuck job moves to the back, so he can cut the
+     next design.) Say if a stuck tailor should be let through too.
   5. Ready stock screens: English as drawn, or Hindi like the other three.
-  6. QC's count fills the tailor's card by itself (today the card's Done
-     is typed by hand), and QC cannot receive more than the card says.
-  7. A tailor and the cutting master can mark their own step Stuck from
-     their screen (today only you can).
+  6. QC's count fills the tailor's card by itself, and QC cannot take more
+     than the card says. A number typed on such a card on the pipeline
+     screen goes back to QC's count. To correct it, remove the wrong
+     receipt on the QC step (for cutting: the wrong cut entry on the
+     Cutting step).
+  7. A tailor and the cutting master can mark their step Stuck. You get a
+     notice in the bell.
   8. QC and ready stock screens have no Files and no Stuck button.
      Purchase, job work, packing and other steps stay with you. Say if a
      packing person needs a screen too.
-  9. A wrong entry: the person tells you by word of mouth, as drawn. Or a
-     "Wrong? Tell admin" button that marks the entry for you in the app.
+  9. A wrong entry: the person tells you by word of mouth. Or a "Wrong?
+     Tell admin" button that marks the entry for you in the app.
+  10. To rename a Flow person: remove the name, add the new one, and
+      retype it on the cards. Say if a Rename button is wanted.
+- **Flow: three old database functions to remove.** The first version of
+  the floor's save functions is still in the database, unused. Removing
+  them makes the database ask you to approve. Tell Claude when you are at
+  the screen and it is done in a minute.
 - **Who may delete in today's app?** You said no user should be able to
-  delete on their side (8 Dec). The new floor screens are drawn that way.
+  delete on their side (8 Dec). The floor screens are built that way.
   In today's app every manager can still delete in most parts: inventory,
   cash challans, purchase orders, job work, costing, and in Flow (a QC
-  receipt, a stock lot, a step, a file, a whole pipeline). Some records
-  are locked already, like counted cash. Say if delete should be for admin
-  only, and in which parts. Nothing was changed here.
+  receipt, a cut entry, a stock lot, a step, a file, a whole pipeline).
+  Some records are locked already, like counted cash. Say if delete should
+  be for admin only, and in which parts. Nothing was changed here.
 - **Jobwork JW #67: 1 m short of what you said.** It went out on 5 Dec as
   17 TPs, 1,591.5 m in all; you said the lot is 1,592.50 m. The first TP is
   saved as 82 (your screenshot showed 83). If 83 is right: ⋯ More → Edit

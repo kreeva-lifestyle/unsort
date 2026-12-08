@@ -18,7 +18,7 @@ export function CutSaved({ ctx, s, onDone }: { ctx: Ctx; s: CutDone; onDone: () 
   const code = pipe.sku || pipe.title, lines = cutLines(pipe, step), line = lines.find(l => l.component === w.component);
   const who = stitchersOf(pipe, w.component);
   const left = lines.filter(l => l.left > 0);
-  const extra = line && line.planned != null ? Math.max(0, line.done - line.planned) : 0;
+  const extra = line ? line.rows.reduce((t, r) => t + (r.planned == null ? 0 : Math.max(0, r.done - r.planned)), 0) : 0;
   return (
     <Page top={12}>
       <SavedTop title="सेव हो गया" />
@@ -29,7 +29,7 @@ export function CutSaved({ ctx, s, onDone }: { ctx: Ctx; s: CutDone; onDone: () 
           : line && line.planned != null ? `${piece(w.component, 'hi')}: ${num(line.planned)} में से ${num(line.done)} कट गए।` : `${code}: लिख लिया गया।`}
         {who.length > 0 && ` ये ${count(w.qty, w.component, 'hi')} अब ${who.join(', ')} की स्क्रीन पर दिख रहे हैं।`}
       </Box>
-      {extra > 0 && line && <Box tone="warn">{piece(w.component, 'hi')}: {num(line.done)} तय गिनती से {num(extra)} ज़्यादा है। सेव हो गया। एडमिन को कटिंग पर पीली लाइन दिखेगी।</Box>}
+      {extra > 0 && <Box tone="warn">{piece(w.component, 'hi')}: तय गिनती से {num(extra)} ज़्यादा कटे हैं। सेव हो गया। एडमिन को कटिंग पर पीली लाइन दिखेगी।</Box>}
       <LockNote lead="ग़लत लिखा गया? एडमिन को बताएँ।" rest="सेव की हुई एंट्री सिर्फ़ एडमिन बदल या हटा सकता है।" />
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span style={{ fontSize: 13, color: T.tx2, textAlign: 'center' }}>

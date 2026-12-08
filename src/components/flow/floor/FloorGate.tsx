@@ -18,6 +18,8 @@ export default function FloorGate() {
     if (await ask({ title: 'Log this phone out?', message: 'Nobody on the floor can use Flow on this phone until the email and password are typed in again.', confirmLabel: 'Log out', danger: true })) await signOut();
   };
   return (<>
+    {/* The opening splash waits for the app's header; these screens have none, so this tells it to fade at once (lib/launch.ts). */}
+    <div data-launch-end="" hidden />
     {profile
       ? <FloorApp onExit={() => void logOut()} exitLabel="Log this phone out" remember />
       : <div style={{ position: 'fixed', inset: 0, background: T.bg, color: T.tx2, fontFamily: T.sans, fontSize: 13, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, textAlign: 'center' }}>

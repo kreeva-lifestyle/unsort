@@ -63,22 +63,22 @@ export default function WorkRules({ addToast }: { addToast: Toast }) {
             style={{ ...S.btnGhost, minHeight: 44, borderRadius: 999, ...(cur.name === k.name ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) }}>{title(k.name)}</button>)}
         </div>
         <div style={{ border: `1px solid ${T.bd}`, borderRadius: 10, background: T.glass1, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 110 + cur.types.length * 112 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 92 + cur.types.length * 86 }}>
             <thead><tr>
-              <th style={{ ...S.thStyle, textAlign: 'left' }}>{title(cur.name)}</th>
-              {cur.types.map(t => <th key={t} style={{ ...S.thStyle, textAlign: 'center' }}>{TYPE_LABEL[t]}</th>)}
+              <th style={{ ...S.thStyle, textAlign: 'left', width: 92, padding: '9px 6px 9px 12px', whiteSpace: 'normal' }}>{title(cur.name)}</th>
+              {cur.types.map(t => <th key={t} style={{ ...S.thStyle, textAlign: 'center', padding: '9px 4px', letterSpacing: '0.04em', whiteSpace: 'normal' }}>{TYPE_LABEL[t]}</th>)}
             </tr></thead>
             <tbody>
               {pieces.map(c => (
                 <tr key={c}>
-                  <td style={{ ...S.tdStyle, color: T.tx, fontWeight: 500 }}>{title(c)}</td>
+                  <td style={{ ...S.tdStyle, color: T.tx, fontWeight: 500, padding: '8px 6px 8px 12px', overflowWrap: 'anywhere' }}>{title(c)}</td>
                   {cur.types.map(t => {
                     if (!cur.by.get(t)!.has(c)) return <td key={t} style={{ ...S.tdStyle, textAlign: 'center', color: T.tx3 }}>—</td>;
                     const w = workOf(rules, cur.name, t, c);
                     return (
-                      <td key={t} style={{ ...S.tdStyle, padding: '5px 6px', textAlign: 'center' }}>
+                      <td key={t} style={{ ...S.tdStyle, padding: '5px 3px', textAlign: 'center' }}>
                         <button type="button" onClick={() => tap(t, c)} aria-label={`${title(c)}, ${TYPE_LABEL[t]}: ${WORK_LABEL[w]}. Tap to change.`}
-                          style={{ minHeight: 44, width: '100%', minWidth: 100, borderRadius: 8, border: `1px solid ${alpha(COLOR[w], 0.3)}`, background: alpha(COLOR[w], w === 'none' ? 0.05 : 0.1), color: COLOR[w], fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>{WORK_LABEL[w]}</button>
+                          style={{ minHeight: 44, width: '100%', padding: '4px 2px', borderRadius: 8, border: `1px solid ${alpha(COLOR[w], 0.3)}`, background: alpha(COLOR[w], w === 'none' ? 0.05 : 0.1), color: COLOR[w], fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>{WORK_LABEL[w]}</button>
                       </td>
                     );
                   })}

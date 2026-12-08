@@ -62,6 +62,7 @@ export default function CutEnter({ ctx, view, onBack, onSaved }: { ctx: Ctx; vie
           })}
         </div>
         {only != null && <span style={soft}>सिर्फ़ {piece(only, 'hi')} काटना बाकी है, इसलिए वही चुना गया है।</span>}
+        {comp == null && <span style={soft}>जो पीस काटा उसे दबाएँ, फिर गिनती लिखें।</span>}
       </div>}
       {line && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Label lang="hi">कितने काटे{lines.length === 1 && line.component ? ` · ${piece(line.component, 'hi')}` : ''}</Label>

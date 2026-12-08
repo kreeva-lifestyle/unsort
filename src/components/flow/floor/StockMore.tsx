@@ -30,7 +30,7 @@ function ShareNote({ pipe, step, wide }: { pipe: FloorPipe; step: FloorStep; wid
     } catch (e) { setError(friendlyError(e)); setState(''); }
   };
   return (<>
-    <Ghost wide={wide} onClick={share} style={{ pointerEvents: state === 'busy' ? 'none' : 'auto', opacity: state === 'busy' ? 0.5 : 1 }}>{state === 'busy' ? 'Preparing…' : state === 'done' ? 'Share PDF again' : 'Share PDF'}</Ghost>
+    <Ghost wide={wide} onClick={share} style={{ pointerEvents: state === 'busy' ? 'none' : 'auto', opacity: state === 'busy' ? 0.5 : 1 }}>{state === 'busy' ? 'Preparing…' : state === 'done' && wide ? 'Share PDF again' : 'Share PDF'}</Ghost>
     {state === 'done' && wide && <span style={{ ...soft, color: T.gr, textAlign: 'center' }}>The stock note is ready.</span>}
     {error && <Box tone="err">{error}</Box>}
   </>);
@@ -69,7 +69,7 @@ export function StockHistory({ ctx, onBack }: { ctx: Ctx; onBack: () => void }) 
           <Stat label="In stock" value={num(sp.inStock)} sub={sp.planned ? `of ${num(sp.planned)} pcs` : 'pcs'} color={T.gr} />
           <Stat label="To come" value={sp.planned ? num(Math.max(0, sp.planned - sp.inStock)) : '—'} sub="pcs" color={T.yl} />
         </Stats>
-        {sp.inBySize && <span style={{ fontSize: 13 }}><span style={{ color: T.tx2 }}>By size </span><span style={mono}>{sp.inBySize}</span></span>}
+        {sp.inBySize && <span style={{ fontSize: 13 }}><span style={{ color: T.tx2 }}>By size </span>{sp.inBySize}</span>}
         <Sect>Lots</Sect>
         {lots.length === 0 && <span style={soft}>No lots yet for this design.</span>}
         {lots.length > 0 && <Rows>

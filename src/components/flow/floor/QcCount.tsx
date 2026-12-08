@@ -45,7 +45,8 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
   const total = lots.reduce((t, l) => t + l.qty, 0);
   const sizes = !lots.some(l => l.size) ? '' : lots.length > 1 ? lots.map(l => `${l.size ?? 'बिना साइज़'} ${num(l.qty)}`).join(' · ') : String(lots[0].size);
   const what = comps.map(c => count(total, c, 'hi')).join(' + ');
-  const holds = holder && hold.every(h => h.left != null) ? hold.reduce((t, h) => t + (h.left ?? 0), 0) : null;
+  const fits = sized.every(h => h.left == null || Number(val[h.size] || 0) <= h.left) && (!bare || bare.left == null || bareKeys.reduce((t, k) => t + Number(val[k] || 0), 0) <= bare.left);
+  const holds = holder && fits && hold.every(h => h.left != null) ? hold.reduce((t, h) => t + (h.left ?? 0), 0) : null;
   const name = giver.trim();
 
   const clear = () => ctx.setSaid('');
