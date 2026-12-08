@@ -25,6 +25,24 @@ export const live = (po: OpenPo) => po.purchase_order_items.filter(l => !l.cance
 const PREVIEW = 4;
 const clip: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
+/** What the ticked orders add up to, above the sheet's buttons: the figure to tally against the total written on
+ *  the vendor's challan (owner, 8 Dec 2026: "show total meters of selection"). It follows what is typed under
+ *  "Arrived now"; metres and pieces are never added together, each unit gets its own figure. */
+export function ChallanTotal({ lines }: { lines: { l: Line; po: OpenPo; q: number }[] }) {
+  const got = lines.filter(x => x.q > 0);
+  if (!got.length) return null;
+  const by = new Map<string, number>();
+  got.forEach(x => by.set(unitOf(x.l.unit), (by.get(unitOf(x.l.unit)) ?? 0) + x.q));
+  const orders = new Set(got.map(x => x.po.id)).size;
+  return (
+    <div aria-live="polite" style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 10px', padding: '9px 18px', borderTop: `1px solid ${T.bd}`, background: T.glass1 }}>
+      <span style={{ fontSize: 12, fontWeight: 600, color: T.tx2 }}>Total on this challan</span>
+      <span style={{ fontSize: 11, color: T.tx3 }}>{orders} order{orders === 1 ? '' : 's'}</span>
+      <span style={{ marginLeft: 'auto', fontFamily: T.mono, fontSize: 15, fontWeight: 700, color: T.tx, whiteSpace: 'nowrap' }}>{[...by].map(([u, v]) => `${fmtQty(v)} ${u}`).join(' + ')}</span>
+    </div>
+  );
+}
+
 export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onTick, onQty, onRate, onEnter }: {
   pos: OpenPo[];
   ticked: Set<string>;
