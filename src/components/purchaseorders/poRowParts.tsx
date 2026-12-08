@@ -29,13 +29,14 @@ export function Thumb({ v, size }: { v: RowView; size: number }) {
   );
 }
 
-/** "DRS187" (or "PO #88" when there is no SKU) and the PO number beside it. */
+/** "DRS187" (or "PO #88" when there is no SKU) and the PO number beside it — one size under the SKU and in the
+ *  readable grey, not the faint one (owner, 8 Dec 2026: "PO number is too small to see"). */
 export function Title({ v, size }: { v: RowView; size: number }) {
   const sku = (liveLines(v)[0]?.sku || '').trim();
   return (
     <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
       <span style={{ fontFamily: T.mono, fontSize: size, fontWeight: 700, color: T.tx, whiteSpace: 'nowrap' }}>{sku || `PO #${v.po.po_number}`}</span>
-      {sku && <span style={{ fontFamily: T.mono, fontSize: 10, color: T.tx3, whiteSpace: 'nowrap' }}>PO #{v.po.po_number}</span>}
+      {sku && <span style={{ fontFamily: T.mono, fontSize: size - 1, fontWeight: 600, color: T.tx2, whiteSpace: 'nowrap' }}>PO #{v.po.po_number}</span>}
       <UrgentPill row={v.po} />
     </span>
   );
