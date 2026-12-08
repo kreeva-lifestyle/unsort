@@ -27,7 +27,7 @@ export default function TailorScreens({ ctx }: { ctx: Ctx }) {
   const jobs = stitchJobs(ctx.d), cur = jobs[0];
   if (view.v === 'history') return <TailorHistory ctx={ctx} onBack={home} />;
   if (view.v === 'locked' && cur && jobs[view.i]) return <TailorLocked cur={cur} next={jobs[view.i]} onBack={home} />;
-  if (view.v === 'files' && cur) return <FloorFiles pipe={cur.pipe} files={cur.files} stepWord="सिलाई" backWord="मेरे काम पर वापस" onBack={home} />;
+  if (view.v === 'files' && cur) return <FloorFiles person={ctx.d.person.id} pipe={cur.pipe} files={cur.files} stepWord="सिलाई" backWord="मेरे काम पर वापस" onBack={home} />;
   return (<>
     <Home ctx={ctx} jobs={jobs} go={setView} />
     {view.v === 'stuck' && cur && jobId(cur) === view.id && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what={`${piece(cur.job.component, 'hi')} · सिलाई`} onClose={home} />}

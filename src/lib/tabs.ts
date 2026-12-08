@@ -37,7 +37,8 @@ export const canSeeDashboardData = (role: string | null | undefined, moduleAcces
 
 export const canAccessTab = (role: string | null | undefined, tab: string, moduleAccess?: Record<string, boolean> | null): boolean => {
   if (!role) return tab === 'dashboard';
-  // A Flow floor login sees no tab at all: App.tsx gives it the floor screens instead of the app.
+  // The role 'floor' was the first Flow floor login and is no longer given out (floor people sign in with a phone
+  // number and a PIN and have no account). An account still carrying it opens nothing.
   if (role === 'floor') return false;
   if (tab === 'settings' || tab === 'dashboard') return true;
   if (role === 'admin') return true;

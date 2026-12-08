@@ -1,7 +1,8 @@
-// "Who is signing in?" — the floor phone's first screen (canvas board
-// "Start · pick a person"): every Flow person with their kind; a tap opens
-// their own screen. The line under each name is in the language that person
-// reads.
+// "Who is signing in?" (canvas board "Start · pick a person"): names with
+// their kind; a tap opens that person's own screen. A floor sign-in sees the
+// names that carry its phone number (it only gets here with more than one);
+// admin's look at the floor screens lists everyone. The line under each name
+// is in the language that person reads.
 import { T, alpha } from '../../../lib/theme';
 import type { FloorKind } from '../../../types/flow';
 import type { FloorWho } from './floorApi';
@@ -23,7 +24,7 @@ export default function FloorStart({ people, error, onPick, onExit, exitLabel }:
       </div>
       {error && <Box tone="err">{error}</Box>}
       {people === null && !error && <div className="spinner" style={{ margin: '30px auto' }} />}
-      {people?.length === 0 && !error && <Box tone="plain">No Flow people yet. Admin adds them in Flow → Flow people. · एडमिन ने अभी कोई नाम नहीं जोड़ा है।</Box>}
+      {people?.length === 0 && !error && <Box tone="plain">No Flow people yet. Admin adds them in Flow → Floor setup → Flow people. · एडमिन ने अभी कोई नाम नहीं जोड़ा है।</Box>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {people?.map(p => (
           <button key={p.id} type="button" onClick={() => onPick(p)}

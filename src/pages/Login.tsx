@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import DivisionPicker from '../components/brand/DivisionPicker';
 import FaceIdChoice from '../components/login/FaceIdChoice';
 import SignInDetails from '../components/login/SignInDetails';
+import FloorLogin from '../components/login/FloorLogin';
+import { markFloorDevice, wasFloorDevice } from '../components/flow/floor/floorDevice';
 import { T, S } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { friendlyError } from '../lib/friendlyError';
@@ -28,12 +30,13 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
   // the session is gone.
   const enrollment = getFaceIdEnrollment();
   const faceIdOffered = faceIdOfferedNow() && !!unlockWithFaceId;
-  const [mode, setMode] = useState<'choose' | 'email'>(faceIdOffered ? 'choose' : 'email');
+  // 'floor' = the Flow floor sign-in (phone number + PIN); a phone last used that way opens on it.
+  const [mode, setMode] = useState<'choose' | 'email' | 'floor'>(wasFloorDevice() ? 'floor' : faceIdOffered ? 'choose' : 'email');
   const [faceBusy, setFaceBusy] = useState(false);
   // Ref, not state: two taps in the same tick both read stale state and
   // start two OS prompts (WebKit then aborts the first as "cancelled").
   const inFlight = useRef(false);
-  useEffect(() => { if (!faceIdOffered) setMode('email'); }, [faceIdOffered]);
+  useEffect(() => { if (!faceIdOffered) setMode(m => (m === 'choose' ? 'email' : m)); }, [faceIdOffered]);
 
   const fail = (msg: string) => { setError(msg); setFailures(n => n + 1); };
 
@@ -79,6 +82,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
       // trim: iOS autocorrect leaves a trailing space after the address.
       const { error } = await signIn(email.trim(), password);
       if (error) fail(friendlyError(error, 'Sign-in failed. Please try again.'));
+      else markFloorDevice(false);
     } catch (err) {
       fail(friendlyError(err, 'Sign-in failed. Please try again.'));
     } finally { setLoading(false); }   // a thrown signIn used to leave "Signing in..." for good
@@ -143,13 +147,13 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
             <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>Your Workspace, Simplified</div>
           </div>
 
-          <DivisionPicker />
+          {mode !== 'floor' && <DivisionPicker />}
           <div style={{ marginBottom: 24 }}>
             <div style={{ fontSize: 22, fontWeight: 700, fontFamily: T.sora, color: T.tx, letterSpacing: -0.3 }}>Welcome back</div>
             <div style={{ fontSize: 13, color: T.tx3, marginTop: 4 }}>
               {mode === 'choose'
                 ? (locked && enrollment?.email ? `Locked — ${enrollment.email}` : 'Choose how to sign in')
-                : 'Sign in to your workspace'}
+                : mode === 'floor' ? 'Flow floor · मोबाइल नंबर और पिन' : 'Sign in to your workspace'}
             </div>
           </div>
 
@@ -175,13 +179,15 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
             <button type="submit" disabled={loading} style={{ width: '100%', padding: 16, borderRadius: 12, border: 'none', cursor: loading ? 'default' : 'pointer', fontSize: 15, fontWeight: 600, fontFamily: T.sora, color: '#fff', background: `linear-gradient(135deg, ${T.ac}, ${T.bl})`, boxShadow: `0 8px 24px ${T.ac44}`, transition: 'all .2s', filter: loading ? 'brightness(0.7)' : 'none', letterSpacing: 0.3 }}>
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
-            <div style={{ marginTop: 8, textAlign: 'center', display: 'flex', justifyContent: 'center', gap: 6 }}>
+            <div style={{ marginTop: 8, textAlign: 'center', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
               {faceIdOffered && (
                 <button type="button" onClick={() => { setError(''); setMode('choose'); }} style={link}>← Face ID</button>
               )}
               <button type="button" onClick={handleForgotPassword} disabled={forgotSending} style={{ ...link, opacity: forgotSending ? 0.5 : 1, pointerEvents: forgotSending ? 'none' : 'auto' }}>{forgotSending ? 'Sending…' : 'Forgot password?'}</button>
+              <button type="button" onClick={() => { setError(''); setForgotMsg(''); setMode('floor'); }} style={link}>Floor login</button>
             </div>
           </form>
+          {mode === 'floor' && <FloorLogin onStaff={() => { setError(''); setMode('email'); }} />}
           <SignInDetails tick={failures} />
         </div>
       </div>

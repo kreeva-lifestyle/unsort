@@ -6,12 +6,13 @@ import { useEffect, useState } from 'react';
 import { T } from '../../../lib/theme';
 import { signedUrls, fileSize, isImage } from '../flowFiles';
 import type { FlowAttachment } from '../../../types/flow';
-import type { FloorFile, FloorPipe } from './floorApi';
+import { floorFileUrls, type FloorFile, type FloorPipe } from './floorApi';
 import { Box, Code, Head, Page, Primary, soft } from './floorUi';
 import { Sect } from './floorParts';
 
-export default function FloorFiles({ pipe, files, stepWord, backWord, onBack }: {
-  pipe: FloorPipe; files: FloorFile[];
+export default function FloorFiles({ person, pipe, files, stepWord, backWord, onBack }: {
+  /** Whose files these are: a floor phone's links are made for that person only. */
+  person: string; pipe: FloorPipe; files: FloorFile[];
   /** "सिलाई" / "कटिंग" — whose file a step's file is. */
   stepWord: string; backWord: string; onBack: () => void;
 }) {
@@ -21,7 +22,9 @@ export default function FloorFiles({ pipe, files, stepWord, backWord, onBack }: 
   useEffect(() => {
     let alive = true;
     if (!files.length) return;
-    signedUrls(files as unknown as FlowAttachment[]).then(u => { if (alive) setUrls(u); }).catch(() => { if (alive) setError('फ़ाइलें नहीं खुल पाईं। इंटरनेट देखकर फिर कोशिश करें।'); });
+    // A floor phone is signed out, so its links come from the flow-files function; staff ask Storage as everywhere else.
+    floorFileUrls(person, files.map(f => f.path)).then(u => u ?? signedUrls(files as unknown as FlowAttachment[]))
+      .then(u => { if (alive) setUrls(u); }).catch(() => { if (alive) setError('फ़ाइलें नहीं खुल पाईं। इंटरनेट देखकर फिर कोशिश करें।'); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

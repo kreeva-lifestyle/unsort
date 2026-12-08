@@ -30,7 +30,7 @@ export default function CutScreens({ ctx }: { ctx: Ctx }) {
   if (view.v === 'history') return <CutHistory ctx={ctx} onBack={home} />;
   if (view.v === 'saved') return <CutSaved ctx={ctx} s={view.s} onDone={home} />;
   if (view.v === 'enter' && cur?.step.id === view.id) return <CutEnter ctx={ctx} view={cur} onBack={home} onSaved={s => setView({ v: 'saved', s })} />;
-  if (view.v === 'files' && cur) return <FloorFiles pipe={cur.pipe} files={cur.files} stepWord="कटिंग" backWord="कटिंग पर वापस" onBack={home} />;
+  if (view.v === 'files' && cur) return <FloorFiles person={ctx.d.person.id} pipe={cur.pipe} files={cur.files} stepWord="कटिंग" backWord="कटिंग पर वापस" onBack={home} />;
   return (<>
     <Home ctx={ctx} q={q} go={setView} />
     {view.v === 'stuck' && cur?.step.id === view.id && <FloorStuck ctx={ctx} pipe={cur.pipe} step={cur.step} what="कटिंग" onClose={home} />}

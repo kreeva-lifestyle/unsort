@@ -14,12 +14,17 @@
 // POST { big: sku } → the same photo at 2048px as raw bytes, for the zoom
 // view. Only on a tap, only for a SKU that already has a thumbnail (its
 // Dropbox path is on the row), and nothing is stored.
+//
+// A Flow floor phone holds a pass, not a sign-in (flow_floor_call). It sends
+// the pass along — { skus | big, floor: { token, person } } — and is answered
+// only for the designs on that person's own jobs.
 // deno-lint-ignore-file no-explicit-any
 import { getDropboxToken, rootPaths, firstPhoto, thumbnail, normSku } from './dropbox.ts';
 
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SB_SVC = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const svcHeaders = { apikey: SB_SVC, authorization: `Bearer ${SB_SVC}` };
+const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const RECHECK_MISSING_MS = 3 * 24 * 3600_000;
 const MAX_SKUS = 12;
 const SKU_KEY = /^[A-Z0-9][A-Z0-9 _.-]{0,47}$/;
@@ -47,6 +52,23 @@ async function callerOk(req: Request): Promise<boolean> {
   const p = await fetch(`${SB_URL}/rest/v1/profiles?id=eq.${user.id}&select=is_active`, { headers: svcHeaders });
   const rows = await p.json().catch(() => []);
   return !!rows?.[0] && rows[0].is_active !== false;
+}
+
+/** A Flow floor phone: the pass is shown to the floor's door, as the phone itself would show it. Answers the designs
+ *  on that person's jobs (a sized code such as DRS171-L also counts as its design, DRS171), or null when the pass is
+ *  not good. */
+async function floorDesigns(floor: any): Promise<Set<string> | null> {
+  if (typeof floor?.token !== 'string' || typeof floor?.person !== 'string' || !SB_ANON) return null;
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/flow_floor_call`, {
+    method: 'POST',
+    headers: { apikey: SB_ANON, authorization: `Bearer ${SB_ANON}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_token: floor.token, p_action: 'load', p_args: { person: floor.person } }),
+  });
+  const d = r.ok ? await r.json().catch(() => null) : null;
+  if (!Array.isArray(d?.pipelines)) return null;
+  const out = new Set<string>();
+  for (const p of d.pipelines) { const sku = normSku(p?.sku); if (sku) { out.add(sku); out.add(sku.replace(/-[0-9A-Z]{1,5}$/, '')); } }
+  return out;
 }
 
 async function knownRows(skus: string[]): Promise<Map<string, any>> {
@@ -96,14 +118,20 @@ async function bigPhoto(req: Request, sku: string): Promise<Response> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req) });
   if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, req, 405);
-  if (!(await callerOk(req))) return json({ ok: false, error: 'Sign in again to load product photos' }, req, 401);
   let body: any;
-  try { body = await req.json(); } catch { return json({ ok: false, error: 'Invalid JSON body' }, req, 400); }
+  try { body = await req.json(); } catch { body = undefined; }
+  // Signed-in staff — or a Flow floor phone, which is answered for the designs on its own jobs and nothing else.
+  const floor = body?.floor ? await floorDesigns(body.floor) : null;
+  if (!(body?.floor ? floor : await callerOk(req))) return json({ ok: false, error: 'Sign in again to load product photos' }, req, 401);
+  if (body === undefined) return json({ ok: false, error: 'Invalid JSON body' }, req, 400);
+  const open = (sku: string) => !floor || floor.has(sku);
   if (typeof body?.big === 'string') {
-    try { return await bigPhoto(req, normSku(body.big)); }
+    const sku = normSku(body.big);
+    if (!open(sku)) return json({ ok: false, error: 'No photo for this SKU' }, req, 404);
+    try { return await bigPhoto(req, sku); }
     catch (e) { return json({ ok: false, error: (e as Error).message || 'Could not load the photo' }, req, 500); }
   }
-  const skus = [...new Set((Array.isArray(body?.skus) ? body.skus.slice(0, MAX_SKUS) : []).map(normSku).filter((s: string) => SKU_KEY.test(s)))] as string[];
+  const skus = [...new Set((Array.isArray(body?.skus) ? body.skus.slice(0, MAX_SKUS) : []).map(normSku).filter((s: string) => SKU_KEY.test(s) && open(s)))] as string[];
   if (skus.length === 0) return json({ ok: true, results: [] }, req);
 
   try {
