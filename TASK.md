@@ -395,7 +395,7 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
-- **Flow: a simple screen for each kind of person (designed, not built).**
+- **Flow: a simple screen for each kind of person (being built).**
   Tailor, cutting master, QC and ready stock each get their own phone
   screen, drawn in the app's own look. The pipeline screens stay exactly
   as today. New for admin only: the work order, which pieces are cut and
@@ -403,11 +403,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   list of Flow people. A tailor's next job stays locked until QC has
   passed the whole job he is on. The tailor, cutting master and QC screens
   are all in Hindi (you, 7 Dec); design codes, F-numbers and sizes S M L
-  stay as they are. The drawing is the Claude canvas "Flow floor entry on
-  phone" (7 Dec). Not built: it adds a new kind of user and changes
-  Settings → Users, so it waits for your go-ahead. When it is built the
-  app also needs a Hindi font and a Hindi word list for piece names. Say
-  yes or change each:
+  stay as they are. None of these people can delete or change a saved
+  entry (you, 8 Dec): their screens have no remove button, a wrong entry
+  is put right by you on the pipeline screen, and when it is built the
+  server refuses a delete from them too. The drawing is the Claude canvas
+  "Flow floor entry on phone" (8 Dec). You said to start building it as
+  drawn (8 Dec). Until you answer a question below, that part is built
+  the way it is drawn. Say yes or change each:
   1. Sign-in: each person on their own phone, or one shared phone on the
      floor with a name and a 4-digit PIN.
   2. A piece with no work (blouse and dupatta of a semi-stitched lehenga):
@@ -426,6 +428,15 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   8. QC and ready stock screens have no Files and no Stuck button.
      Purchase, job work, packing and other steps stay with you. Say if a
      packing person needs a screen too.
+  9. A wrong entry: the person tells you by word of mouth, as drawn. Or a
+     "Wrong? Tell admin" button that marks the entry for you in the app.
+- **Who may delete in today's app?** You said no user should be able to
+  delete on their side (8 Dec). The new floor screens are drawn that way.
+  In today's app every manager can still delete in most parts: inventory,
+  cash challans, purchase orders, job work, costing, and in Flow (a QC
+  receipt, a stock lot, a step, a file, a whole pipeline). Some records
+  are locked already, like counted cash. Say if delete should be for admin
+  only, and in which parts. Nothing was changed here.
 - **Jobwork JW #67: 1 m short of what you said.** It went out on 5 Dec as
   17 TPs, 1,591.5 m in all; you said the lot is 1,592.50 m. The first TP is
   saved as 82 (your screenshot showed 83). If 83 is right: ⋯ More → Edit
