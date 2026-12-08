@@ -7,12 +7,25 @@ import { qcStats, type QcStats } from '../flowQc';
 import { bySize } from '../flowSizes';
 import type { FlowQcReceipt } from '../../../types/flow';
 import type { FloorData, FloorPipe, FloorQc, FloorStep } from './floorApi';
-import { lc, r3, sizeOrder, stitchJobs, up, type TailorJob } from './floorModel';
+import { lc, r3, saves, sizeOrder, stitchJobs, up, type TailorJob } from './floorModel';
+import { num } from './floorWords';
 
 /** Each tailor's open job — the only one QC can take pieces for. */
 export const holders = (d: FloorData): TailorJob[] => stitchJobs(d).filter(j => j.job.seq === 1);
 /** Tailors on the list with nothing to hand in. */
 export const idleTailors = (d: FloorData): string[] => d.tailors.filter(n => !d.jobs.some(j => j.who_key === lc(n)));
+
+/** What a tailor still holds of his open job, size by size: each card's number minus what QC has taken from him. For
+ *  a whole-set card the piece QC has taken most of decides. left null = his card has no number (no limit). */
+export interface Held { size: string; left: number | null; full: boolean; done: number }
+export function held(h: TailorJob, comps: string[]): Held[] {
+  const got = (c: string, size: string) => r3(h.pipe.qc.filter(r => lc(r.giver) === h.job.who_key && up(r.component) === c && (!size || up(r.size) === size)).reduce((t, r) => t + Number(r.qty), 0));
+  return h.rows.map(row => {
+    if (row.planned == null) return { size: row.size, left: null, full: false, done: row.done };
+    const left = Math.max(0, r3(row.planned - (comps.length ? Math.max(...comps.map(c => got(c, row.size))) : row.done)));
+    return { size: row.size, left, full: left === 0, done: row.done };
+  });
+}
 
 export interface QcPipe { pipe: FloorPipe; step: FloorStep; planned: number | null; order: string[]; stats: QcStats; idle: string[] }
 /** The set's pieces that get no cutting and no stitching: QC counts them when they come from the store. Empty when
@@ -32,14 +45,26 @@ export function qcPipes(d: FloorData): QcPipe[] {
     return [{ pipe, step, planned, order, idle: noWork(pipe, step), stats: qcStats(step.components, pipe.qc as unknown as FlowQcReceipt[], planned, order) }];
   });
 }
-/** Today's receipts and every receipt, newest first, with the pipeline each belongs to. */
+/** The pieces one set is made of, for "क्या आया": the QC step's list — without one, the pieces named on the cutting
+ *  and stitching cards and those already received. Empty = admin has to name the pieces on the pipeline screen. */
+export function partsOf(pipe: FloorPipe, qcStep: FloorStep): string[] {
+  const set = [...new Set(qcStep.components.map(up).filter(Boolean))];
+  if (set.length) return set;
+  return [...new Set([...pipe.steps.filter(s => s.kind === 'cutting' || s.kind === 'stitching').flatMap(s => s.people.map(c => up(c.component))), ...pipe.qc.map(r => up(r.component))].filter(Boolean))];
+}
+/** QC's history: every save newest first, today's pieces, and who has given what on the running pipelines. */
 export function qcHistory(d: FloorData) {
-  const rows = d.pipelines.flatMap(pipe => pipe.qc.map(r => ({ r, pipe })))
-    .sort((a, b) => b.r.entry_date.localeCompare(a.r.entry_date) || b.r.created_at.localeCompare(a.r.created_at));
-  const today = rows.filter(x => x.r.entry_date === d.today);
-  const by = new Map<string, Map<string, number>>();
-  for (const { r } of today) { const who = r.giver?.trim() || '—', m = by.get(who) ?? new Map<string, number>(); m.set(up(r.component), r3((m.get(up(r.component)) || 0) + Number(r.qty))); by.set(who, m); }
-  return { rows, todayQty: r3(today.reduce((t, x) => t + Number(x.r.qty), 0)), givers: [...by.entries()].map(([name, m]) => ({ name, parts: [...m.entries()].map(([component, qty]) => ({ component, qty })) })) };
+  const rows = d.pipelines.flatMap(pipe => pipe.qc.map(e => ({ e, pipe })));
+  const by = new Map<string, { name: string; m: Map<string, number> }>();
+  for (const { e, pipe } of rows) {
+    if (pipe.status !== 'running') continue;
+    const who = e.giver?.trim() || '—', cur = by.get(lc(who)) ?? { name: who, m: new Map<string, number>() };
+    cur.m.set(up(e.component), r3((cur.m.get(up(e.component)) || 0) + Number(e.qty))); by.set(lc(who), cur);
+  }
+  return {
+    saves: saves(rows), todayQty: r3(rows.filter(x => x.e.entry_date === d.today).reduce((t, x) => t + Number(x.e.qty), 0)),
+    givers: [...by.values()].map(g => ({ name: g.name, parts: [...g.m.entries()].map(([component, qty]) => ({ component, qty })) })),
+  };
 }
 
 /** Whole sets size by size (flow_qc_size_sets in the database): for each size, the smallest count among the pieces
@@ -90,9 +115,11 @@ export function stockPipes(d: FloorData): StockPipe[] {
     return [{ ...base, passed, canTotal, rows }];
   });
 }
-/** Ready-stock history: every lot, newest first, and the pipelines finished lately. */
-export function stockHistory(d: FloorData) {
-  const rows = d.pipelines.flatMap(pipe => pipe.stock.map(l => ({ l, pipe })))
-    .sort((a, b) => b.l.entry_date.localeCompare(a.l.entry_date) || b.l.created_at.localeCompare(a.l.created_at));
-  return { rows, done: d.pipelines.filter(p => p.status === 'done' && p.stock.length > 0) };
-}
+/** "5 of 30 pcs in stock · 25 to come" */
+export const inStockLine = (sp: StockPipe): string => sp.planned
+  ? `${num(sp.inStock)} of ${num(sp.planned)} pcs in stock · ${num(Math.max(0, sp.planned - sp.inStock))} to come` : `${num(sp.inStock)} pcs in stock`;
+/** Ready-stock history: every lot newest first (the sizes saved together as one), and the pipelines finished lately. */
+export const stockHistory = (d: FloorData) => ({
+  saves: saves(d.pipelines.flatMap(pipe => pipe.stock.map(e => ({ e, pipe })))),
+  done: d.pipelines.filter(p => p.status === 'done' && p.stock.length > 0),
+});

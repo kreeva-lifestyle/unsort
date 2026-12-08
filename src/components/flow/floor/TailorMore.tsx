@@ -5,7 +5,7 @@ import { T } from '../../../lib/theme';
 import type { Ctx } from './FloorApp';
 import { leftBySize, tailorHistory, type TailorJob } from './floorModel';
 import { count, day, num, piece } from './floorWords';
-import { Card, Code, Head, Page, Primary, Tile, mono, soft } from './floorUi';
+import { Card, Code, Head, Page, Primary, Tile, mono, soft, SORA } from './floorUi';
 import { Dot, Row, Rows, Sect, Stat, Stats } from './floorParts';
 
 export function TailorLocked({ cur, next, onBack }: { cur: TailorJob; next: TailorJob; onBack: () => void }) {
@@ -18,7 +18,7 @@ export function TailorLocked({ cur, next, onBack }: { cur: TailorJob; next: Tail
       <Card style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <Tile sku={cur.pipe.sku} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-          <span style={{ fontFamily: T.sora, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: T.yl }}>{cur.planned == null ? '—' : num(cur.left)}</span>
+          <span style={{ fontFamily: SORA, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: T.yl }}>{cur.planned == null ? '—' : num(cur.left)}</span>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{piece(cur.job.component, 'hi', true)} देने बाकी हैं</span>
           {leftBySize(cur.rows) && <span style={{ ...mono, fontSize: 13, color: T.tx2 }}>{leftBySize(cur.rows)}</span>}
           <span style={{ fontSize: 12, color: T.tx2 }}><span style={{ ...mono, fontSize: 11, color: T.tx3 }}>F-{cur.pipe.flow_number}</span>{due ? ` · ${day(due, 'hi', true)} तक` : ''}</span>

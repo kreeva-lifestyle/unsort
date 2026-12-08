@@ -79,11 +79,15 @@ const SAID: Record<string, (d: Record<string, string | number | null>) => [hi: s
     `Only ${num(Number(d.can))} can go in size ${d.size}. You typed ${num(Number(d.typed))}.`],
 };
 
+/** One of the server's refusals in the screen's language — also used to say it before asking the server. */
+export const refusal = (key: string, d: Record<string, string | number | null>, lang: Lang): string =>
+  (SAID[key]?.(d) ?? ['सेव नहीं हुआ। फिर कोशिश करें।', 'Not saved. Try again.'])[lang === 'hi' ? 0 : 1];
+
 /** What to show when a floor action fails: the server's refusal in the screen's language, "no internet" said
  *  plainly, anything else in the app's usual words. */
 export function floorSaid(e: unknown, lang: Lang): string {
   const r = floorRefusal(e);
-  if (r) return (SAID[r.key]?.(r.d) ?? [lang === 'hi' ? 'सेव नहीं हुआ। फिर कोशिश करें।' : 'Not saved. Try again.', ''])[lang === 'hi' ? 0 : 1] || 'Not saved. Try again.';
+  if (r) return refusal(r.key, r.d, lang);
   const plain = friendlyError(e);
   if (lang === 'en') return plain;
   if (/network|connection/i.test(plain)) return 'सेव नहीं हुआ। इंटरनेट नहीं है। आपका लिखा स्क्रीन पर ही है। कुछ नहीं खोया।';

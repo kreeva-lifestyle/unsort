@@ -11,6 +11,8 @@ import { KIND_LABEL, type Lang } from './floorWords';
 
 export const KIND_COLOR: Record<FloorKind, string> = { tailor: T.ac2, cutting: T.yl, qc: T.gr, stock: T.gd };
 export const FONT = "'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif";
+/** Headings: Sora for Latin, the loaded Devanagari face for Hindi (Sora has no Hindi letters). */
+export const SORA = "'Sora', 'Noto Sans Devanagari', 'Inter', sans-serif";
 export const mono: CSSProperties = { fontFamily: T.mono };
 export const soft: CSSProperties = { fontSize: 12, lineHeight: 1.55, color: T.tx2 };
 
@@ -26,7 +28,7 @@ export function Bar({ name, kind, lang, onOut, outLabel }: { name?: string; kind
   return (
     <div style={{ height: 56, boxSizing: 'border-box', padding: '0 10px 0 16px', background: T.s, borderBottom: `1px solid ${T.bd}`, display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
       <img src="/crest.webp" alt="" width={28} height={28} style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0 }} />
-      <span style={{ fontFamily: T.sora, fontSize: 17, fontWeight: 700, letterSpacing: '-0.2px' }}>Flow</span>
+      <span style={{ fontFamily: SORA, fontSize: 17, fontWeight: 700, letterSpacing: '-0.2px' }}>Flow</span>
       <span style={{ flexGrow: 1 }} />
       {name && <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{name}</span>}
       {kind && <Pill color={KIND_COLOR[kind]}>{KIND_LABEL[kind][lang]}</Pill>}
@@ -56,7 +58,7 @@ export function Head({ onBack, title, sub, lang, right, photo }: { onBack: () =>
       <Ghost onClick={onBack}>{lang === 'hi' ? '← वापस' : '← Back'}</Ghost>
       {photo}
       <div style={{ minWidth: 0, flexGrow: 1 }}>
-        <h1 style={{ margin: 0, fontFamily: T.sora, fontSize: 16, fontWeight: 700, lineHeight: 1.4 }}>{title}</h1>
+        <h1 style={{ margin: 0, fontFamily: SORA, fontSize: 16, fontWeight: 700, lineHeight: 1.4 }}>{title}</h1>
         {sub && <div style={{ fontSize: 12, color: T.tx2 }}>{sub}</div>}
       </div>
       {right}
@@ -97,6 +99,8 @@ export const Label = ({ children, lang, htmlFor }: { children: ReactNode; lang: 
   <label htmlFor={htmlFor} style={lang === 'hi' ? { fontSize: 12, fontWeight: 600, color: T.tx2 } : { ...S.fLabel, marginBottom: 0 }}>{children}</label>
 );
 export const field: CSSProperties = { height: 44, width: '100%', minWidth: 0, boxSizing: 'border-box', borderRadius: 8, border: `1px solid ${T.bd}`, background: T.glass2, color: T.tx, fontFamily: 'inherit', fontSize: 16, padding: '8px 12px', outline: 'none' };
+/** A date box: the app's date recipe (it carries the iPhone fixes) at the floor's 44 px. */
+export const dateField: CSSProperties = { ...S.fDate, ...field };
 /** A tap-to-choose chip, 44 px tall. */
 export const chip = (on: boolean, off = false): CSSProperties => ({
   minHeight: 44, padding: '6px 14px', borderRadius: 999, fontSize: 14, fontFamily: 'inherit', cursor: off ? 'default' : 'pointer',

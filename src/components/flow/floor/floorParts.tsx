@@ -8,7 +8,7 @@ import type { FlowStepStatus } from '../../../types/flow';
 import type { FloorPipe } from './floorApi';
 import type { SizeRow, Wait } from './floorModel';
 import { STATUS_HI, dueLine, num, piece, type Lang } from './floorWords';
-import { Tile, mono } from './floorUi';
+import { Card, Code, Pill, Tile, mono, SORA } from './floorUi';
 
 export const STATUS_COLOR: Record<FlowStepStatus, string> = { planned: T.tx3, active: T.ac2, done: T.gr, blocked: T.re };
 
@@ -25,7 +25,7 @@ export const Dot = ({ color, children }: { color: string; children: ReactNode })
 export const Stat = ({ label, value, sub, color }: { label: string; value: ReactNode; sub?: string; color: string }) => (
   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '7px 4px', borderRadius: 10, background: alpha(color, 0.06), border: `1px solid ${alpha(color, 0.18)}`, color, minWidth: 0 }}>
     <span style={{ fontSize: 12, fontWeight: 600, textAlign: 'center' }}>{label}</span>
-    <span style={{ fontFamily: T.sora, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>{value}</span>
+    <span style={{ fontFamily: SORA, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>{value}</span>
     {sub && <span style={{ fontSize: 11 }}>{sub}</span>}
   </div>
 );
@@ -55,6 +55,11 @@ export function SizeTable({ rows, heads, doneWord }: { rows: (SizeRow & { name?:
   );
 }
 
+/** "30 पीस · S 6 · M 12 · L 12" — how many sets, and the size plan as admin wrote it. */
+export const setLine = (v: { pipe: Pick<FloorPipe, 'pieces' | 'sizes'>; step: { qty_planned: number | null } }, sizes = true): string => {
+  const n = v.pipe.pieces ?? v.step.qty_planned;
+  return [n != null ? `${num(Number(n))} पीस` : '', sizes ? v.pipe.sizes || '' : ''].filter(Boolean).join(' · ');
+};
 /** The design's photo, its number and code, a line under it, and when it is due. */
 export function JobCard({ pipe, line, due, today, lang, strong, extra }: { pipe: FloorPipe; line: ReactNode; due: string | null; today: string; lang: Lang; strong?: boolean; extra?: ReactNode }) {
   const d = dueLine(due, today, lang);
@@ -62,7 +67,7 @@ export function JobCard({ pipe, line, due, today, lang, strong, extra }: { pipe:
     <div style={{ display: 'flex', gap: 12, padding: 12, borderRadius: 10, background: strong ? alpha(T.ac, 0.06) : T.glass1, border: `1px solid ${strong ? alpha(T.ac, 0.33) : T.bd}` }}>
       <Tile sku={pipe.sku} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, justifyContent: 'center' }}>
-        <div style={{ fontFamily: T.sora, fontSize: 20, fontWeight: 700, lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontFamily: SORA, fontSize: 20, fontWeight: 700, lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <span style={{ ...mono, fontSize: 12, fontWeight: 400, color: T.tx3, marginRight: 6 }}>F-{pipe.flow_number}</span>{pipe.sku || pipe.title}
         </div>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{line}</span>
@@ -115,4 +120,27 @@ export const Row = ({ top, bottom, right, first }: { top: ReactNode; bottom?: Re
       <span style={{ fontSize: 14 }}>{top}</span>{bottom && <span style={{ fontSize: 12, color: T.tx2 }}>{bottom}</span>}
     </span>{right}
   </div>
+);
+
+/** The green tick and "सेव हो गया" at the top of a saved screen. */
+export const SavedTop = ({ title, sub }: { title: string; sub?: string }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '16px 0 6px' }}>
+    <span style={{ width: 64, height: 64, borderRadius: 32, background: alpha(T.gr, 0.12), border: `1px solid ${alpha(T.gr, 0.25)}`, color: T.gr, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+    </span>
+    <h1 style={{ margin: 0, fontFamily: SORA, fontSize: 22, fontWeight: 700, lineHeight: 1.4, textAlign: 'center' }}>{title}</h1>
+    {sub && <span style={{ fontSize: 13, color: T.tx2 }}>{sub}</span>}
+  </div>
+);
+/** What was just saved: the design's photo, which kind of entry, the count, and when and by whom. */
+export const EntryCard = ({ pipe, pill, color, big, small, tail }: { pipe: FloorPipe; pill: string; color: string; big: ReactNode; small: ReactNode; tail?: string }) => (
+  <Card style={{ display: 'flex', gap: 12 }}>
+    <Tile sku={pipe.sku} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, justifyContent: 'center' }}>
+      <span style={{ alignSelf: 'flex-start', display: 'flex' }}><Pill color={color}>{pill}</Pill></span>
+      <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.35 }}>{big}</span>
+      <span style={{ fontSize: 13, color: T.tx2 }}><Code n={pipe.flow_number} sku={pipe.sku || pipe.title} />{tail}</span>
+      <span style={{ fontSize: 12, color: T.tx2 }}>{small}</span>
+    </div>
+  </Card>
 );

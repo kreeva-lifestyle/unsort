@@ -4,7 +4,7 @@
 // only turns cards into rows by size and collects what a job waits for. Pure.
 import { parseSplit } from '../flowSizes';
 import type { FlowKind, FlowPerson, FlowStepStatus } from '../../../types/flow';
-import type { CutJob, FloorCut, FloorData, FloorFile, FloorPipe, FloorQc, FloorStep, StitchJob } from './floorApi';
+import type { CutJob, FloorData, FloorFile, FloorPipe, FloorQc, FloorStep, StitchJob } from './floorApi';
 
 export const up = (s: string | null | undefined): string => (s || '').trim().toUpperCase();
 export const lc = (s: string | null | undefined): string => (s || '').trim().toLowerCase();
@@ -16,19 +16,20 @@ export function sizeOrder(p: Pick<FloorPipe, 'sizes'>, more: (string | null | un
   return [...plan, ...[...new Set(more.map(up).filter(Boolean))].filter(s => !plan.includes(s)).sort()];
 }
 
-/** One size of a job: what was planned, what is done, what is left. size '' = no size. */
+/** One size of a job: what was planned, what is done, what is left. size '' = no size. Planned is the total of the
+ *  cards that carry a number — null only when none does (plannedSum on the pipeline screen). */
 export interface SizeRow { size: string; planned: number | null; done: number; left: number }
 export function sizeRows(cards: FlowPerson[], order: string[]): SizeRow[] {
   const m = new Map<string, { planned: number | null; done: number }>();
   for (const c of cards) {
-    const k = up(c.size), cur = m.get(k) ?? { planned: 0, done: 0 };
-    m.set(k, { planned: cur.planned == null || c.planned == null ? null : r3(cur.planned + Number(c.planned)), done: r3(cur.done + (Number(c.done) || 0)) });
+    const k = up(c.size), cur = m.get(k) ?? { planned: null, done: 0 };
+    m.set(k, { planned: c.planned == null ? cur.planned : r3((cur.planned ?? 0) + Number(c.planned)), done: r3(cur.done + (Number(c.done) || 0)) });
   }
   const keys = [...order.filter(s => m.has(s)), ...[...m.keys()].filter(k => !order.includes(k)).sort()];
   return keys.map(size => { const v = m.get(size)!; return { size, planned: v.planned, done: v.done, left: v.planned == null ? 0 : Math.max(0, r3(v.planned - v.done)) }; });
 }
 export const totals = (rows: SizeRow[]) => ({
-  planned: rows.length === 0 || rows.some(r => r.planned == null) ? null : r3(rows.reduce((t, r) => t + (r.planned || 0), 0)),
+  planned: rows.every(r => r.planned == null) ? null : r3(rows.reduce((t, r) => t + (r.planned || 0), 0)),
   done: r3(rows.reduce((t, r) => t + r.done, 0)), left: r3(rows.reduce((t, r) => t + r.left, 0)),
 });
 /** "M 8 · L 12" for the sizes that still have pieces left; '' when the job has no sizes. */
@@ -117,14 +118,37 @@ export function cutQueue(d: FloorData): CutView[] {
   });
 }
 
+/** One tap on a save button: a piece (or whole sets), a date and its sizes ("30 पीस · दुपट्टा · S 6 · M 12 · L 12").
+ *  The sizes saved together share their time stamp, so they are shown as one. */
+export interface Save { key: string; pipe: FloorPipe; component: string; giver: string; by: string; date: string; qty: number; sizes: string }
+type Entry = { step_id: string; component?: string | null; giver?: string | null; size: string | null; qty: number; entry_date: string; created_at: string; entered_by: string | null };
+export function saves(rows: { pipe: FloorPipe; e: Entry }[]): Save[] {
+  const sorted = rows.slice().sort((a, b) => b.e.entry_date.localeCompare(a.e.entry_date) || b.e.created_at.localeCompare(a.e.created_at));
+  const groups = new Map<string, { pipe: FloorPipe; e: Entry }[]>();
+  for (const x of sorted) { const k = [x.pipe.id, x.e.step_id, up(x.e.component), lc(x.e.giver), x.e.entry_date, x.e.created_at].join('|'); groups.set(k, [...(groups.get(k) ?? []), x]); }
+  return [...groups.entries()].map(([key, g]) => {
+    const order = sizeOrder(g[0].pipe, g.map(x => x.e.size));
+    const sized = g.filter(x => up(x.e.size)).sort((a, b) => order.indexOf(up(a.e.size)) - order.indexOf(up(b.e.size)));
+    return {
+      key, pipe: g[0].pipe, component: up(g[0].e.component), giver: (g[0].e.giver || '').trim(), by: (g[0].e.entered_by || '').trim(), date: g[0].e.entry_date,
+      qty: r3(g.reduce((t, x) => t + Number(x.e.qty), 0)),
+      sizes: sized.length > 1 || sized.length < g.length ? sized.map(x => `${up(x.e.size)} ${Number(x.e.qty)}`).join(' · ') : sized.map(x => up(x.e.size)).join(''),
+    };
+  });
+}
+/** "ब्लाउज़ L" / "दुपट्टा · S 6 · M 12" — a save's sizes after its piece. */
+export const sizesAfter = (sizes: string): string => !sizes ? '' : sizes.includes(' ') ? ` · ${sizes}` : ` ${sizes}`;
+
 /** His own entries, newest first, with what he cut this week (Monday to today) and the cuttings finished. */
 export function cutHistory(d: FloorData) {
-  const rows: { c: FloorCut; pipe: FloorPipe }[] = d.pipelines.flatMap(pipe => pipe.cuts.map(c => ({ c, pipe })))
-    .sort((a, b) => b.c.entry_date.localeCompare(a.c.entry_date) || b.c.created_at.localeCompare(a.c.created_at));
+  const rows = d.pipelines.flatMap(pipe => pipe.cuts.map(e => ({ e, pipe })));
   const t = new Date(d.today + 'T00:00:00Z');
   const monday = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000).toISOString().slice(0, 10);
   return {
-    rows, week: r3(rows.filter(x => x.c.entry_date >= monday).reduce((s, x) => s + Number(x.c.qty), 0)),
+    saves: saves(rows), week: r3(rows.filter(x => x.e.entry_date >= monday).reduce((s, x) => s + Number(x.e.qty), 0)),
     finished: d.pipelines.filter(p => p.cuts.length > 0 && p.steps.some(s => s.kind === 'cutting' && s.status === 'done')).length,
   };
 }
+/** The tailors who will stitch a piece of this pipeline (their cards name it, or the whole set). */
+export const stitchersOf = (pipe: FloorPipe, component: string): string[] => [...new Set(pipe.steps.filter(s => s.kind === 'stitching')
+  .flatMap(s => s.people.filter(c => c.name.trim() && (!component || !up(c.component) || up(c.component) === component)).map(c => c.name.trim())))];

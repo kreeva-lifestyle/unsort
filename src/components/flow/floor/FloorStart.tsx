@@ -6,7 +6,7 @@ import { T, alpha } from '../../../lib/theme';
 import type { FloorKind } from '../../../types/flow';
 import type { FloorWho } from './floorApi';
 import { KIND_LABEL } from './floorWords';
-import { Bar, Box, Ghost, KIND_COLOR, Page, Pill, soft } from './floorUi';
+import { Bar, Box, Ghost, KIND_COLOR, Page, Pill, soft, SORA } from './floorUi';
 
 const DOES: Record<FloorKind, string> = { tailor: 'देखें क्या सिलना है', cutting: 'जो काटा वह लिखें', qc: 'सही पीस गिनें', stock: 'adds lots to stock' };
 
@@ -18,7 +18,7 @@ export default function FloorStart({ people, error, onPick, onExit, exitLabel }:
     <Page>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 11, fontWeight: 600, color: T.tx3, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Sign in</span>
-        <h1 style={{ margin: 0, fontFamily: T.sora, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>Who is signing in?</h1>
+        <h1 style={{ margin: 0, fontFamily: SORA, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>Who is signing in?</h1>
         <span style={soft}>अपना नाम दबाएँ · Tap your name. Each person lands on their own screen.</span>
       </div>
       {error && <Box tone="err">{error}</Box>}
@@ -28,7 +28,7 @@ export default function FloorStart({ people, error, onPick, onExit, exitLabel }:
         {people?.map(p => (
           <button key={p.id} type="button" onClick={() => onPick(p)}
             style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 64, padding: '10px 14px', borderRadius: T.rLg, background: T.glass1, border: `1px solid ${T.bd}`, color: T.tx, fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-            <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 20, background: alpha(KIND_COLOR[p.kind], 0.16), color: KIND_COLOR[p.kind], display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: T.sora, fontSize: 16, fontWeight: 700, flexShrink: 0 }}>{p.name.trim().charAt(0).toUpperCase()}</span>
+            <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 20, background: alpha(KIND_COLOR[p.kind], 0.16), color: KIND_COLOR[p.kind], display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SORA, fontSize: 16, fontWeight: 700, flexShrink: 0 }}>{p.name.trim().charAt(0).toUpperCase()}</span>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flexGrow: 1 }}>
               <span style={{ fontSize: 16, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
               <span style={{ fontSize: 12, color: T.tx2 }}>{DOES[p.kind]}</span>
