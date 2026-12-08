@@ -16,6 +16,8 @@ export interface FlowPipeline {
   status: FlowPipelineStatus;
   due_date: string | null;
   notes: string | null;
+  /** Admin's work order for the floor (1 = first); null = by due date, then pipeline number. */
+  work_rank: number | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -42,6 +44,11 @@ export interface FlowStep {
   status: FlowStepStatus;
   due_date: string | null;
   notes: string | null;
+  /** Why a floor person marked the step Stuck (migration 20261208140000_flow_floor); all null once it leaves Stuck. */
+  stuck_reason: string | null;
+  stuck_note: string | null;
+  stuck_by: string | null;
+  stuck_at: string | null;
   x: number;
   y: number;
   created_at: string;
@@ -79,6 +86,8 @@ export interface FlowStockEntry {
   size: string | null;
   qty: number;
   note: string | null;
+  /** The floor person who entered it (null when entered on the pipeline screen). */
+  entered_by: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -96,6 +105,40 @@ export interface FlowQcReceipt {
   qty: number;
   entry_date: string;
   note: string | null;
+  /** The floor person who entered it (null when entered on the pipeline screen). */
+  entered_by: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+// --- flow_people (7 cols) --- the people who use the floor screens (migration 20261208140000_flow_floor)
+export type FloorKind = 'tailor' | 'cutting' | 'qc' | 'stock';
+export const FLOOR_KINDS: FloorKind[] = ['tailor', 'cutting', 'qc', 'stock'];
+export interface FloorPerson {
+  id: string;
+  /** For a tailor: the name on his cards. */
+  name: string;
+  kind: FloorKind;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export type FloorPersonInsert = Pick<FloorPerson, 'name' | 'kind'>;
+
+// --- flow_cut_entries (12 cols) --- what the cutting master cut. Added and removed, never edited.
+export interface FlowCutEntry {
+  id: string;
+  pipeline_id: string;
+  step_id: string;
+  /** The piece, in capitals; null = the whole set. */
+  component: string | null;
+  size: string | null;
+  qty: number;
+  entry_date: string;
+  note: string | null;
+  person_id: string | null;
+  entered_by: string | null;
   created_by: string | null;
   created_at: string;
 }
