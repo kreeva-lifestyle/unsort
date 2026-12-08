@@ -437,6 +437,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      Tell admin" button that marks the entry for you in the app.
   10. To rename a Flow person: remove the name, add the new one, and
       retype it on the cards. Say if a Rename button is wanted.
+  11. A tailor's job can change before he has given anything to QC. When
+      an earlier job (lower number, earlier due date, or higher in your
+      Work order) gets its cutting started, it goes to the top and the job
+      he was on is locked until that one is done. To keep him on his job,
+      put it first in Floor setup → Work order. Say if a job should stay
+      his once his screen has shown it.
 - **Flow: three old database functions to remove.** The first version of
   the floor's save functions is still in the database, unused. Removing
   them makes the database ask you to approve. Tell Claude when you are at
