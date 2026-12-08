@@ -8,7 +8,7 @@ import { logSwallowed } from '../../lib/errorLogger';
 import type { SizeLot } from './flowSizes';
 import type { FlowStep, FlowStockEntry, FlowStepStatus } from '../../types/flow';
 
-const COLS = 'id, pipeline_id, step_id, entry_date, size, qty, note, created_by, created_at';
+const COLS = 'id, pipeline_id, step_id, entry_date, size, qty, note, entered_by, created_by, created_at';
 const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
 /** Oldest first, as the lots came in. */

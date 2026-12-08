@@ -27,7 +27,8 @@ export function peoplePatch(step: FlowStep, next: FlowPerson[]): Partial<FlowSte
   const people = next.map(p => ({ name: p.name.trim(), planned: p.planned == null ? null : r3(p.planned), done: r3(p.done || 0), ...(p.size ? { size: p.size } : {}), ...(p.component ? { component: p.component } : {}) }));
   const named = people.filter(p => p.name);
   const done = setsDone(people);
-  const status: { status?: FlowStepStatus } = step.qty_planned && done >= Number(step.qty_planned) ? { status: 'done' } : done > 0 && step.status === 'planned' ? { status: 'active' } : {};
+  // In progress as soon as any card has something done (30 lehengas cut and no blouse yet is zero whole sets, but the work has started) — the same rule as flow_step_cards_apply in the database.
+  const status: { status?: FlowStepStatus } = step.qty_planned && done >= Number(step.qty_planned) ? { status: 'done' } : people.some(p => p.done > 0) && step.status === 'planned' ? { status: 'active' } : {};
   return { people, assignee: named.length ? [...new Set(named.map(p => p.name))].join(', ') : null, ...(people.length ? { qty_done: done, ...status } : {}) };
 }
 

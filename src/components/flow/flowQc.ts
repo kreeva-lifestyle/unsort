@@ -12,7 +12,7 @@ import { canonicalComponent } from '../../lib/componentNames';
 import { bySize, type SizeLot } from './flowSizes';
 import type { FlowStep, FlowQcReceipt, FlowStepStatus } from '../../types/flow';
 
-const COLS = 'id, pipeline_id, step_id, component, giver, size, qty, entry_date, note, created_by, created_at';
+const COLS = 'id, pipeline_id, step_id, component, giver, size, qty, entry_date, note, entered_by, created_by, created_at';
 const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 /** A component as it is stored and compared: capitals, usual spelling. */

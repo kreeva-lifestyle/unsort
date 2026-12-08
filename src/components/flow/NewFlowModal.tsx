@@ -20,7 +20,10 @@ import { linkOrders } from './autoLink';
 import type { FlowTemplate } from '../../types/flow';
 import type { Product } from '../../hooks/useProductCatalog';
 import SizeQty from './SizeQty';
-import { useSkuSizes, sizeLots, fmtSplit, type SizeDraft } from './flowSizes';
+import { useSkuSizes, sizeLots, fmtSplit, parseSplit, type SizeDraft } from './flowSizes';
+import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
+import { logSwallowed } from '../../lib/errorLogger';
+import { cardsFor, loadRules, type Rules } from './setup/workRules';
 
 // "Lehenga · embroidery + tailor" is picked for a design whose name, category
 // or parts mention "lehenga".
@@ -44,6 +47,14 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
   const sizePlan = sz.sizes.length === 1 ? (f.pieces ? `${sz.sizes[0]} ${f.pieces}` : '') : sz.sizes.length ? fmtSplit(split, sz.sizes) : f.sizes.trim();
   useModalLock();
   useBackClose(true, onClose);
+  // The cards the pipeline opens with, from the "which pieces get work" rules (Floor setup). No rules loaded = the defaults.
+  const [rules, setRules] = useState<Rules>({});
+  useEffect(() => { loadRules().then(setRules).catch(e => logSwallowed('flow: work rules for a new pipeline', e)); }, []);
+  const { index } = useProductCatalog();
+  const product = real && index ? resolveSku(index, key)?.product : undefined;
+  const cards = cardsFor(rules, product, parseSplit(sizePlan, sz.sizes), parseInt(f.pieces, 10) || null);
+  const names = (list: { component?: string | null }[]) => [...new Set(list.map(c => c.component).filter(Boolean))].join(', ');
+  const straight = cards.parts.filter(c => !cards.stitch_cards.some(x => x.component === c));
 
   useEffect(() => {
     let alive = true;
@@ -77,7 +88,7 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
     if (sz.sizes.length > 1 && !sizePlan) { setError('This design comes in sizes — enter how many of each size'); return; }
     setSaving(true); setError('');
     try {
-      const id = await createPipeline({ title: f.title.trim(), sku: key || f.sku.trim(), pieces, sizes: sizePlan, due_date: f.due || null, costing_product_id: finds?.costingId ?? null }, f.template || null);
+      const id = await createPipeline({ title: f.title.trim(), sku: key || f.sku.trim(), pieces, sizes: sizePlan, due_date: f.due || null, costing_product_id: finds?.costingId ?? null, ...cards }, f.template || null);
       const orders = (finds?.orders || []).filter(o => picked.has(o.id));
       if (orders.length) {
         const r = await linkOrders(id, orders).catch(e => ({ linked: 0, failed: e }));
@@ -122,6 +133,7 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
               <option value="">Blank canvas</option>
             </select>
             {f.template && templates && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>{(templates.find(t => t.id === f.template)?.graph.steps || []).map(s => s.title).join(' → ')}</div>}
+            {f.template && cards.stitch_cards.length > 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>Cards (Floor setup → Work rules): {[names(cards.cut_cards) && `cut ${names(cards.cut_cards)}`, `stitch ${names(cards.stitch_cards)}`, straight.length ? `straight to QC ${straight.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
           </div>
           {real && <SkuOrders mode="pick" sku={key} orders={finds?.orders ?? null} error={findErr} picked={picked} onToggle={toggle} />}
           {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}

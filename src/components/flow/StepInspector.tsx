@@ -11,13 +11,15 @@ import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
 import StockHistory from './StockHistory';
 import QcReceipts from './QcReceipts';
+import CutEntries from './CutEntries';
+import { fmtDate } from './flowStock';
 import { useSkuSizes, parseSplit } from './flowSizes';
 import type { FlowStep, FlowEdge, FlowAttachment, FlowStepStatus, FlowPipeline } from '../../types/flow';
 import type { LinkInfo } from './flowData';
 
 const label = S.fLabel;
 
-export default function StepInspector({ step, pipeline, onLocal, sku, steps, edges, links, files, people, onPatch, onRemove, onFiles, addToast }: {
+export default function StepInspector({ step, pipeline, onLocal, sku, steps, edges, links, files, people, onPatch, onRemove, onFiles, onReload, addToast }: {
   step: FlowStep;
   pipeline: FlowPipeline;
   /** Show a change the database has already made to this step (Ready stock lots keep Done themselves). */
@@ -33,6 +35,8 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   onPatch: (patch: Partial<FlowStep>) => void;
   onRemove: () => void;
   onFiles: (next: FlowAttachment[]) => void;
+  /** Read the pipeline again (a cut entry was removed, so the cards changed in the database). */
+  onReload: () => void;
   addToast: (m: string, t?: string) => void;
 }) {
   const k = KINDS[step.kind];
@@ -95,6 +99,10 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
         <div><label style={label} htmlFor="fs-due">Due</label>
           <input id="fs-due" type="date" value={step.due_date ?? ''} onChange={e => onPatch({ due_date: e.target.value || null })} style={S.fDate} /></div>
       </div>
+      {step.status === 'blocked' && step.stuck_reason && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, lineHeight: 1.5, color: T.re }}>
+        <b>Stuck: {step.stuck_reason}</b>{step.stuck_note ? ` — ${step.stuck_note}` : ''}{step.stuck_by ? ` · told by ${step.stuck_by}` : ''}{step.stuck_at ? ` on ${fmtDate(step.stuck_at.slice(0, 10))}` : ''}. Change the status once it is sorted out.</div>}
+      {step.kind === 'cutting' && <CutEntries key={step.id} step={step} onChanged={onReload} addToast={addToast} />}
+      {step.kind === 'stitching' && qcSteps.length > 0 && many && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>A tailor’s Done fills itself from what QC receives from him. To correct it, remove the wrong receipt on the QC step.</div>}
       {step.kind === 'qc' && <QcReceipts key={step.id} step={step} sku={sku} people={people} onPatch={onPatch} onLocal={onLocal} onHas={setLots} addToast={addToast} />}
       {step.kind === 'stock' && !linkKind && <StockHistory key={step.id} pipeline={pipeline} step={step} qcPassed={qcPassed} onStep={onLocal} onHas={setLots} addToast={addToast} />}
       <div><span style={label}>Starts when</span>

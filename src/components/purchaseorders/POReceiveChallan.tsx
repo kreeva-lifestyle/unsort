@@ -22,7 +22,7 @@ import { useModalLock } from '../../hooks/useModalLock';
 import DateInput from '../ui/DateInput';
 import { fileDate } from '../../lib/exportName';
 import POChallanVendors, { OPEN, type ChallanVendor } from './POChallanVendors';
-import POChallanOrders, { CHALLAN_COLS, n, left, live, type OpenPo } from './POChallanOrders';
+import POChallanOrders, { ChallanTotal, CHALLAN_COLS, n, left, live, type OpenPo } from './POChallanOrders';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
 import { rateChange, rateError, rateText, sameRate } from './POReceiveRate';
 import { itemLabel } from './poItemLabel';
@@ -172,6 +172,7 @@ export default function POReceiveChallan({ vendor: given, poId, init, canManage,
           )}
           {error && <div ref={errRef} style={{ marginTop: 12, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
         </div>
+        {vendor && <ChallanTotal lines={lines} />}
         <div style={{ padding: '12px 18px', borderTop: `1px solid ${T.bd}`, display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
           {vendor && !given && <button type="button" onClick={() => { setVendor(null); setPos(null); setTicked(new Set()); setQty({}); setRate({}); }} style={{ ...S.btnGhost, minHeight: 44, marginRight: 'auto' }}>Other vendor</button>}
           <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>

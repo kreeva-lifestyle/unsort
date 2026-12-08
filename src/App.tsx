@@ -47,6 +47,8 @@ const LazyPasswordReset = retryImport(() => import('./pages/PasswordReset'));
 const LazyPublicRateCard = retryImport(() => import('./components/minis/vendorstudio/PublicRateCard'));
 // Playbook division: its own shell, loaded only when picked (src/playbook/).
 const LazyPlaybookApp = retryImport(() => import('./playbook/PlaybookApp'), PlaybookUnavailable);
+// A Flow floor login (role 'floor') gets these screens instead of the app (src/components/flow/floor/).
+const LazyFloorGate = retryImport(() => import('./components/flow/floor/FloorGate'));
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import SidebarComponent from './components/layout/Sidebar';
@@ -67,6 +69,7 @@ import { logError } from './lib/errorLogger';
 import { useViewportRestore } from './hooks/useViewportRestore';
 import { useDivision, getDivision } from './lib/division';
 import { PlaybookBoundary, PlaybookUnavailable } from './components/brand/DivisionFallback';
+import { isFloorLogin } from './components/flow/floor/floorDevice';
 // Public routes (share links, password reset) render OUTSIDE .main-area, so
 // they don't get <main>'s scroll. #root is a fixed overflow:hidden frame -
 // without their own scroll container, tall public pages clip below the fold.
@@ -315,6 +318,7 @@ const AppContent = () => {
 
   if (!auth?.ready && auth?.loading) return <div style={{ minHeight: '100dvh', width: '100%', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}><div style={{ fontSize: 20, fontWeight: 700, fontFamily: T.sora, letterSpacing: -0.5, background: `linear-gradient(135deg, ${T.ac}, ${T.ac2})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>DailyOffice</div><div className="spinner" /><p style={{ color: T.tx3, fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase' }}>{auth?.slow ? 'Still connecting…' : 'LOADING'}</p></div>;
   if (!auth?.user || auth.locked) return <Login signIn={auth.signIn} locked={auth.locked} unlockWithFaceId={auth.unlockWithFaceId} />;
+  if (isFloorLogin(auth.profile)) return <Suspense fallback={<div style={{ minHeight: '100dvh', background: T.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div className="spinner" /></div>}><LazyFloorGate /></Suspense>;
   return <Divisions division={division} />;
 };
 

@@ -87,7 +87,7 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
     x.fillText(fit(x, r.size || '—', 110), col[2], y + 11);
     font(23, 700); x.fillText(`${n(Number(r.qty))} ${unit}`, col[3], y + 11);
     font(23); x.fillText(fit(x, r.note || '—', col[5] - col[4] - 20), col[4], y + 11);
-    x.fillStyle = SOFT; x.fillText(fit(x, (r.created_by && names[r.created_by]) || '—', 240), col[5], y + 11);
+    x.fillStyle = SOFT; x.fillText(fit(x, r.entered_by || (r.created_by && names[r.created_by]) || '—', 240), col[5], y + 11);
     y += 44;
   });
   x.strokeStyle = LINE; x.lineWidth = 2; x.strokeRect(M, y - 44 * Math.max(shown.length, 1) - (shown.length ? 0 : 12), W - 2 * M, 44 * Math.max(shown.length, 1) + (shown.length ? 0 : 12));
