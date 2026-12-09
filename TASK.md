@@ -517,6 +517,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   removed (today that step catches up when the pipeline is next opened),
   and the database itself refusing to take a pipeline's only purchase
   order step away (today the screen refuses it).
+- **Purchase orders: the last-3-rates graph is on "Receive" only.** It
+  shows under each line when you receive one order. "Receive a challan"
+  (several orders at once) does not show it yet. Say if it should.
 - **Staff accounts can read more than their screens show.** The module
   switches in Settings → Users hide screens. The lists behind many of
   them (inventory, brand tags, tasks, activity and more) can still be read

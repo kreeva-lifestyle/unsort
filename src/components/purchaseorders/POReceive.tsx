@@ -2,7 +2,8 @@
 // Ordered / Received / Remaining and an input for the qty arriving now
 // (defaults to remaining; over-receipt is ALLOWED — a 54 m order may deliver
 // 57 m, shown as "+N extra") beside the line's rate, to check against the
-// challan or to enter when the order has none (POReceiveRate). One shared
+// challan or to enter when the order has none (POReceiveRate), with what the
+// same fabric cost the last three times under it (PORateTrend). One shared
 // challan no. + date + remarks →
 // receive_po_items. A challan that covers other orders of the same vendor
 // moves to "Receive a challan" (POReceiveChallan) with the number typed.
@@ -25,6 +26,8 @@ import { itemLabel, lineNote } from './poItemLabel';
 import type { ChallanStart } from './POReceiveChallan';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
 import { Cap, RateBox, RateNote, rateChange, rateError, rateText, sameRate } from './POReceiveRate';
+import PORateTrend from './PORateTrend';
+import { useRateHistory } from './poRateHistory';
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const num = (s: string) => { const n = parseFloat(s); return isNaN(n) ? 0 : n; };
@@ -58,6 +61,8 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
   const [saving, setSaving] = useState(false);
   // The same challan number on this vendor's earlier receipts: a note, never a block.
   const seen = useChallanSeen({ id: po.vendor_id, name: po.vendor_name }, challan);
+  // What each fabric cost the last three times, drawn under its line.
+  const past = useRateHistory(po.id);
 
   useModalLock();
   // The error box sits at the bottom of a long scrolling sheet; on a phone the
@@ -143,6 +148,8 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
                     </Cap>
                   </div>
                   <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} />
+                  <PORateTrend points={past.byItem?.[it.id] ?? (past.byItem ? [] : undefined)} failed={past.failed} unit={it.unit}
+                    now={rateError(rate[it.id]) ? null : num(rate[it.id] ?? '') || (liveRate[it.id] ?? null)} />
                 </div>
               );
             })}
