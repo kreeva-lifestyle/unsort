@@ -1,7 +1,7 @@
 // Dashboard page — KPI cards, alerts, trends, notes list
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { T, S, Pill } from '../lib/theme';
+import { T, S } from '../lib/theme';
 import { useAuth } from '../hooks/useAuth';
 import { useActiveRefetch } from '../hooks/useActiveRefetch';
 import { useNotifications } from '../hooks/useNotifications';
@@ -11,9 +11,9 @@ import CountUp from '../components/ui/CountUp';
 import Skeleton from '../components/ui/Skeleton';
 import QuickChips from '../components/dashboard/QuickChips';
 import DbHealth from '../components/dashboard/DbHealth';
+import AttentionStrip, { NO_ATTENTION, type Attention } from '../components/dashboard/AttentionStrip';
+import { canAccessTab } from '../lib/tabs';
 
-type OverdueAlert = { name: string; amount: number; days: number };
-type DryCleanAlert = { days: number };
 type TaskRow = { id: string; title: string; is_done: boolean; created_at: string };
 const TASK_LIMIT = 100;
 
@@ -23,8 +23,9 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const [pulse, setPulse] = useState({ scans: 0, revenue: 0, unsorted: 0, cashInHand: 0, handoverTotal: 0 });
-  type PendingHandover = { number: number; from: string; amount: number; ageDays: number };
-  const [alerts, setAlerts] = useState<{ overdue: OverdueAlert[]; dryClean: DryCleanAlert[]; pendingHandovers: PendingHandover[]; disputedCount: number }>({ overdue: [], dryClean: [], pendingHandovers: [], disputedCount: 0 });
+  const [alerts, setAlerts] = useState<Attention>(NO_ATTENTION);
+  const fetchedAt = useRef(Date.now());
+  const can = (t: string) => canAccessTab(profile?.role, t, profile?.module_access);
   const [invBreakdown, setInvBreakdown] = useState<Record<string, number>>({});
   const [topCustomers, setTopCustomers] = useState<{ name: string; outstanding: number }[]>([]);
   const [scanTrend, setScanTrend] = useState<{ date: string; count: number }[]>([]);
@@ -57,8 +58,8 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
       cashSales: number | string; cashReturns: number | string; totalExp: number | string;
       confirmedHandMonth: number | string; handoverTotal: number;
       invBreakdown: Record<string, number>;
-      overdue: OverdueAlert[]; dryClean: DryCleanAlert[];
-      pendingHandovers: PendingHandover[]; disputedCount: number;
+      overdue: Attention['overdue']; flowStuck?: Attention['flowStuck'];
+      poLate?: Attention['poLate']; jwLate?: Attention['jwLate'];
       topCustomers: { name: string; outstanding: number }[];
       scanTrend: { date: string; count: number }[];
       revTrend: { date: string; amount: number }[];
@@ -68,7 +69,8 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
       cashInHand: Math.round(Number(s.opening) + Number(s.cashSales) - Number(s.cashReturns) - Number(s.totalExp) - Number(s.confirmedHandMonth)),
       handoverTotal: s.handoverTotal,
     });
-    setAlerts({ overdue: s.overdue, dryClean: s.dryClean, pendingHandovers: s.pendingHandovers, disputedCount: s.disputedCount });
+    setAlerts({ overdue: s.overdue ?? [], flowStuck: s.flowStuck ?? NO_ATTENTION.flowStuck, poLate: s.poLate ?? NO_ATTENTION.poLate, jwLate: s.jwLate ?? NO_ATTENTION.jwLate });
+    fetchedAt.current = Date.now();
     setInvBreakdown(s.invBreakdown);
     setTopCustomers(s.topCustomers);
     setScanTrend(s.scanTrend);
@@ -86,6 +88,9 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
   // re-run the summary RPC on every device even while nobody looked at it.
   // Hidden events mark it stale; one refresh fires on switching back.
   const notifyDash = useActiveRefetch(active ?? true, () => { fetchAll(); fetchTasks(); });
+  // Stuck steps and late job work change in tables this page does not listen
+  // to: coming back to the dashboard after more than a minute reads it again.
+  useEffect(() => { if ((active ?? true) && Date.now() - fetchedAt.current > 60_000) fetchAll(); }, [active, fetchAll]);
   useEffect(() => {
     fetchAll(); fetchTasks();
     // NB: deliberately NOT subscribing to packtime_scans — during active
@@ -95,6 +100,7 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, notifyDash)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_challans' }, notifyDash)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, notifyDash)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'purchase_orders' }, notifyDash)   // an order received or raised changes "late"
       .subscribe();
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +140,7 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
   };
 
   const maxScan = Math.max(...scanTrend.map(s => s.count), 1);
-  const statusColors: Record<string, string> = { unsorted: T.yl, damaged: T.re, dry_clean: T.bl, completed: T.gr };
+  const statusColors: Record<string, string> = { unsorted: T.yl, damaged: T.re, completed: T.gr };
 
   return (
     <div className="page-pad" style={{ padding: '14px 16px', animation: 'fi .15s ease' }}>
@@ -197,52 +203,7 @@ export default function Dashboard({ navigateTo, active }: { navigateTo?: (tab: s
         ))}
       </div>
 
-      {/* Today's 3 things — hero attention strip (upgraded visual; same data, same handlers) */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, marginTop: 4 }}>
-        <div style={{ width: 6, height: 6, borderRadius: 3, background: T.ac, boxShadow: `0 0 12px ${T.ac}` }} />
-        <div style={{ fontFamily: T.sora, fontSize: 12, fontWeight: 600, color: T.tx, letterSpacing: -0.1 }}>Today's 3 things</div>
-        <div style={{ flex: 1, height: 1, background: `linear-gradient(90deg, ${T.bd} 0%, transparent 100%)` }} />
-      </div>
-      <div className="three-things" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 14 }}>
-        {/* Overdue payments */}
-        <div role="button" tabIndex={0} onClick={() => navigateTo?.('challan')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigateTo?.('challan'); }} style={{ background: alerts.overdue.length > 0 ? 'rgba(248,113,113,.08)' : 'rgba(255,255,255,0.04)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: `1px solid ${alerts.overdue.length > 0 ? 'rgba(248,113,113,.18)' : T.bd}`, borderLeft: `3px solid ${alerts.overdue.length > 0 ? T.re : T.bd2}`, borderRadius: 10, padding: '12px 14px', cursor: navigateTo ? 'pointer' : 'default', transition: T.transition, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 110 }} onMouseEnter={e => navigateTo && (e.currentTarget.style.borderColor = 'rgba(248,113,113,.35)')} onMouseLeave={e => (e.currentTarget.style.borderColor = alerts.overdue.length > 0 ? 'rgba(248,113,113,.18)' : T.bd)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <Pill tone={alerts.overdue.length > 0 ? 're' : 'neutral'} dot>Overdue Payments</Pill>
-            <div style={{ textAlign: 'right' }}>
-              <span style={{ fontFamily: T.sora, fontSize: 18, fontWeight: 700, color: alerts.overdue.length > 0 ? T.re : T.tx3, lineHeight: 1 }}>₹{alerts.overdue.reduce((s, o) => s + o.amount, 0).toLocaleString('en-IN')}</span>
-              {alerts.overdue.length > 0 && <div style={{ fontSize: 9, color: T.tx3, marginTop: 2 }}>{alerts.overdue.length} challan{alerts.overdue.length !== 1 ? 's' : ''}</div>}
-            </div>
-          </div>
-          <div style={{ flex: 1 }}>
-            {alerts.overdue.slice(0, 2).map((o, i) => <p key={i} style={{ fontSize: 10, color: T.tx2, margin: '0 0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name}: ₹{o.amount.toLocaleString('en-IN')} ({o.days}d)</p>)}
-            {alerts.overdue.length === 0 && <p style={{ fontSize: 10, color: T.tx3, margin: 0 }}>All caught up</p>}
-          </div>
-        </div>
-        {/* Dry clean stuck */}
-        <div role="button" tabIndex={0} onClick={() => navigateTo?.('inventory')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigateTo?.('inventory'); }} style={{ background: alerts.dryClean.length > 0 ? 'oklch(0.77 0.14 230 / .08)' : 'rgba(255,255,255,0.04)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: `1px solid ${alerts.dryClean.length > 0 ? 'oklch(0.77 0.14 230 / .18)' : T.bd}`, borderLeft: `3px solid ${alerts.dryClean.length > 0 ? T.bl : T.bd2}`, borderRadius: 10, padding: '12px 14px', cursor: navigateTo ? 'pointer' : 'default', transition: T.transition, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 110 }} onMouseEnter={e => navigateTo && (e.currentTarget.style.borderColor = 'oklch(0.77 0.14 230 / .35)')} onMouseLeave={e => (e.currentTarget.style.borderColor = alerts.dryClean.length > 0 ? 'oklch(0.77 0.14 230 / .18)' : T.bd)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <Pill tone={alerts.dryClean.length > 0 ? 'bl' : 'neutral'} dot>In Dry Clean</Pill>
-            <span style={{ fontFamily: T.sora, fontSize: 18, fontWeight: 700, color: alerts.dryClean.length > 0 ? T.bl : T.tx3, lineHeight: 1 }}>{alerts.dryClean.length}</span>
-          </div>
-          <div style={{ flex: 1 }}>
-            {alerts.dryClean.length > 0 ? <p style={{ fontSize: 10, color: T.tx2, margin: 0 }}>Avg {Math.round(alerts.dryClean.reduce((s, d) => s + d.days, 0) / alerts.dryClean.length)} days at vendor</p> : <p style={{ fontSize: 10, color: T.tx3, margin: 0 }}>Nothing stuck</p>}
-          </div>
-        </div>
-        {/* Pending handovers */}
-        <div role="button" tabIndex={0} onClick={() => navigateTo?.('challan')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigateTo?.('challan'); }} style={{ background: alerts.pendingHandovers.length > 0 ? 'oklch(0.78 0.18 75 / .08)' : 'rgba(255,255,255,0.04)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: `1px solid ${alerts.pendingHandovers.length > 0 ? 'oklch(0.78 0.18 75 / .18)' : T.bd}`, borderLeft: `3px solid ${alerts.pendingHandovers.length > 0 ? T.yl : T.bd2}`, borderRadius: 10, padding: '12px 14px', cursor: navigateTo ? 'pointer' : 'default', transition: T.transition, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 110 }} onMouseEnter={e => navigateTo && (e.currentTarget.style.borderColor = 'oklch(0.78 0.18 75 / .35)')} onMouseLeave={e => (e.currentTarget.style.borderColor = alerts.pendingHandovers.length > 0 ? 'oklch(0.78 0.18 75 / .18)' : T.bd)}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <Pill tone={alerts.pendingHandovers.length > 0 ? 'yl' : 'neutral'} dot>Pending Handovers</Pill>
-            <span style={{ fontFamily: T.sora, fontSize: 18, fontWeight: 700, color: alerts.pendingHandovers.length > 0 ? T.yl : T.tx3, lineHeight: 1 }}>{alerts.pendingHandovers.length}</span>
-          </div>
-          <div style={{ flex: 1 }}>
-            {alerts.pendingHandovers.slice(0, 2).map(h => (
-              <p key={h.number} style={{ fontSize: 9, color: T.tx2, margin: '0 0 2px' }}>HO-{String(h.number).padStart(4, '0')} from {h.from} — ₹{h.amount.toLocaleString('en-IN')}{h.ageDays > 0 ? `, ${h.ageDays}d ago` : ''}{h.ageDays >= 1 ? ' · overdue' : ''}</p>
-            ))}
-            {alerts.pendingHandovers.length === 0 && <p style={{ fontSize: 10, color: T.tx3, margin: 0 }}>None awaiting</p>}
-            {alerts.disputedCount > 0 && <p style={{ fontSize: 9, color: T.re, margin: '4px 0 0', fontWeight: 600 }}>{alerts.disputedCount} rejected — needs attention</p>}
-          </div>
-        </div>
-      </div>
+      <AttentionStrip alerts={alerts} navigateTo={navigateTo} can={{ flow: can('flow'), purchaseorders: can('purchaseorders'), jobwork: can('jobwork') }} />
 
       {/* Row 3: Trends */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>

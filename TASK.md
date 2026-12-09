@@ -528,7 +528,23 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   the same approval: Flow noticing at once when a job work entry is
   removed (today that step catches up when the pipeline is next opened),
   and the database itself refusing to take a pipeline's only purchase
-  order step away (today the screen refuses it).
+  order step away (today the screen refuses it). Also the two old
+  inventory rules that still name the dry clean status (a newer rule
+  already refuses it, so nothing can be saved with it), and an old
+  summary view nothing uses that still has a dry clean count.
+- **Home: "Needs attention" (9 Dec). Two things to decide.**
+  Home now shows overdue payments, Flow steps stuck, purchase orders
+  late and job work late. Dry clean and pending handovers are gone from
+  it (handovers stay in Cash Challan).
+  1. Job work counts as late only past its "Expected back" date, as on
+     the Jobwork screen. No job out today has that date, so the card
+     says how many are out with no date and the longest wait. Say after
+     how many days a job with no date should count as late (purchase
+     orders use 5).
+  2. Purchase orders due today are not shown, only late ones. Say if
+     they should be.
+  Small one Claude tidies with the next Home change: three empty fields
+  the database still sends for screens left open on the old version.
 - **Purchase orders: the last-3-rates graph is on "Receive" only.** It
   shows under each line when you receive one order. "Receive a challan"
   (several orders at once) does not show it yet. Say if it should.
@@ -584,13 +600,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      form asks you to add the vendor when you save.
   2. "Fabric is for" is shown only to us. Should it also be printed on the
      order the vendor gets (print and picture)?
-  3. A line on Home: "Purchases: 2 late, 3 due today".
-  4. Order form: when you pick a vendor, its recent fabrics as one-tap
+  3. Order form: when you pick a vendor, its recent fabrics as one-tap
      buttons before any design code is typed.
-  5. Cancel PO: also offer a ready WhatsApp message telling the vendor.
-  6. Phone layout: orders and search first, the summary folded into one
+  4. Cancel PO: also offer a ready WhatsApp message telling the vendor.
+  5. Phone layout: orders and search first, the summary folded into one
      row (you said the page is used mostly on a phone).
-  7. The "tap outside does not close a form" rule is in DailyWork only.
+  6. The "tap outside does not close a form" rule is in DailyWork only.
      Say "Playbook: same rule" if you want it there too.
   Small one Claude fixes with the next challan change: in "Share Payment
   QR" the phone's Back button closes the whole challan, not just that box.

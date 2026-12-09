@@ -68,7 +68,7 @@ export default function InventoryTable({ rows, items, canEdit, isCompletedView, 
               <td style={td}>
                 <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                   <button type="button" onClick={() => onView(item)} style={{ ...S.btnPrimary, ...S.btnSm }}>View</button>
-                  {!isCompletedView && item.status !== 'dry_clean' && completablePairs[item.id]?.length > 0 && (
+                  {!isCompletedView && completablePairs[item.id]?.length > 0 && (
                     <button type="button" onClick={() => onComplete(item.id)} style={{ ...S.btnSm, borderRadius: 5, border: 'none', cursor: 'pointer', fontWeight: 600, fontFamily: T.sans, background: 'oklch(0.72 0.19 145 / .12)', color: T.gr, whiteSpace: 'nowrap' }}>Complete ({completablePairs[item.id].length})</button>
                   )}
                   {isCompletedView && canEdit && (

@@ -1,7 +1,7 @@
 // Small pieces the inventory table and cards share: the status dot + label,
 // the missing / damaged chips, the age tag, and the props both layouts take.
 import { T } from '../../lib/theme';
-import { statusTag, statusLabel, ageOf } from './invStatus';
+import { statusTag, ageOf } from './invStatus';
 
 export interface InvListProps {
   rows: any[];
@@ -18,7 +18,7 @@ export function StatusDotLabel({ status, size = 8 }: { status: string; size?: nu
   return (
     <span style={statusTag(status)}>
       <span style={{ width: size, height: size, borderRadius: '50%', background: 'currentColor', boxShadow: '0 0 4px currentColor', flexShrink: 0 }} />
-      <span style={{ textTransform: 'capitalize', fontSize: size === 8 ? 11 : 10 }}>{statusLabel(status)}</span>
+      <span style={{ textTransform: 'capitalize', fontSize: size === 8 ? 11 : 10 }}>{status}</span>
     </span>
   );
 }

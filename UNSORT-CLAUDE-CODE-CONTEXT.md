@@ -13,7 +13,7 @@ Arya Designs (ethnic wear). Rules live in `CLAUDE.md`; this file is the map.
 | Tab | Page | Notes |
 |---|---|---|
 | Dashboard | `src/pages/Dashboard.tsx` | revenue hero, KPI grid, notes; numbers from the `dashboard_summary()` RPC |
-| Inventory | `src/pages/Inventory.tsx` | unsorted / damaged / dry-clean / completed items with component tracking; Spare Parts sub-module in `InventoryExtras.tsx` (permission key `extras`) |
+| Inventory | `src/pages/Inventory.tsx` | unsorted / damaged / completed items with component tracking; Spare Parts sub-module in `InventoryExtras.tsx` (permission key `extras`) |
 | Brand Tags | `src/pages/BrandTags.tsx` | label rows, Excel import/export, barcode label printing |
 | PackStation | `src/pages/PackTime.tsx` | AWB scanning with camera, sheet sync via the `packtime` edge function (DB tables are `packtime_*`) |
 | Cash Challan | `src/pages/CashChallan.tsx` + `src/components/challan/` | sales/return challans, payments, credit, WhatsApp reminders; Cash Book sub-module in `CashBook.tsx` (permission key `cashbook`) |
@@ -32,7 +32,7 @@ Roles: `admin`, `manager`, `operator`, `viewer`. Tab access is `canAccessTab` in
 - **Multi-table writes** go through SECURITY INVOKER RPCs (`delete_inventory_item_cascade`, `complete_inventory_pair`, `revert_inventory_pair`, `complete_item_with_extra`, `apply_return_credit`…). A few RPCs are SECURITY DEFINER on purpose (PIN verification with lockout, edge-function-only calls, catalog refresh).
 - **Master sheet:** mirrored into `master_sheet_rows` / `master_sheet_columns` by the `master-sync` edge function on a pg_cron schedule (2-minute probe, hourly full sync); the app never writes to the sheet.
 - **Realtime:** the app subscribes to `cash_challans`, `cash_challan_items`, `cash_expenses`, `cash_handovers`, `cash_book_balances`, `brand_tags`, `inventory_items`, `inventory_extras`, `item_components`, `item_tags`, `products`, `components`, `locations`, `tags`, `purchase_orders`, `purchase_order_items`, `purchase_order_receipts`, `print_queue`, `app_settings`, `otp_inbox`, `notifications`, `profiles`, `tasks`. `activity_logs`, `damage_reports` and `inventory_extras_history` were removed from the publication (nothing listens). A subscription to an unpublished table sits silent — add the table to `supabase_realtime` in the same migration.
-- **Inventory status values:** `unsorted`, `damaged`, `dry_clean`, `complete`, `completed` (see `database.ts`; `complete` and `completed` are distinct legacy values).
+- **Inventory status values:** `unsorted`, `damaged`, `complete`, `completed` (see `database.ts`; `complete` and `completed` are distinct legacy values). `dry_clean` was removed on 9 Dec 2026; the database refuses it.
 
 ## Edge functions (`supabase/functions/`)
 `admin-users`, `client-finder`, `listing-ai`, `master-sync`, `odette-export`, `otp-inbox`, `packtime`, `short-track`, `sign-qz`. Secrets (Google service account, Dropbox, QZ private key) exist only as function env vars.
