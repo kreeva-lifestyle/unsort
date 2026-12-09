@@ -40,12 +40,18 @@ export default function PersonPick({ id, value, names, blank, label, onChange, s
 }
 
 /** Under the picker: where the names come from when there are none, and what a name that is not on the list means. */
-export function PickNotes({ names, used, word, open }: { names: string[]; used: string[]; word: string; /** Cutting: a card with no name is open to everyone on the list. */ open?: boolean }) {
+export function PickNotes({ names, used, word, open, byName = true }: {
+  names: string[]; used: string[]; word: string;
+  /** Cutting: a card with no name is open to everyone on the list. */
+  open?: boolean;
+  /** Cutting and stitching: the floor finds the work by this name. QC and ready stock show to everyone of that kind. */
+  byName?: boolean;
+}) {
   const odd = [...new Set(used.filter(v => notListed(v, names)).map(v => v.trim()))];
   const line: CSSProperties = { fontSize: 11, lineHeight: 1.5 };
-  if (!names.length) return <div style={{ ...line, color: odd.length ? T.yl : T.tx3 }}>No {word} in Flow people yet{odd.length ? ', so this work shows on nobody’s phone' : ''}. Add the name in Flow → Floor setup → Flow people, then pick it here.</div>;
+  if (!names.length) return <div style={{ ...line, color: odd.length ? T.yl : T.tx3 }}>No {word} in Flow people yet{odd.length && byName ? ', so this work shows on nobody’s phone' : ''}. Add the name in Flow → Floor setup → Flow people, then pick it here.</div>;
   return (<>
-    {odd.map(n => <div key={n} style={{ ...line, color: T.yl }}>{n} is not a {word} in Flow people, so this work shows on nobody’s phone. Add the name in Floor setup → Flow people, or pick another.</div>)}
+    {odd.map(n => <div key={n} style={{ ...line, color: T.yl }}>{n} is not a {word} in Flow people{byName ? ', so this work shows on nobody’s phone' : ''}. Add the name in Floor setup → Flow people, or pick another.</div>)}
     {open && names.length > 1 && used.some(v => !v.trim()) && <div style={{ ...line, color: T.tx3 }}>No name chosen: that work shows on every {word}’s phone.</div>}
   </>);
 }

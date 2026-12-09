@@ -11,7 +11,8 @@ import * as db from './flowData';
 import { KINDS, freeSpot } from './flowModel';
 import type { FlowPipeline, FlowStep, FlowEdge, FlowAttachment, FlowKind } from '../../types/flow';
 
-// The order's own numbers onto its linked step: Done is what has arrived, and
+// The order's own numbers onto its linked step: Done is what has arrived, who
+// does it is the order's vendor, and
 // the status is Done once the order is received, In progress until then (owner,
 // 9 Dec 2026: "automatic and not human inference"). The database keeps both by
 // itself the moment an order changes (flow_step_link_guard); this is the same
@@ -25,6 +26,7 @@ function syncFromOrders(steps: FlowStep[], links: Record<string, db.LinkInfo>): 
     if (l.got != null && Number(s.qty_done) !== l.got) patch.qty_done = l.got;
     const status = l.complete ? 'done' : 'active';
     if (s.status !== status) patch.status = status;
+    if (l.vendor && s.assignee !== l.vendor) patch.assignee = l.vendor;   // who does it = the order's vendor
     if (!Object.keys(patch).length) return s;
     db.updateStep(s.id, patch).catch(e => logSwallowed('flow: sync step from linked order', e));
     return { ...s, ...patch };

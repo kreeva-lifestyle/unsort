@@ -411,6 +411,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      typed. With one cutting master in Flow people, cutting cards take
      his name by themselves; with more, you pick.
      Cutting, QC and ready stock then show it by themselves.
+     A linked purchase order or job work step shows its order's vendor
+     by itself. Before it is linked, you pick from the contacts that
+     have an order for that design. No name is typed.
   Wrong PINs: from the third wrong try the number has to wait, longer
   each time. After ten in a row it is blocked until you set a new PIN
   (Floor setup → Flow people → Sign-in). A new PIN signs that number out
@@ -474,6 +477,27 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       Say if every pipeline must have at least one linked order.
   14. Say if a pipeline should mark itself done when the last set
       reaches ready stock (today you tap Mark done).
+  15. Picked, not typed (9 Dec): vendor and job worker, cutting master,
+      tailor, QC and stock person, who gave pieces to QC, a set's pieces,
+      and the size plan (one box per size; Pieces becomes their total).
+      Still typed, because no list exists: who does a Packing or "Other"
+      step. Say if packing people should go into Flow people too.
+  16. A pipeline's SKU can still be one that is not in the SKU list. The
+      box says "Not in the SKU list", but saves it. Sizes, pieces and
+      orders then cannot fill themselves. Say if such a SKU should be
+      refused.
+  17. QC, "Given by": a tailor is offered only once he has a card for
+      that piece on the Stitching step. Otherwise the choices are the
+      pipeline's job workers and Store. Say if QC should be able to pick
+      any tailor in Flow people.
+  18. Leaving a pipeline for another section (Minis, Home…): what is
+      typed in a box is saved. An entry that has its own button and was
+      not sent yet (a QC receipt before "+ Receive", a stock lot before
+      "Add to ready stock") is lost, and the pipeline closes. Say if it
+      should stay open as you left it.
+- **QC phone: "someone else" still takes a typed name.** On the office
+  screen the giver is now a choice. Claude builds the same on the QC
+  phone next (that design's job workers and Store); no answer needed.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the

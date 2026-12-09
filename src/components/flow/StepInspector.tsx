@@ -11,6 +11,7 @@ import LinkPicker from './LinkPicker';
 import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
 import PersonPick, { PickNotes } from './PersonPick';
+import VendorPick from './VendorPick';
 import StockHistory from './StockHistory';
 import QcReceipts from './QcReceipts';
 import CutEntries from './CutEntries';
@@ -34,8 +35,8 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   files: FlowAttachment[];
   /** Names already used on other steps — offered as you type "Who". */
   people: string[];
-  /** The active Flow people by the work they do: a Cutting or Stitching name is picked from these, never typed. */
-  floor: { cutting: string[]; tailor: string[] };
+  /** The active Flow people by the work they do: a Cutting, Stitching, QC or Ready stock name is picked from these, never typed. */
+  floor: { cutting: string[]; tailor: string[]; qc: string[]; stock: string[] };
   onPatch: (patch: Partial<FlowStep>) => void;
   onRemove: () => void;
   onFiles: (next: FlowAttachment[]) => void;
@@ -50,8 +51,11 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   }, [step.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mtr or Pcs. What was typed before ("Meter") reads as one of the two; a unit that is neither stays shown until changed.
   const unit = flowUnit(step.unit);
-  const pick = step.kind === 'cutting' ? floor.cutting : step.kind === 'stitching' ? floor.tailor : null;
-  const word = step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person';
+  // Names are picked wherever a list exists (owner, 9 Dec 2026, "smart map"): Flow people for the four floor steps,
+  // the design's linked contacts for purchase and job work. Packing and "other" steps have no list, so they stay typed.
+  const pick = step.kind === 'cutting' ? floor.cutting : step.kind === 'stitching' ? floor.tailor : step.kind === 'qc' ? floor.qc : step.kind === 'stock' ? floor.stock : null;
+  const word = step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : step.kind === 'qc' ? 'QC person' : step.kind === 'stock' ? 'stock person' : 'person';
+  const byName = step.kind === 'cutting' || step.kind === 'stitching';   // the floor finds this work by the name on it
   // One cutting master on the floor: his name is what a cutting card starts with (FlowCanvas saves it on cards that
   // have none) — while the pipeline is open; a finished or cancelled one keeps what it has.
   const live = pipeline.status === 'planning' || pipeline.status === 'running';
@@ -91,12 +95,12 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
         <LinkPicker kind={linkKind} sku={sku} linkedId={linkId} info={linkId ? links[linkId] ?? null : null} addToast={addToast}
           onPick={id => onPatch(linkKind === 'po' ? { po_id: id } : { jobwork_order_id: id })} /></div>}
       <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (list ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
-        {!list && pick && <div style={{ marginBottom: 6 }}>
+        {linkKind && <VendorPick kind={linkKind} sku={sku} linked={!!linkId} value={(linkId ? links[linkId]?.vendor : null) ?? step.assignee ?? ''} onChange={v => onPatch({ assignee: v })} />}
+        {!linkKind && !list && pick && <div style={{ marginBottom: 6 }}>
           <PersonPick id="fs-who" value={step.assignee ?? ''} names={pick} auto={!!only} blank={`Choose the ${word}`} label={word} onChange={v => onPatch({ assignee: v || null })} style={S.fInput} />
-          <PickNotes names={pick} used={[step.assignee ?? '']} word={word} open={step.kind === 'cutting'} /></div>}
-        {!list && !pick && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
-        {linkKind ? <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist>
-          : <StepPeople key={step.id} step={step} word={word} names={people} pick={pick} only={only} sizes={bySizes} parts={parts} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
+          <PickNotes names={pick} used={[step.assignee ?? '']} word={word} open={step.kind === 'cutting'} byName={byName} /></div>}
+        {!linkKind && !list && !pick && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder="Name" style={{ ...S.fInput, marginBottom: 6 }} />}
+        {!linkKind && <StepPeople key={step.id} step={step} word={word} names={people} pick={pick} only={only} byName={byName} sizes={bySizes} parts={parts} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}
@@ -125,7 +129,7 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
         <b>Stuck: {step.stuck_reason}</b>{step.stuck_note ? ` — ${step.stuck_note}` : ''}{step.stuck_by ? ` · told by ${step.stuck_by}` : ''}{step.stuck_at ? ` on ${fmtDate(step.stuck_at.slice(0, 10))}` : ''}. Change the status once it is sorted out.</div>}
       {step.kind === 'cutting' && <CutEntries key={step.id} step={step} onChanged={onReload} addToast={addToast} />}
       {step.kind === 'stitching' && qcSteps.length > 0 && many && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>A tailor’s Done fills itself from what QC receives from him. To correct it, remove the wrong receipt on the QC step.</div>}
-      {step.kind === 'qc' && <QcReceipts key={step.id} step={step} sku={sku} steps={steps} people={people} onPatch={onPatch} onLocal={onLocal} onHas={setLots} addToast={addToast} />}
+      {step.kind === 'qc' && <QcReceipts key={step.id} step={step} sku={sku} steps={steps} onPatch={onPatch} onLocal={onLocal} onHas={setLots} addToast={addToast} />}
       {step.kind === 'stock' && !linkKind && <StockHistory key={step.id} pipeline={pipeline} step={step} qcPassed={qcPassed} onStep={onLocal} onHas={setLots} addToast={addToast} />}
       <div><span style={label}>Starts when</span>
         {waitsFor.length === 0 && <div style={{ fontSize: 11, color: T.tx3 }}>Nothing before it — it can start any time.</div>}
