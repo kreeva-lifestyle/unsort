@@ -14,7 +14,7 @@ import { useFlowPipeline } from './useFlowPipeline';
 import { deletePipeline } from './flowData';
 import { friendlyError } from '../../lib/friendlyError';
 import { KINDS, PIPE_STATUS, STEP_STATUS, qtyText, tint } from './flowModel';
-import { startBlock, doneBlock, onlyMasterPatch } from './flowRules';
+import { startBlock, doneBlock, onlyMasterPatch, removeBlock } from './flowRules';
 import { useDeleteKey } from './useDeleteKey';
 import { useSkuFinds } from './skuFinds';
 import { useSkuPhotos } from './SkuPhotos';
@@ -70,6 +70,8 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
   };
 
   const removeStep = async () => {
+    const why = step ? removeBlock(step, f.steps) : '';
+    if (why) { addToast(why, 'error'); return; }
     if (!step || !await ask({ title: `Remove ${step.title || KINDS[step.kind].label}?`, message: 'Its connections go too. Linked POs and job work are not touched.', confirmLabel: 'Remove', danger: true })) return;
     setSel(null); f.removeStep(step.id);
   };

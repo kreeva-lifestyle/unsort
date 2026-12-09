@@ -12,6 +12,7 @@ import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
 import PersonPick, { PickNotes } from './PersonPick';
 import VendorPick from './VendorPick';
+import { poWait } from './flowRules';
 import StockHistory from './StockHistory';
 import QcReceipts from './QcReceipts';
 import CutEntries from './CutEntries';
@@ -56,6 +57,7 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   const pick = step.kind === 'cutting' ? floor.cutting : step.kind === 'stitching' ? floor.tailor : step.kind === 'qc' ? floor.qc : step.kind === 'stock' ? floor.stock : null;
   const word = step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : step.kind === 'qc' ? 'QC person' : step.kind === 'stock' ? 'stock person' : 'person';
   const byName = step.kind === 'cutting' || step.kind === 'stitching';   // the floor finds this work by the name on it
+  const waits = poWait(step, steps);   // the purchase order comes first: no other step is Done before it is received
   // One cutting master on the floor: his name is what a cutting card starts with (FlowCanvas saves it on cards that
   // have none) — while the pipeline is open; a finished or cancelled one keeps what it has.
   const live = pipeline.status === 'planning' || pipeline.status === 'running';
@@ -120,11 +122,15 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
               <span style={{ width: 8, height: 8, borderRadius: 4, background: STEP_STATUS[step.status].color, flexShrink: 0 }} />{STEP_STATUS[step.status].label}</div>
             <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>{linkId
               ? `Follows the ${linkKind === 'po' ? 'purchase order' : 'job work'} by itself: Done once it is received, In progress until then.`
-              : `Link the ${linkKind === 'po' ? 'purchase order' : 'job work'} above. The status and Done then follow it by themselves.`}</div></div>
+              : `Link the ${linkKind === 'po' ? 'purchase order' : 'job work'} above. The status and Done then follow it by themselves.`}</div>
+            {waits.length > 0 && linkId && links[linkId]?.complete && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>The job work is received. This step turns Done by itself when the purchase order is received ({waits.join(', ')}).</div>}</div>
         : <div><label style={label} htmlFor="fs-status">Status</label>
             <select id="fs-status" value={step.status} onChange={e => onPatch({ status: e.target.value as FlowStepStatus })} style={S.fInput}>
               {(Object.keys(STEP_STATUS) as FlowStepStatus[]).map(s => <option key={s} value={s}>{STEP_STATUS[s].label}</option>)}
-            </select></div>}
+            </select>
+            {waits.length > 0 && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5, marginTop: 4 }}>{step.qty_planned && Number(step.qty_done) >= Number(step.qty_planned)
+              ? `The count is complete. It turns Done by itself when the purchase order is received (${waits.join(', ')}).`
+              : `It cannot be Done until the purchase order is received (${waits.join(', ')}).`}</div>}</div>}
       {step.status === 'blocked' && step.stuck_reason && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, lineHeight: 1.5, color: T.re }}>
         <b>Stuck: {step.stuck_reason}</b>{step.stuck_note ? ` — ${step.stuck_note}` : ''}{step.stuck_by ? ` · told by ${step.stuck_by}` : ''}{step.stuck_at ? ` on ${fmtDate(step.stuck_at.slice(0, 10))}` : ''}. Change the status once it is sorted out.</div>}
       {step.kind === 'cutting' && <CutEntries key={step.id} step={step} onChanged={onReload} addToast={addToast} />}

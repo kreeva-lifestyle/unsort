@@ -67,7 +67,7 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   // Flow's ready-stock guard already says it in plain words, with the two numbers.
   if (l.includes('ready stock cannot be more than qc has passed')) return msg;
   // Flow's guards on starting / finishing a pipeline and on a QC receipt say it themselves, with the names and numbers.
-  if (l.includes('the pipeline cannot ') || l.includes('qc cannot take')) return msg;
+  if (l.includes('the pipeline cannot ') || l.includes('qc cannot take') || l.includes('this step cannot be marked done') || l.includes('a purchase order is where a pipeline starts')) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

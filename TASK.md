@@ -404,10 +404,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   2. On any phone they open the app, tap "Floor login" and type their
      number and PIN. They see only Flow, and only their own part. The
      phone has no account in the app: it can open nothing else.
-  3. Make a pipeline as usual, link its purchase order and job work
-     steps to their orders, and start it (it will not start while one of
-     them is unlinked). On the Stitching step, pick each tailor on his
-     cards. The list shows the tailors in Flow people; a name cannot be
+  3. Make a pipeline as usual. Every pipeline starts with a purchase
+     order step (a blank canvas opens with one; the only one cannot be
+     removed, and nothing can be joined before it). Link its purchase
+     order and job work steps to their orders, and start it (it will not
+     start while one of them is unlinked). On the Stitching step, pick
+     each tailor on his cards. The list shows the tailors in Flow people; a name cannot be
      typed. With one cutting master in Flow people, cutting cards take
      his name by themselves; with more, you pick.
      Cutting, QC and ready stock then show it by themselves.
@@ -426,8 +428,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   What sets itself (9 Dec): a step's Done and status follow the floor's
   entries (cut, QC, ready stock). A purchase order or job work step
   follows its order: Done once it is received, In progress until then.
-  Nobody types those. Start and Mark done stay your tap: Mark done is
-  refused until every planned set is in ready stock (or has passed QC,
+  Nobody types those. While a purchase order of the pipeline is not
+  received, no other step is Done: marking it by hand is refused, and a
+  step whose count is complete waits as In progress and turns Done by
+  itself when the order is received. Start and Mark done stay your tap:
+  Mark done is refused until every planned set is in ready stock (or has passed QC,
   when the pipeline has no ready stock step). A pipeline has one due
   date; its steps have none.
 - **Flow on the floor: built as drawn, say yes or change each.**
@@ -473,36 +478,45 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       the pipeline has that step, else at QC. Say if passed QC should be
       enough. If some sets will never be made, lower the pipeline's
       pieces first, or cancel it.
-  13. A pipeline with no purchase order and no job work step can start.
-      Say if every pipeline must have at least one linked order.
-  14. Say if a pipeline should mark itself done when the last set
+  13. Say if a pipeline should mark itself done when the last set
       reaches ready stock (today you tap Mark done).
-  15. Picked, not typed (9 Dec): vendor and job worker, cutting master,
+  14. Picked, not typed (9 Dec): vendor and job worker, cutting master,
       tailor, QC and stock person, who gave pieces to QC, a set's pieces,
       and the size plan (one box per size; Pieces becomes their total).
       Still typed, because no list exists: who does a Packing or "Other"
       step. Say if packing people should go into Flow people too.
-  16. A pipeline's SKU can still be one that is not in the SKU list. The
+  15. A pipeline's SKU can still be one that is not in the SKU list. The
       box says "Not in the SKU list", but saves it. Sizes, pieces and
       orders then cannot fill themselves. Say if such a SKU should be
       refused.
-  17. QC, "Given by" (office screen and QC phone): a tailor is offered
+  16. QC, "Given by" (office screen and QC phone): a tailor is offered
       only once he has a card for that piece on the Stitching step; on
       the phone, only for the job he is on. Otherwise the choices are the
       pipeline's job workers and Store. Say if QC should be able to pick
       any tailor in Flow people.
-  18. Leaving a pipeline for another section (Minis, Home…): what is
+  17. Leaving a pipeline for another section (Minis, Home…): what is
       typed in a box is saved. An entry that has its own button and was
       not sent yet (a QC receipt before "+ Receive", a stock lot before
       "Add to ready stock") is lost, and the pipeline closes. Say if it
       should stay open as you left it.
+  18. Purchase order first (9 Dec): the rule looks at every purchase
+      order step of the pipeline, also a Material PO that only stitching
+      needs. Say if a step should wait only for the purchase orders
+      joined before it. A purchase order shared by several designs stays
+      open until all of it is received or you close it; the steps wait
+      until then.
+  19. A pipeline can still be marked done while its purchase order is
+      open, once every set is in ready stock. Say if Mark done should
+      wait for the purchase order too.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the
   database ask you to approve. Tell Claude when you are at the screen and
   it is done in a minute. The same visit adds one small thing that needs
   the same approval: Flow noticing at once when a job work entry is
-  removed (today that step catches up when the pipeline is next opened).
+  removed (today that step catches up when the pipeline is next opened),
+  and the database itself refusing to take a pipeline's only purchase
+  order step away (today the screen refuses it).
 - **Staff accounts can read more than their screens show.** The module
   switches in Settings → Users hide screens. The lists behind many of
   them (inventory, brand tags, tasks, activity and more) can still be read
