@@ -61,7 +61,7 @@ export function drawFlowCard(p: FlowPipeline, steps: FlowStep[], links: Record<s
   const col = [M + 14, M + 60, M + 300, M + 650, M + 745, M + 840, M + 990];
   x.fillStyle = INK; x.fillRect(M, y, W - 2 * M, 46);
   x.fillStyle = '#ffffff'; font(21, 600);
-  ['#', 'STEP', 'WHO HAS IT', 'PLAN', 'DONE', 'STATUS', 'DUE'].forEach((h, i) => x.fillText(h, col[i], y + 13));
+  ['#', 'STEP', 'WHO HAS IT', 'PLAN', 'DONE', 'STATUS'].forEach((h, i) => x.fillText(h, col[i], y + 13));   // one due date, the pipeline's, is in the facts above
   y += 46;
   const top = y, limit = H - M - 190;
   const ordered = [...steps].sort((a, b) => a.x - b.x || a.y - b.y);
@@ -81,7 +81,6 @@ export function drawFlowCard(p: FlowPipeline, steps: FlowStep[], links: Record<s
     font(22, 700); x.fillText(n(Number(s.qty_done || 0)), col[4], y + 10);
     if (unit) { x.fillStyle = SOFT; font(19); x.fillText(fit(x, unit, 90), col[3], y + 10 + LH); }
     x.fillStyle = INK; font(22); x.fillText(STEP_STATUS[s.status].label, col[5], y + 10);
-    x.fillText(s.due_date ? fmtDate(s.due_date).replace(/ \d{4}$/, '') : '—', col[6], y + 10);
     x.strokeStyle = LINE; x.lineWidth = 1; x.beginPath(); x.moveTo(M, y + h); x.lineTo(W - M, y + h); x.stroke();
     y += h; shown++;
   }

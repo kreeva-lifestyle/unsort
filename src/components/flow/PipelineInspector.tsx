@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { PIPE_STATUS, KINDS } from './flowModel';
+import { startBlock, doneBlock } from './flowRules';
 import FlowAttachments from './FlowAttachments';
 import SkuInput from '../ui/SkuInput';
 import SkuPanel from './SkuPanel';
@@ -41,6 +42,11 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
   const noSizes = !!sz.label && sz.sizes.length === 0;
   const sizeBox = !!p.sizes || !(noSizes || (listLoading && !!p.sku));
   useEffect(() => { setF({ title: p.title, sku: p.sku ?? '', pieces: p.pieces?.toString() ?? '', sizes: p.sizes ?? '', notes: p.notes ?? '' }); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Running needs the orders linked, Done needs every planned set: said here before the database refuses it.
+  const setStatus = (s: FlowPipelineStatus) => {
+    const why = s === 'running' && p.status !== 'running' ? startBlock(steps) : s === 'done' && p.status !== 'done' ? doneBlock(p, steps) : '';
+    if (why) addToast(why, 'error'); else onPatch({ status: s });
+  };
   const blur = (key: 'title' | 'sku' | 'sizes' | 'notes') => () => {
     const v = key === 'sku' ? skuKey(f.sku) : f[key].trim();
     if (key === 'title' && !v) { addToast('The pipeline needs a name', 'error'); setF({ ...f, title: p.title }); return; }
@@ -75,7 +81,7 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
             <div style={{ minHeight: 36, display: 'flex', alignItems: 'center', fontSize: 12, color: T.tx2 }}>{sz.label}</div></div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={S.fLabel} htmlFor="fp-status">Status</label>
-          <select id="fp-status" value={p.status} onChange={e => onPatch({ status: e.target.value as FlowPipelineStatus })} style={S.fInput}>
+          <select id="fp-status" value={p.status} onChange={e => setStatus(e.target.value as FlowPipelineStatus)} style={S.fInput}>
             {(Object.keys(PIPE_STATUS) as FlowPipelineStatus[]).map(s => <option key={s} value={s}>{PIPE_STATUS[s].label}</option>)}
           </select></div>
         <div><label style={S.fLabel} htmlFor="fp-due">Due</label>

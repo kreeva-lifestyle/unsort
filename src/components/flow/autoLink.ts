@@ -23,7 +23,8 @@ function pickStep(o: SkuOrder, steps: FlowStep[]): FlowStep | undefined {
 }
 
 function fieldsFor(o: SkuOrder): Partial<FlowStep> {
-  const base = { assignee: o.vendor, status: (o.open ? 'active' : 'done') as FlowStepStatus, due_date: o.due, unit: flowUnit(o.unit) || null, qty_planned: o.qty };
+  // No due date: the pipeline has one for all its steps. The status is the database's to keep (it follows the order).
+  const base = { assignee: o.vendor, status: (o.open ? 'active' : 'done') as FlowStepStatus, unit: flowUnit(o.unit) || null, qty_planned: o.qty };
   return o.kind === 'po'
     ? { ...base, po_id: o.id }
     : { ...base, jobwork_order_id: o.id, title: o.sku ? `${o.what} · ${o.sku}` : o.what };

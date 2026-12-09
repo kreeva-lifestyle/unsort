@@ -11,16 +11,20 @@ import * as db from './flowData';
 import { KINDS, freeSpot } from './flowModel';
 import type { FlowPipeline, FlowStep, FlowEdge, FlowAttachment, FlowKind } from '../../types/flow';
 
-// The order's own numbers onto its linked step; changed steps are saved in the
-// background (a failed save is logged; the screen still shows the order's truth).
+// The order's own numbers onto its linked step: Done is what has arrived, and
+// the status is Done once the order is received, In progress until then (owner,
+// 9 Dec 2026: "automatic and not human inference"). The database keeps both by
+// itself the moment an order changes (flow_step_link_guard); this is the same
+// rule for the screen, and it saves a step the database has not caught up on
+// (a failed save is logged; the screen still shows the order's truth).
 function syncFromOrders(steps: FlowStep[], links: Record<string, db.LinkInfo>): FlowStep[] {
   return steps.map(s => {
     const l = links[s.po_id || s.jobwork_order_id || ''];
     if (!l) return s;
     const patch: Partial<FlowStep> = {};
     if (l.got != null && Number(s.qty_done) !== l.got) patch.qty_done = l.got;
-    if (l.complete && s.status !== 'done') patch.status = 'done';
-    else if (!l.complete && (l.got ?? 0) > 0 && s.status === 'planned') patch.status = 'active';
+    const status = l.complete ? 'done' : 'active';
+    if (s.status !== status) patch.status = status;
     if (!Object.keys(patch).length) return s;
     db.updateStep(s.id, patch).catch(e => logSwallowed('flow: sync step from linked order', e));
     return { ...s, ...patch };
@@ -49,13 +53,15 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
 
   const fail = (e: unknown) => { addToast(friendlyError(e), 'error'); load(); };
 
-  const patchStep = async (sid: string, patch: Partial<FlowStep>) => {
+  /** Saves a change to a step; false when the save was refused (the screen is then read again). */
+  const patchStep = async (sid: string, patch: Partial<FlowStep>): Promise<boolean> => {
     const next = steps.map(s => (s.id === sid ? { ...s, ...patch } : s));
     setSteps(next);
     try {
       await db.updateStep(sid, patch);
       if ('po_id' in patch || 'jobwork_order_id' in patch) { const l = await db.loadLinks(next); setLinks(l); setSteps(syncFromOrders(next, l)); }
-    } catch (e) { fail(e); }
+      return true;
+    } catch (e) { fail(e); return false; }
   };
   const moveStep = (sid: string, x: number, y: number) => patchStep(sid, { x, y });
   /** Show on screen what the database already did to a step (no save). */
@@ -90,9 +96,10 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
     try { await db.deleteEdge(eid); } catch (e) { fail(e); }
   };
 
-  const patchPipeline = async (patch: Partial<FlowPipeline>) => {
+  /** Saves a change to the pipeline; false when the save was refused (the database checks Start and Done itself). */
+  const patchPipeline = async (patch: Partial<FlowPipeline>): Promise<boolean> => {
     setPipeline(p => (p ? { ...p, ...patch } : p));
-    try { await db.updatePipeline(id, patch); } catch (e) { fail(e); }
+    try { await db.updatePipeline(id, patch); return true; } catch (e) { fail(e); return false; }
   };
   const saveTemplate = async (name: string) => {
     try { await db.saveTemplate(name, steps, edges); addToast(`Template "${name.trim()}" saved`, 'success'); }
