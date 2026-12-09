@@ -486,8 +486,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       box says "Not in the SKU list", but saves it. Sizes, pieces and
       orders then cannot fill themselves. Say if such a SKU should be
       refused.
-  17. QC, "Given by": a tailor is offered only once he has a card for
-      that piece on the Stitching step. Otherwise the choices are the
+  17. QC, "Given by" (office screen and QC phone): a tailor is offered
+      only once he has a card for that piece on the Stitching step; on
+      the phone, only for the job he is on. Otherwise the choices are the
       pipeline's job workers and Store. Say if QC should be able to pick
       any tailor in Flow people.
   18. Leaving a pipeline for another section (Minis, Home…): what is
@@ -495,9 +496,6 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       not sent yet (a QC receipt before "+ Receive", a stock lot before
       "Add to ready stock") is lost, and the pipeline closes. Say if it
       should stay open as you left it.
-- **QC phone: "someone else" still takes a typed name.** On the office
-  screen the giver is now a choice. Claude builds the same on the QC
-  phone next (that design's job workers and Store); no answer needed.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the

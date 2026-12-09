@@ -33,6 +33,8 @@ export interface FloorPipe {
   status: FlowPipelineStatus; due_date: string | null; work_rank: number | null; updated_at: string;
   steps: FloorStep[]; edges: { from_step: string; to_step: string }[]; files: FloorFile[];
   cuts: FloorCut[]; qc: FloorQc[]; stock: FloorLot[];
+  /** QC only: who does this pipeline's job work steps — offered as "who gave it". */
+  workers?: string[];
 }
 /** A tailor's cards for one piece on one stitching step. seq 1 = the job he is on; the rest are locked. */
 export interface StitchJob { pipeline_id: string; step_id: string; who: string; who_key: string; component: string; planned: number | null; done: number; ready: boolean; seq: number }
