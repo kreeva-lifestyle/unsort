@@ -15,6 +15,7 @@ import { deletePipeline } from './flowData';
 import { friendlyError } from '../../lib/friendlyError';
 import { KINDS, PIPE_STATUS, STEP_STATUS, qtyText, tint } from './flowModel';
 import { startBlock, doneBlock, onlyMasterPatch } from './flowRules';
+import { useDeleteKey } from './useDeleteKey';
 import { useSkuFinds } from './skuFinds';
 import { useSkuPhotos } from './SkuPhotos';
 import { namesOf } from './flowPeople';
@@ -67,6 +68,14 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
     catch (e) { addToast(friendlyError(e), 'error'); } finally { setCarding(false); }
   };
 
+  const removeStep = async () => {
+    if (!step || !await ask({ title: `Remove ${step.title || KINDS[step.kind].label}?`, message: 'Its connections go too. Linked POs and job work are not touched.', confirmLabel: 'Remove', danger: true })) return;
+    setSel(null); f.removeStep(step.id);
+  };
+  const removeEdge = () => { if (edge) { setSel(null); f.removeEdge(edge.id); } };
+  // Delete on the keyboard = the Remove button of what is selected (a step asks first, a connection does not).
+  useDeleteKey(active && !!(step || edge), () => { if (step) void removeStep(); else removeEdge(); });
+
   if (f.error) return (
     <div className="page-pad" style={{ padding: 16 }}>
       <button type="button" onClick={onBack} style={S.btnGhost}>← Back</button>
@@ -77,10 +86,6 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
   const p = f.pipeline;
   const ps = PIPE_STATUS[p.status];
 
-  const removeStep = async () => {
-    if (!step || !await ask({ title: `Remove ${step.title || KINDS[step.kind].label}?`, message: 'Its connections go too. Linked POs and job work are not touched.', confirmLabel: 'Remove', danger: true })) return;
-    setSel(null); f.removeStep(step.id);
-  };
   const removePipeline = async () => {
     if (!await ask({ title: `Delete ${p.title}?`, message: 'All its steps, connections and files are deleted. Linked POs and job work stay as they are.', confirmLabel: 'Delete', danger: true })) return;
     try { await deletePipeline(p.id); addToast('Pipeline deleted', 'success'); onBack(); } catch (e) { addToast(friendlyError(e), 'error'); }
@@ -136,7 +141,7 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
               <span style={{ fontSize: 11, color: T.tx3 }}>{[edge.from_step, edge.to_step].map(sid => { const s = f.steps.find(x => x.id === sid); return s ? s.title || KINDS[s.kind].label : '?'; }).join(' → ')}</span>
               <div><label style={S.fLabel} htmlFor="fe-label">What moves along it</label>
                 <input id="fe-label" key={edge.id} defaultValue={edge.label ?? ''} placeholder="e.g. 36 panels" onBlur={e => { const v = e.target.value.trim(); if (v !== (edge.label ?? '')) f.labelEdge(edge.id, v); }} style={S.fInput} /></div>
-              <button type="button" onClick={() => { setSel(null); f.removeEdge(edge.id); }} style={{ ...S.btnDanger, minHeight: 36 }}>Remove connection</button>
+              <button type="button" onClick={removeEdge} title="Or press Delete on the keyboard" style={{ ...S.btnDanger, minHeight: 36 }}>Remove connection</button>
             </div>
           )}
           {!step && !edge && <PipelineInspector p={p} steps={f.steps} files={f.files} canDelete={canDelete} addToast={addToast}

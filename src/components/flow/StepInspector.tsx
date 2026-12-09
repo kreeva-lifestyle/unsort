@@ -138,7 +138,7 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
       <div><label style={label} htmlFor="fs-notes">Note</label>
         <textarea id="fs-notes" rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} onBlur={blurText('notes')} placeholder="Anything the next person should know" style={{ ...S.fInput, height: 'auto', minHeight: 56, resize: 'vertical' }} /></div>
       <FlowAttachments pipelineId={step.pipeline_id} stepId={step.id} files={files} stepNames={stepNames} onChange={onFiles} addToast={addToast} />
-      <button type="button" onClick={onRemove} style={{ ...S.btnDanger, minHeight: 36 }}>Remove step</button>
+      <button type="button" onClick={onRemove} title="Or press Delete on the keyboard" style={{ ...S.btnDanger, minHeight: 36 }}>Remove step</button>
     </div>
   );
 }
