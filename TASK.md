@@ -580,6 +580,20 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   receiving. But 104 of the 111 finished orders have a line with no rate,
   and a finished order cannot be changed. Say yes and finished orders get
   an "Add rate" for their empty lines (only that, nothing else changes).
+  The last-price suggestion (9 Dec) reads these rates: the more are
+  filled in, the more often it has something to offer.
+- **Purchase orders: last price suggestion (9 Dec). Say if any of this
+  should change.**
+  On the order form, a line shows this vendor's last price for that
+  fabric with a "Use" button. In the order's pop-up, a line with no rate
+  or another rate shows the last price.
+  1. It reads only this vendor's orders that carry a price for that
+     fabric. Few older orders do, so it shows rarely until rates are
+     typed in.
+  2. The Receive box shows the graph of earlier rates, but no one-tap
+     "Use last price". Say if it should have one.
+  3. It works on every order type (fabric, material, job work): same
+     vendor, same item and unit. Say if it should be fabric only.
 - **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
   cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
   off for now: stickers and labels (too small), the vendor catalogs and rate
@@ -610,5 +624,5 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   Small one Claude fixes with the next challan change: in "Share Payment
   QR" the phone's Back button closes the whole challan, not just that box.
   Still to answer (they decide further tips): how an order reaches the
-  vendor today (picture, typed message or call), whether you want purchase
-  prices in the app, and who types the deliveries.
+  vendor today (picture, typed message or call), and who types the
+  deliveries.
