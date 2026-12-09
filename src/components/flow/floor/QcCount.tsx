@@ -2,7 +2,10 @@
 // which piece, how many of each size are good. A tailor with open work can
 // hand in only the job he is on, so his name fills the design and the piece
 // by itself and each size box shows how many he still holds; anyone else (a
-// job worker, the store) is taken as typed. The server checks it all again.
+// job worker, the store) is taken as typed. Opened without a name ("कोई और"):
+// once the design and the piece are chosen and one tailor alone holds that
+// piece, his name fills in by itself (owner, 9 Dec 2026) — typing a name
+// always wins. The server checks it all again.
 import { useRef, useState } from 'react';
 import { floorQc, newKey, type Lot } from './floorApi';
 import type { Ctx } from './FloorApp';
@@ -25,8 +28,11 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
   const [date, setDate] = useState(d.today);
   const [note, setNote] = useState('');
   const key = useRef(newKey());
+  const [typed, setTyped] = useState(false);   // a name typed here is never replaced
 
-  const holder = holders(d).find(h => h.job.who_key === lc(giver)) ?? null;
+  const lone = !typed && !giver && pipeId && picked.length ? holders(d).filter(h => h.pipe.id === pipeId && (!h.job.component || picked.includes(h.job.component))) : [];
+  const who = lone.length === 1 ? lone[0].job.who : giver;
+  const holder = holders(d).find(h => h.job.who_key === lc(who)) ?? null;
   const q = pipes.find(x => x.pipe.id === (holder ? holder.pipe.id : pipeId)) ?? null;
   const fixed = holder?.job.component || '';
   const parts = q ? partsOf(q.pipe, q.step) : [], shown = fixed && !parts.includes(fixed) ? [fixed, ...parts] : parts;
@@ -47,7 +53,7 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
   const what = comps.map(c => count(total, c, 'hi')).join(' + ');
   const fits = sized.every(h => h.left == null || Number(val[h.size] || 0) <= h.left) && (!bare || bare.left == null || bareKeys.reduce((t, k) => t + Number(val[k] || 0), 0) <= bare.left);
   const holds = holder && fits && hold.every(h => h.left != null) ? hold.reduce((t, h) => t + (h.left ?? 0), 0) : null;
-  const name = giver.trim();
+  const name = who.trim();
 
   const clear = () => ctx.setSaid('');
   const save = async () => {
@@ -70,9 +76,9 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
       <Head onBack={onBack} lang="hi" title="QC में आया" sub={q ? <><Code n={q.pipe.flow_number} sku={q.pipe.sku || q.pipe.title} /> · QC जाँच</> : 'QC जाँच'} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         <Label lang="hi" htmlFor="qc-giver">किसने दिया · दर्ज़ी या जॉब वर्कर</Label>
-        <input id="qc-giver" list="qc-givers" value={giver} maxLength={60} autoComplete="off" placeholder="नाम लिखें" onChange={e => { setGiver(e.target.value); setVal({}); clear(); }} style={field} />
+        <input id="qc-giver" list="qc-givers" value={who} maxLength={60} autoComplete="off" placeholder="नाम लिखें" onChange={e => { setGiver(e.target.value); setTyped(true); setVal({}); clear(); }} style={field} />
         <datalist id="qc-givers">{d.tailors.map(n => <option key={n} value={n} />)}</datalist>
-        {holder && <span style={soft}>{d.jobs.filter(j => j.who_key === holder.job.who_key).length === 1
+        {holder && <span style={soft}>{lone.length === 1 ? `अपने आप भरा गया: यह पीस सिर्फ़ ${holder.job.who} के पास है।` : d.jobs.filter(j => j.who_key === holder.job.who_key).length === 1
           ? `अपने आप भरा गया: ${holder.job.who} के पास यही एक काम है।` : `${holder.job.who} अभी इसी काम पर हैं। उनका अगला काम इसके बाद खुलेगा।`}</span>}
       </div>
       {!holder && !target.pipeId && pipes.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

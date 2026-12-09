@@ -404,9 +404,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   2. On any phone they open the app, tap "Floor login" and type their
      number and PIN. They see only Flow, and only their own part. The
      phone has no account in the app: it can open nothing else.
-  3. Make a pipeline as usual and start it. On the Stitching step, pick
-     each tailor on his cards. The list shows the tailors in Flow people;
-     a name cannot be typed (the same for the cutting master on Cutting).
+  3. Make a pipeline as usual, link its purchase order and job work
+     steps to their orders, and start it (it will not start while one of
+     them is unlinked). On the Stitching step, pick each tailor on his
+     cards. The list shows the tailors in Flow people; a name cannot be
+     typed. With one cutting master in Flow people, cutting cards take
+     his name by themselves; with more, you pick.
      Cutting, QC and ready stock then show it by themselves.
   Wrong PINs: from the third wrong try the number has to wait, longer
   each time. After ten in a row it is blocked until you set a new PIN
@@ -417,6 +420,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   (a new pipeline opens with its cards from these rules). Once cutting
   starts on a pipeline its place in the order is fixed; you can move
   only the ones not yet started.
+  What sets itself (9 Dec): a step's Done and status follow the floor's
+  entries (cut, QC, ready stock). A purchase order or job work step
+  follows its order: Done once it is received, In progress until then.
+  Nobody types those. Start and Mark done stay your tap: Mark done is
+  refused until every planned set is in ready stock (or has passed QC,
+  when the pipeline has no ready stock step). A pipeline has one due
+  date; its steps have none.
 - **Flow on the floor: built as drawn, say yes or change each.**
   1. Sign-in: phone number and a 4-digit PIN (your decision, 8 Dec). You
      or a manager set the PIN, and a person cannot change their own. Say
@@ -456,11 +466,21 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       work, while he has given nothing to QC yet from the job on his
       screen. The earlier design then goes first. Say if the job on his
       screen should stay first.
+  12. "Every set cleared" before Mark done is counted at Ready stock when
+      the pipeline has that step, else at QC. Say if passed QC should be
+      enough. If some sets will never be made, lower the pipeline's
+      pieces first, or cancel it.
+  13. A pipeline with no purchase order and no job work step can start.
+      Say if every pipeline must have at least one linked order.
+  14. Say if a pipeline should mark itself done when the last set
+      reaches ready stock (today you tap Mark done).
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the
   database ask you to approve. Tell Claude when you are at the screen and
-  it is done in a minute.
+  it is done in a minute. The same visit adds one small thing that needs
+  the same approval: Flow noticing at once when a job work entry is
+  removed (today that step catches up when the pipeline is next opened).
 - **Staff accounts can read more than their screens show.** The module
   switches in Settings → Users hide screens. The lists behind many of
   them (inventory, brand tags, tasks, activity and more) can still be read

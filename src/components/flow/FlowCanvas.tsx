@@ -2,7 +2,7 @@
 // (middle) and the panel for whatever is selected (right) — a step, a
 // connection, or nothing (= the pipeline itself, its files, save-as-template).
 // The strip at the bottom counts where the pieces are.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { useAuth } from '../../hooks/useAuth';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
@@ -14,6 +14,7 @@ import { useFlowPipeline } from './useFlowPipeline';
 import { deletePipeline } from './flowData';
 import { friendlyError } from '../../lib/friendlyError';
 import { KINDS, PIPE_STATUS, STEP_STATUS, qtyText, tint } from './flowModel';
+import { startBlock, doneBlock, onlyMasterPatch } from './flowRules';
 import { useSkuFinds } from './skuFinds';
 import { useSkuPhotos } from './SkuPhotos';
 import { namesOf } from './flowPeople';
@@ -40,6 +41,19 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
   useActiveRefetch(active, loadPeople);
   const people = [...new Set([...f.steps.flatMap(namesOf), ...floorPeople.map(x => x.name)])];
   const floor = { cutting: floorPeople.filter(x => x.kind === 'cutting').map(x => x.name), tailor: floorPeople.filter(x => x.kind === 'tailor').map(x => x.name) };
+  // One cutting master on the floor: a cutting step or card with no name is his, saved straight away (owner, 9 Dec 2026).
+  // Only while the pipeline is open: a finished one keeps what it has. A step whose save was refused is left alone,
+  // so a refusal cannot repeat itself.
+  const live = f.pipeline?.status === 'planning' || f.pipeline?.status === 'running';
+  const only = live && floor.cutting.length === 1 ? floor.cutting[0] : '';
+  const gaveUp = useRef(new Set<string>());
+  useEffect(() => {
+    if (!only) return;
+    for (const s of f.steps) {
+      const patch = gaveUp.current.has(s.id) ? null : onlyMasterPatch(s, only);
+      if (patch) void f.patchStep(s.id, patch).then(ok => { if (!ok) gaveUp.current.add(s.id); });
+    }
+  }, [f.steps, only]); // eslint-disable-line react-hooks/exhaustive-deps
   const canDelete = ['admin', 'manager'].includes(profile?.role || '');
   const { finds } = useSkuFinds(f.pipeline?.sku);
   const photo = useSkuPhotos(f.pipeline?.sku, finds?.image ?? null).pics[0]?.thumb;
@@ -71,13 +85,20 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
     if (!await ask({ title: `Delete ${p.title}?`, message: 'All its steps, connections and files are deleted. Linked POs and job work stay as they are.', confirmLabel: 'Delete', danger: true })) return;
     try { await deletePipeline(p.id); addToast('Pipeline deleted', 'success'); onBack(); } catch (e) { addToast(friendlyError(e), 'error'); }
   };
-  // Finishing a pipeline that still has open steps asks first, naming them; a finished one can be reopened.
+  // Starting needs every purchase order and job work step linked; the database refuses it too.
+  const start = async () => {
+    const why = startBlock(f.steps);
+    if (why) { addToast(why, 'error'); return; }
+    if (await f.patchPipeline({ status: 'running' })) addToast('Pipeline started', 'success');
+  };
+  // Not before every planned set is through. After that, finishing with other steps still open asks first, naming them; a finished one can be reopened.
   const finish = async () => {
+    const why = doneBlock(p, f.steps);
+    if (why) { addToast(why, 'error'); return; }
     const open = f.steps.filter(s => s.status !== 'done');
     const list = open.map(s => `${s.title || KINDS[s.kind].label} ${qtyText(s) || 'not started'} (${STEP_STATUS[s.status].label})`).join(' · ');
     if (open.length && !await ask({ title: `${open.length} step${open.length === 1 ? ' is' : 's are'} not finished`, message: `${list}. Mark the pipeline done anyway? You can reopen it later.`, confirmLabel: 'Mark done anyway' })) return;
-    f.patchPipeline({ status: 'done' });
-    addToast(open.length ? `Pipeline marked done with ${open.length} step${open.length === 1 ? '' : 's'} unfinished` : 'Pipeline marked done', 'success');
+    if (await f.patchPipeline({ status: 'done' })) addToast(open.length ? `Pipeline marked done with ${open.length} step${open.length === 1 ? '' : 's'} unfinished` : 'Pipeline marked done', 'success');
   };
   const count = (k: string) => f.steps.filter(s => s.kind === k).reduce((t, s) => t + Number(s.qty_done || 0), 0);
 
@@ -97,9 +118,9 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 6, background: tint(ps.color, 0.1), color: ps.color, border: `1px solid ${tint(ps.color, 0.25)}`, fontSize: 11, fontWeight: 500 }}>{ps.label}</span>
           <button type="button" onClick={card} disabled={carding} style={{ ...S.btnGhost, pointerEvents: carding ? 'none' : 'auto', opacity: carding ? 0.5 : 1 }}>{carding ? 'Preparing…' : 'Flow card'}</button>
-          {p.status === 'planning' && <button type="button" onClick={() => f.patchPipeline({ status: 'running' })} style={S.btnPrimary}>Start pipeline</button>}
+          {p.status === 'planning' && <button type="button" onClick={start} style={S.btnPrimary}>Start pipeline</button>}
           {p.status === 'running' && <button type="button" onClick={finish} style={S.btnSuccess}>Mark done</button>}
-          {p.status === 'done' && <button type="button" onClick={() => { f.patchPipeline({ status: 'running' }); addToast('Pipeline reopened — it is running again', 'success'); }} style={S.btnGhost}>Reopen</button>}
+          {p.status === 'done' && <button type="button" onClick={async () => { if (await f.patchPipeline({ status: 'running' })) addToast('Pipeline reopened — it is running again', 'success'); }} style={S.btnGhost}>Reopen</button>}
         </div>
       </div>
 

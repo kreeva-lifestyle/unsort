@@ -27,7 +27,7 @@ const toRows = (p: FlowPerson[]): Row[] => p.map(x => ({ name: x.name, component
 const num = (v: string) => { const n = parseFloat(v); return isNaN(n) || n < 0 ? null : n; };
 const toPeople = (r: Row[]): FlowPerson[] => r.map(x => ({ name: x.name, planned: num(x.planned), done: num(x.done) ?? 0, size: x.size || null, component: x.component || null }));
 
-export default function StepPeople({ step, word, names, pick, sizes, parts, plan, onPatch }: {
+export default function StepPeople({ step, word, names, pick, only, sizes, parts, plan, onPatch }: {
   step: FlowStep;
   /** "tailor", "cutting master", "person". */
   word: string;
@@ -35,6 +35,8 @@ export default function StepPeople({ step, word, names, pick, sizes, parts, plan
   names: string[];
   /** Cutting and stitching: the Flow people who do this work. The name is then picked from them, never typed. */
   pick?: string[] | null;
+  /** Cutting with one cutting master on the floor: his name, which a new card starts with. */
+  only?: string;
   /** The design's sizes when this step is given out by size (cutting, stitching); empty otherwise. */
   sizes: string[];
   /** The pieces one set is made of (LEHENGA, BLOUSE…); empty when not known. */
@@ -44,11 +46,12 @@ export default function StepPeople({ step, word, names, pick, sizes, parts, plan
   onPatch: (patch: Partial<FlowStep>) => void;
 }) {
   const one = sizes.length === 1 ? sizes[0] : '';
-  const first = (): Row => ({ name: step.assignee ?? '', component: '', size: one, planned: step.qty_planned?.toString() ?? '', done: step.qty_done ? String(step.qty_done) : '' });
+  const dflt = step.assignee ?? only ?? '';
+  const first = (): Row => ({ name: dflt, component: '', size: one, planned: step.qty_planned?.toString() ?? '', done: step.qty_done ? String(step.qty_done) : '' });
   // Nothing saved yet on a sized step: one card for each size of the plan (shown, not saved until something is typed).
   const seed = (): Row[] => (step.people?.length ? toRows(step.people)
     : !sizes.length ? (parts.length > 1 ? [first()] : [])
-    : plan.length ? plan.map(l => ({ name: step.assignee ?? '', component: '', size: l.size ?? '', planned: String(l.qty), done: '' })) : [first()]);
+    : plan.length ? plan.map(l => ({ name: dflt, component: '', size: l.size ?? '', planned: String(l.qty), done: '' })) : [first()]);
   const [rows, setRows] = useState<Row[]>(seed);
   useEffect(() => { setRows(seed()); }, [step.id, sizes.join('|'), parts.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   // The cards also change from outside this box (an entry from the floor fills Done, a reload): show that, but never
@@ -69,7 +72,7 @@ export default function StepPeople({ step, word, names, pick, sizes, parts, plan
   const add = () => {
     const base = rows.length ? rows : [first()];
     if (!rows.length) save(base); // the list takes over from the single name box straight away
-    setRows([...base, { name: '', component: '', size: one, planned: '', done: '' }]);
+    setRows([...base, { name: only ?? '', component: '', size: one, planned: '', done: '' }]);
   };
   const remove = (i: number) => { const next = rows.filter((_, j) => j !== i); setRows(next); save(next); };
   // Each piece is planned in full: the cards of one component should add up to the step's plan.
@@ -88,7 +91,7 @@ export default function StepPeople({ step, word, names, pick, sizes, parts, plan
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: `1px solid ${sizes.length > 1 && filled(r) && !r.size ? T.re : T.bd}`, borderRadius: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 36px', gap: 6 }}>
               {pick
-                ? <PersonPick value={r.name} names={pick} blank={step.kind === 'cutting' ? 'Any cutting master' : `Choose the ${word}`} label={`Name of ${word} ${i + 1}`} onChange={v => set(i, 'name', v, true)} style={{ ...box, padding: '8px 6px' }} />
+                ? <PersonPick value={r.name} names={pick} auto={!!only} blank={`Choose the ${word}`} label={`Name of ${word} ${i + 1}`} onChange={v => set(i, 'name', v, true)} style={{ ...box, padding: '8px 6px' }} />
                 : <input list="flow-people" value={r.name} aria-label={`Name of ${word} ${i + 1}`} placeholder={`Name of the ${word}`} onChange={e => set(i, 'name', e.target.value)} onBlur={() => save(rows)} style={box} />}
               <button type="button" onClick={() => remove(i)} aria-label={`Remove ${who}`} style={{ ...S.btnGhost, minHeight: 36, padding: 0, fontSize: 16, lineHeight: 1 }}>&#215;</button>
             </div>
@@ -107,7 +110,7 @@ export default function StepPeople({ step, word, names, pick, sizes, parts, plan
           </div>
         );
       })}
-      {pick && rows.length > 0 && <PickNotes names={pick} used={rows.map(r => r.name)} word={word} />}
+      {pick && rows.length > 0 && <PickNotes names={pick} used={rows.map(r => r.name)} word={word} open={step.kind === 'cutting'} />}
       {needSize.length > 0 && <div style={{ fontSize: 11, color: T.re }}>Choose the size on the red card{needSize.length === 1 ? '' : 's'} — nothing is saved until then.</div>}
       {one && rows.length > 0 && <div style={{ fontSize: 11, color: T.tx3 }}>One size for this design: {one}.</div>}
       {split && <div style={{ fontSize: 11, color: T.tx3 }}>Given out by size: {split}</div>}
