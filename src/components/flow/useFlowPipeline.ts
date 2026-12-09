@@ -9,7 +9,7 @@ import { friendlyError } from '../../lib/friendlyError';
 import { logSwallowed } from '../../lib/errorLogger';
 import * as db from './flowData';
 import { KINDS, freeSpot } from './flowModel';
-import { stepDoneBlock, joinBlock } from './flowRules';
+import { stepDoneBlock, stepWaits, joinBlock } from './flowRules';
 import type { FlowPipeline, FlowStep, FlowEdge, FlowAttachment, FlowKind } from '../../types/flow';
 
 // The order's own numbers onto its linked step: Done is what has arrived, who
@@ -19,16 +19,18 @@ import type { FlowPipeline, FlowStep, FlowEdge, FlowAttachment, FlowKind } from 
 // itself the moment an order changes (flow_step_link_guard); this is the same
 // rule for the screen, and it saves a step the database has not caught up on
 // (a failed save is logged; the screen still shows the order's truth).
-// The purchase order comes first: a job work step whose order is received
-// waits as In progress while a purchase order of the pipeline is still open.
-function syncFromOrders(steps: FlowStep[], links: Record<string, db.LinkInfo>): FlowStep[] {
-  const poOpen = steps.some(s => s.kind === 'po' && !(s.po_id && links[s.po_id] ? links[s.po_id].complete : s.status === 'done'));
+// Steps follow the arrows: a job work step whose order is received waits as
+// In progress while a step joined before it is not Done.
+function syncFromOrders(steps: FlowStep[], edges: FlowEdge[], links: Record<string, db.LinkInfo>): FlowStep[] {
+  // The purchase order steps as their orders stand now; every other step as the database has it.
+  const now = steps.map(s => (s.kind === 'po' && s.po_id && links[s.po_id] ? { ...s, status: links[s.po_id].complete ? 'done' as const : 'active' as const } : s));
   return steps.map(s => {
     const l = links[s.po_id || s.jobwork_order_id || ''];
     if (!l) return s;
     const patch: Partial<FlowStep> = {};
     if (l.got != null && Number(s.qty_done) !== l.got) patch.qty_done = l.got;
-    const status = l.complete && !(s.kind === 'jobwork' && poOpen && s.status !== 'done') ? 'done' : 'active';
+    const held = s.kind === 'jobwork' && s.status !== 'done' && stepWaits(s, now, edges).length > 0;
+    const status = l.complete && !held ? 'done' : 'active';
     if (s.status !== status) patch.status = status;
     if (l.vendor && s.assignee !== l.vendor) patch.assignee = l.vendor;   // who does it = the order's vendor
     if (!Object.keys(patch).length) return s;
@@ -52,7 +54,7 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
       setPipeline(r.pipeline); setEdges(r.edges); setFiles(r.files); setError('');
       const l = await db.loadLinks(r.steps);
       setLinks(l);
-      setSteps(syncFromOrders(r.steps, l));
+      setSteps(syncFromOrders(r.steps, r.edges, l));
     } catch (e) { setError(friendlyError(e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -61,16 +63,16 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
 
   /** Saves a change to a step; false when the save was refused (the screen is then read again). */
   const patchStep = async (sid: string, patch: Partial<FlowStep>): Promise<boolean> => {
-    // The purchase order comes first: Done by hand is refused while one is open; Done from a count waits as In progress.
-    const cur = steps.find(s => s.id === sid), wait = cur && patch.status === 'done' ? stepDoneBlock(cur, steps) : '';
+    // Steps follow the arrows: Done by hand is refused while a step before it is open; Done from a count waits as In progress.
+    const cur = steps.find(s => s.id === sid), wait = cur && patch.status === 'done' ? stepDoneBlock(cur, steps, edges) : '';
     if (wait && Object.keys(patch).length === 1) { addToast(wait, 'error'); return false; }
     if (wait) patch = { ...patch, status: 'active' };
     const next = steps.map(s => (s.id === sid ? { ...s, ...patch } : s));
     setSteps(next);
     try {
       await db.updateStep(sid, patch);
-      // A link can finish a purchase order step, and the database then finishes the steps that waited for it: read it all.
-      if ('po_id' in patch || 'jobwork_order_id' in patch) await load();
+      // A link can finish a purchase order step, and a step that turns Done frees the ones that waited for it: the database finishes those, so read it all.
+      if ('po_id' in patch || 'jobwork_order_id' in patch || patch.status === 'done') await load();
       return true;
     } catch (e) { fail(e); return false; }
   };
@@ -78,7 +80,7 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
   /** Show on screen what the database already did to a step (no save). */
   const showStep = (sid: string, patch: Partial<FlowStep>) => setSteps(prev => prev.map(s => {
     if (s.id !== sid) return s;
-    return { ...s, ...patch, ...(patch.status === 'done' && stepDoneBlock(s, prev) ? { status: 'active' as const } : {}) };   // as the database keeps it
+    return { ...s, ...patch, ...(patch.status === 'done' && stepDoneBlock(s, prev, edges) ? { status: 'active' as const } : {}) };   // as the database keeps it
   }));
 
   const addStepOf = async (kind: FlowKind, label: string): Promise<string | null> => {
@@ -91,10 +93,12 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
       return s.id;
     } catch (e) { fail(e); return null; } finally { setBusy(false); }
   };
+  /** Taking a step or a connection away can free the steps that waited for it: the database finishes them, and the screen reads it again. */
+  const settle = async () => { try { if (await db.settle(id)) await load(); } catch (e) { logSwallowed('flow: settle after a removal', e); } };
   const removeStep = async (sid: string) => {
     setSteps(prev => prev.filter(s => s.id !== sid));
     setEdges(prev => prev.filter(e => e.from_step !== sid && e.to_step !== sid));
-    try { await db.deleteStep(sid); addToast('Step removed', 'success'); } catch (e) { fail(e); }
+    try { await db.deleteStep(sid); addToast('Step removed', 'success'); await settle(); } catch (e) { fail(e); }
   };
 
   const connect = async (from: string, to: string) => {
@@ -109,7 +113,7 @@ export function useFlowPipeline(id: string, addToast: (m: string, t?: string) =>
   };
   const removeEdge = async (eid: string) => {
     setEdges(prev => prev.filter(e => e.id !== eid));
-    try { await db.deleteEdge(eid); } catch (e) { fail(e); }
+    try { await db.deleteEdge(eid); await settle(); } catch (e) { fail(e); }
   };
 
   /** Saves a change to the pipeline; false when the save was refused (the database checks Start and Done itself). */

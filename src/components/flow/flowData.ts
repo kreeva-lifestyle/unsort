@@ -83,6 +83,8 @@ export async function addEdge(pipelineId: string, from: string, to: string): Pro
 }
 export async function updateEdge(id: string, label: string | null) { must(await supabase.from('flow_edges').update({ label }).eq('id', id)); }
 export async function deleteEdge(id: string) { must(await supabase.from('flow_edges').delete().eq('id', id)); }
+/** Finishes the steps of a pipeline that only waited for a step or connection just taken away; returns how many. */
+export async function settle(pipelineId: string): Promise<number> { return Number(must(await supabase.rpc('flow_settle', { p_pipeline: pipelineId }))) || 0; }
 
 export async function listTemplates(): Promise<FlowTemplate[]> {
   return must(await supabase.from('flow_templates').select('id, name, graph, created_by, created_at').order('name')) as FlowTemplate[];
