@@ -3,17 +3,23 @@
 // "Cancel" on a line whose balance is not coming (owner's ask: cancel one
 // fabric, keep the rest). A cancelled line stays on the order, marked
 // cancelled with its reason: what arrived on it stands, the balance is gone.
+// A line whose rate is empty, or not the vendor's last price for that fabric,
+// says what the last price was (owner, 9 Dec 2026; poLastRate).
 // Split out of PODetail so that file stays under the 200-line limit.
 import { T, S } from '../../lib/theme';
 import { itemLabel, lineNote } from './poItemLabel';
 import { fmtQty } from './poStats';
+import { LastRateNote } from './POLastRate';
+import { useVendorLastRates, lastRateFor } from './poLastRate';
 import type { PurchaseOrderItem } from '../../types/database';
 
 const inr = (n: unknown) => Number(n || 0).toLocaleString('en-IN');
 const n = (v: unknown) => Number(v || 0);
 
-export default function POLineTable({ items, forPieces, canCancel, busy, onCancel }: {
+export default function POLineTable({ items, vendor, poId, forPieces, canCancel, busy, onCancel }: {
   items: PurchaseOrderItem[];
+  /** The order and its vendor: the last price is this vendor's, from the orders raised before this one. */
+  vendor: { id: string | null; name: string }; poId: string;
   /** The order's "for how many pcs" (null on a lump sum) — names what the planned part was for. */
   forPieces: number | null;
   /** The order is open and the user may cancel a line (admin / manager). */
@@ -24,6 +30,7 @@ export default function POLineTable({ items, forPieces, canCancel, busy, onCance
   // The last live line is never cancelled on its own — that is Cancel PO / Close remaining.
   const live = items.filter(it => !it.cancelled_at).length;
   const action = canCancel && live > 1;
+  const lastRates = useVendorLastRates(vendor, poId);
   const num: React.CSSProperties = { ...S.tdStyle, textAlign: 'right', fontFamily: T.mono };
   return (
     <div style={{ border: `1px solid ${T.bd}`, borderRadius: 10, overflow: 'hidden', marginBottom: 14 }}>
@@ -53,6 +60,7 @@ export default function POLineTable({ items, forPieces, canCancel, busy, onCance
                         {fmtQty(qty - buf)} for {forPieces ? `${forPieces} pcs` : 'the plan'} + {fmtQty(buf)} buffer
                       </div>
                     )}
+                    {!(cancelled && got === 0) && <LastRateNote hit={lastRateFor(lastRates, it)} rate={it.rate} />}
                     {cancelled && (
                       <div style={{ fontSize: 11, color: T.re, marginTop: 3 }}>
                         Cancelled {fmtQty(n(it.cancelled_qty))}{got > 0 ? ' (the balance)' : ''}{it.cancel_reason ? <span style={{ color: T.tx3 }}> · {it.cancel_reason}</span> : null}
