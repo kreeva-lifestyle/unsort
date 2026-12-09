@@ -1,11 +1,13 @@
 // "QC में आया" — count the good pieces (canvas board "QC 2"). Who gave them,
-// which piece, how many of each size are good. A tailor with open work can
-// hand in only the job he is on, so his name fills the design and the piece
-// by itself and each size box shows how many he still holds; anyone else (a
-// job worker, the store) is taken as typed. Opened without a name ("कोई और"):
-// once the design and the piece are chosen and one tailor alone holds that
-// piece, his name fills in by itself (owner, 9 Dec 2026) — typing a name
-// always wins. The server checks it all again.
+// which piece, how many of each size are good. The giver is tapped, never
+// typed (owner, 9 Dec 2026, "smart map": a typed name can land on nobody's
+// card). Opened from a tailor's row or a store row, the name is fixed. Opened
+// without one ("कोई और"): the design and the piece come first, then who gave
+// it — the tailors whose open job is that piece (one alone is chosen by
+// itself), the design's job workers (who does its job work steps) or the
+// store. A tailor can hand in only the job he is on, so his name fixes the
+// piece and each size box shows how many he still holds. The server checks it
+// all again.
 import { useRef, useState } from 'react';
 import { floorQc, newKey, type Lot } from './floorApi';
 import type { Ctx } from './FloorApp';
@@ -14,6 +16,10 @@ import { held, holders, partsOf, qcPipes } from './floorQcModel';
 import { count, day, num, piece, refusal } from './floorWords';
 import { Box, Code, Head, Label, Page, Primary, SizeBoxes, chip, dateField, field, soft, type SizeBox } from './floorUi';
 
+/** Pieces with no cutting or stitching come from the store: the name they are saved under, and how it reads. */
+const STORE = 'Store';
+const nameOf = (n: string) => (lc(n) === lc(STORE) ? 'स्टोर' : n);
+
 /** Where the count starts from: a tailor's card, a store piece, or nothing ("कोई और"). */
 export interface QcTarget { pipeId?: string; giver?: string; comps?: string[] }
 /** Which save the "सेव हो गया" screen is about (it reads what was written by the save's key), and whose card it filled. */
@@ -21,17 +27,24 @@ export interface QcDone { pipeId: string; key: string; giver: string; tailor: bo
 
 export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; target: QcTarget; onBack: () => void; onSaved: (s: QcDone) => void }) {
   const { d } = ctx, pipes = qcPipes(d);
-  const [giver, setGiver] = useState(target.giver ?? '');
+  const preset = !!target.giver;   // opened from a tailor's row or a store row: the name is fixed
+  const [tapped, setTapped] = useState('');
   const [pipeId, setPipeId] = useState<string | null>(target.pipeId ?? (pipes.length === 1 ? pipes[0].pipe.id : null));
   const [picked, setPicked] = useState<string[]>(target.comps ?? []);
   const [val, setVal] = useState<Record<string, string>>({});
   const [date, setDate] = useState(d.today);
   const [note, setNote] = useState('');
   const key = useRef(newKey());
-  const [typed, setTyped] = useState(false);   // a name typed here is never replaced
 
-  const lone = !typed && !giver && pipeId && picked.length ? holders(d).filter(h => h.pipe.id === pipeId && (!h.job.component || picked.includes(h.job.component))) : [];
-  const who = lone.length === 1 ? lone[0].job.who : giver;
+  // "कोई और": who can have given the chosen piece of the chosen design. Only a name that is one of the choices counts.
+  // A tailor hands in the one piece he is on (or the whole set, when his card names no piece), so he is a choice only when that is all that was tapped.
+  const cands = !preset && pipeId && picked.length ? holders(d).filter(h => h.pipe.id === pipeId && (!h.job.component || (picked.length === 1 && picked[0] === h.job.component))) : [];
+  const workers = preset ? [] : pipes.find(x => x.pipe.id === pipeId)?.pipe.workers ?? [];
+  const opts = [...cands.map(h => ({ n: h.job.who, text: h.job.who })), ...workers.map(w => ({ n: w, text: `${w} · जॉब वर्क` })), { n: STORE, text: 'स्टोर' }]
+    .filter((o, i, all) => all.findIndex(x => lc(x.n) === lc(o.n)) === i);
+  const choice = opts.find(o => lc(o.n) === lc(tapped))?.n ?? '';
+  const auto = !choice && cands.length === 1;
+  const who = preset ? target.giver ?? '' : choice || (auto ? cands[0].job.who : '');
   const holder = holders(d).find(h => h.job.who_key === lc(who)) ?? null;
   const q = pipes.find(x => x.pipe.id === (holder ? holder.pipe.id : pipeId)) ?? null;
   const fixed = holder?.job.component || '';
@@ -57,8 +70,9 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
 
   const clear = () => ctx.setSaid('');
   const save = async () => {
-    if (!name) return ctx.setSaid(refusal('giver', {}, 'hi'));
     if (!q) return ctx.setSaid('कौन सा डिज़ाइन है, यह चुनें।');
+    if (!comps.length && !holder) return ctx.setSaid(refusal('component', {}, 'hi'));
+    if (!name) return ctx.setSaid(refusal('giver', {}, 'hi'));
     if (!comps.length) return ctx.setSaid(refusal('component', {}, 'hi'));
     if (!total) return ctx.setSaid('कितने सही हैं, यह लिखें।');
     if (!date || date > d.today) return ctx.setSaid(refusal('future_date', {}, 'hi'));
@@ -71,20 +85,32 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
       onSaved({ pipeId: q.pipe.id, key: key.current, giver: holder?.job.who ?? name, tailor: !!holder, job: fixed });
   };
 
+  const whoNote = !holder ? '' : auto ? `अपने आप भरा गया: यह पीस सिर्फ़ ${holder.job.who} के पास है।`
+    : d.jobs.filter(j => j.who_key === holder.job.who_key).length === 1 ? `अपने आप भरा गया: ${holder.job.who} के पास यही एक काम है।` : `${holder.job.who} अभी इसी काम पर हैं। उनका अगला काम इसके बाद खुलेगा।`;
+  const giverBlock = preset
+    ? <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <Label lang="hi">किसने दिया</Label>
+        <div id="qc-giver" style={{ ...field, display: 'flex', alignItems: 'center', fontWeight: 600 }}>{nameOf(who)}</div>
+        {whoNote && <span style={soft}>{whoNote}</span>}
+      </div>
+    : q && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <Label lang="hi">किसने दिया</Label>
+        <div role="radiogroup" aria-label="किसने दिया" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {opts.map(o => <button key={lc(o.n)} type="button" role="radio" aria-checked={lc(o.n) === lc(who)} style={chip(lc(o.n) === lc(who))}
+            onClick={() => { setTapped(lc(o.n) === lc(choice) ? '' : o.n); setVal({}); clear(); }}>{o.text}</button>)}
+        </div>
+        {whoNote && <span style={soft}>{whoNote}</span>}
+        <span style={soft}>{picked.length ? 'नाम यहाँ न हो तो एडमिन को बताएँ। नाम लिखा नहीं जा सकता।' : 'पीस चुनने पर उस दर्ज़ी का नाम भी यहाँ आएगा जिसके पास वह पीस है।'}</span>
+      </div>;
+
   return (
     <Page>
       <Head onBack={onBack} lang="hi" title="QC में आया" sub={q ? <><Code n={q.pipe.flow_number} sku={q.pipe.sku || q.pipe.title} /> · QC जाँच</> : 'QC जाँच'} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-        <Label lang="hi" htmlFor="qc-giver">किसने दिया · दर्ज़ी या जॉब वर्कर</Label>
-        <input id="qc-giver" list="qc-givers" value={who} maxLength={60} autoComplete="off" placeholder="नाम लिखें" onChange={e => { setGiver(e.target.value); setTyped(true); setVal({}); clear(); }} style={field} />
-        <datalist id="qc-givers">{d.tailors.map(n => <option key={n} value={n} />)}</datalist>
-        {holder && <span style={soft}>{lone.length === 1 ? `अपने आप भरा गया: यह पीस सिर्फ़ ${holder.job.who} के पास है।` : d.jobs.filter(j => j.who_key === holder.job.who_key).length === 1
-          ? `अपने आप भरा गया: ${holder.job.who} के पास यही एक काम है।` : `${holder.job.who} अभी इसी काम पर हैं। उनका अगला काम इसके बाद खुलेगा।`}</span>}
-      </div>
-      {!holder && !target.pipeId && pipes.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {preset && giverBlock}
+      {!preset && !target.pipeId && pipes.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Label lang="hi">कौन सा डिज़ाइन</Label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {pipes.map(x => <button key={x.pipe.id} type="button" aria-pressed={pipeId === x.pipe.id} onClick={() => { setPipeId(x.pipe.id); setPicked([]); setVal({}); clear(); }} style={chip(pipeId === x.pipe.id)}>F-{x.pipe.flow_number} {x.pipe.sku || x.pipe.title}</button>)}
+          {pipes.map(x => <button key={x.pipe.id} type="button" aria-pressed={pipeId === x.pipe.id} onClick={() => { setPipeId(x.pipe.id); setPicked([]); setVal({}); setTapped(''); clear(); }} style={chip(pipeId === x.pipe.id)}>F-{x.pipe.flow_number} {x.pipe.sku || x.pipe.title}</button>)}
         </div>
       </div>}
       {q && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -99,6 +125,7 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
         </div>
         {!fixed && shown.length > 1 && <span style={soft}>एक साथ आए हों तो एक से ज़्यादा चुनें।</span>}
       </div>}
+      {!preset && giverBlock}
       {q && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Label lang="hi">कितने सही हैं</Label>
         <SizeBoxes boxes={boxes} value={val} onChange={(k, v) => { setVal(x => ({ ...x, [k]: v })); clear(); }} onEnter={save} />
@@ -114,8 +141,8 @@ export default function QcCount({ ctx, target, onBack, onSaved }: { ctx: Ctx; ta
           <input id="qc-note" value={note} maxLength={300} placeholder="ख़राबी, बंडल नंबर" onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void save(); }} style={field} />
         </div>
       </div>
-      <span style={soft}>सिर्फ़ सही पीस गिनें। जिस पीस में सुधार चाहिए वह {name || 'देने वाले'} को वापस जाएगा और उन्हीं के नाम रहेगा।</span>
-      {total > 0 && comps.length > 0 && name && <Box tone="plain">{name} से {what}{sizes ? ` · ${sizes}` : ''} सही{holds != null && comps.length === 1 ? ` · ${num(Math.max(0, holds - total))} उनके पास बाकी` : ''} · {day(date, 'hi')}</Box>}
+      <span style={soft}>सिर्फ़ सही पीस गिनें। जिस पीस में सुधार चाहिए वह {nameOf(name) || 'देने वाले'} को वापस जाएगा और उन्हीं के नाम रहेगा।</span>
+      {total > 0 && comps.length > 0 && name && <Box tone="plain">{nameOf(name)} से {what}{sizes ? ` · ${sizes}` : ''} सही{holds != null && comps.length === 1 ? ` · ${num(Math.max(0, holds - total))} उनके पास बाकी` : ''} · {day(date, 'hi')}</Box>}
       {ctx.said && <Box tone="err">{ctx.said}</Box>}
       <div style={{ marginTop: 'auto' }}>
         <Primary onClick={save} busy={ctx.busy}>{ctx.busy ? 'सेव हो रहा है…' : total > 0 && comps.length ? `+ ${what} जमा करें` : 'जमा करें'}</Primary>

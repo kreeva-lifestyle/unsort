@@ -82,7 +82,7 @@ function Home({ ctx, go }: { ctx: Ctx; go: (v: View) => void }) {
         </button>
       ))}
       {hs.length === 0 && <Box tone="plain">अभी किसी दर्ज़ी के पास काम नहीं है।</Box>}
-      {pipes.length > 0 && <Ghost wide onClick={() => go({ v: 'count', t: {} })}>कोई और · जॉब वर्कर या दूसरा नाम</Ghost>}
+      {pipes.length > 0 && <Ghost wide onClick={() => go({ v: 'count', t: {} })}>कोई और · जॉब वर्कर या स्टोर</Ghost>}
       {idle.length > 0 && <span style={soft}>अभी देने को कुछ नहीं: {idle.join(', ')}।</span>}
       <Sect>QC में आया</Sect>
       {pipes.length === 0 && <Box tone="plain">अभी QC के लिए कोई काम चालू नहीं है।</Box>}
