@@ -113,7 +113,7 @@ export interface InventoryItem {
   product_id: string;
   batch_number: string | null;
   serial_number: string | null;
-  status: 'unsorted' | 'damaged' | 'dry_clean' | 'complete' | 'completed' | null;
+  status: 'unsorted' | 'damaged' | 'complete' | 'completed' | null;
   damage_type: string | null;
   damage_description: string | null;
   damage_severity: 'minor' | 'moderate' | 'severe' | 'critical' | null;
@@ -137,7 +137,7 @@ export type InventoryItemInsert = {
   product_id: string;
   batch_number?: string | null;
   serial_number?: string | null;
-  status?: 'unsorted' | 'damaged' | 'dry_clean' | 'complete' | 'completed' | null;
+  status?: 'unsorted' | 'damaged' | 'complete' | 'completed' | null;
   damage_type?: string | null;
   damage_description?: string | null;
   damage_severity?: 'minor' | 'moderate' | 'severe' | 'critical' | null;
@@ -656,7 +656,7 @@ export type CashChallanPaymentInsert = {
 };
 
 // Constant arrays for dropdowns / validation
-export const INVENTORY_STATUSES: InventoryStatus[] = ['unsorted', 'damaged', 'dry_clean', 'complete', 'completed'];
+export const INVENTORY_STATUSES: InventoryStatus[] = ['unsorted', 'damaged', 'complete', 'completed'];
 export const COMPONENT_STATUSES: ComponentStatus[] = ['missing', 'present', 'damaged'];
 export const DAMAGE_REPORT_STATUSES: DamageReportStatus[] = ['open', 'investigating', 'resolved', 'closed'];
 export const DAMAGE_SEVERITIES: DamageSeverity[] = ['minor', 'moderate', 'severe', 'critical'];

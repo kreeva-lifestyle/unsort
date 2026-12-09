@@ -189,7 +189,7 @@ would look like.
 
 ### Status Indicators
 - Dot + label pattern (not pills): 8px circle + fontSize 11 text
-- Colors: completed=`T.gr`, damaged=`T.re`, unsorted=`T.yl`, dry_clean=`T.bl`
+- Colors: completed=`T.gr`, damaged=`T.re`, unsorted=`T.yl`
 - Status badges: padding 2px 8px, borderRadius 4, fontSize 9, fontWeight 600
 
 ### Pagination

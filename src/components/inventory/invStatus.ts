@@ -1,5 +1,5 @@
 // Inventory list helpers shared by the page and its rows/cards: the status
-// colours (dot + plain label, never a pill in a list), the label text, and
+// colours (dot + plain label, never a pill in a list) and
 // an item's age — how long it has sat in inventory, amber past two weeks,
 // red past a month. Pure.
 import { T } from '../../lib/theme';
@@ -9,7 +9,6 @@ export const STATUS_DOT_COLOR: Record<string, string> = {
   complete: T.gr,
   damaged: T.re,
   unsorted: T.yl,
-  dry_clean: T.bl,
 };
 
 export const statusTag = (status: string): React.CSSProperties => ({
@@ -21,8 +20,6 @@ export const statusTag = (status: string): React.CSSProperties => ({
   fontWeight: 500,
   color: STATUS_DOT_COLOR[status] || STATUS_DOT_COLOR.unsorted,
 });
-
-export const statusLabel = (status: string): string => (status === 'dry_clean' ? 'Dry Clean' : status);
 
 /** "12 Oct · 9d" with the colour for how long the item has waited. */
 export const ageOf = (createdAt: string | null | undefined): { date: string; days: number; color: string } | null => {
