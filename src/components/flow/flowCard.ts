@@ -13,7 +13,7 @@ import { loadForCanvas } from '../minis/costing/costingShare';
 import { jpegToPdf } from './stockNotePdf';
 import { W, H, M, INK, SOFT, LINE, BAND, fit } from './stockNote';
 import { fmtDate, todayIST } from './flowStock';
-import { KINDS, STEP_STATUS, PIPE_STATUS } from './flowModel';
+import { KINDS, STEP_STATUS, PIPE_STATUS, flowUnit } from './flowModel';
 import type { LinkInfo } from './flowData';
 import type { SkuSizes } from './flowSizes';
 import type { FlowPipeline, FlowStep } from '../../types/flow';
@@ -76,7 +76,7 @@ export function drawFlowCard(p: FlowPipeline, steps: FlowStep[], links: Record<s
     x.fillStyle = SOFT; font(20); x.fillText(KINDS[s.kind].label, col[1], y + 10 + LH);
     x.fillStyle = INK; font(22);
     who.forEach((w, i) => x.fillText(fit(x, w, col[3] - col[2] - 16), col[2], y + 10 + i * LH));
-    const unit = s.unit || '';
+    const unit = flowUnit(s.unit);
     x.fillText(s.qty_planned ? n(Number(s.qty_planned)) : '—', col[3], y + 10);
     font(22, 700); x.fillText(n(Number(s.qty_done || 0)), col[4], y + 10);
     if (unit) { x.fillStyle = SOFT; font(19); x.fillText(fit(x, unit, 90), col[3], y + 10 + LH); }

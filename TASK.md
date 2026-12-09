@@ -404,8 +404,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   2. On any phone they open the app, tap "Floor login" and type their
      number and PIN. They see only Flow, and only their own part. The
      phone has no account in the app: it can open nothing else.
-  3. Make a pipeline as usual and start it. On the Stitching step, type
-     each tailor's name on his cards (same spelling as in Flow people).
+  3. Make a pipeline as usual and start it. On the Stitching step, pick
+     each tailor on his cards. The list shows the tailors in Flow people;
+     a name cannot be typed (the same for the cutting master on Cutting).
      Cutting, QC and ready stock then show it by themselves.
   Wrong PINs: from the third wrong try the number has to wait, longer
   each time. After ten in a row it is blocked until you set a new PIN
@@ -447,7 +448,8 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   9. A wrong entry: the person tells you by word of mouth. Or a "Wrong?
      Tell admin" button that marks the entry for you in the app.
   10. To rename a Flow person: remove the name, add the new one, and
-      retype it on the cards. Say if a Rename button is wanted.
+      pick it again on the cards (a card with the old name is marked
+      "not listed" in yellow). Say if a Rename button is wanted.
   11. Jobs reach a tailor in the order their cutting started (your rule
       of 8 Dec); your Work order and due dates no longer change that. One
       case is left: a design that was cut earlier comes back late from job

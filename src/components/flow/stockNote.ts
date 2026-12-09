@@ -6,6 +6,7 @@
 // warehouse to sign. Shared through the phone's share sheet; downloaded on a
 // computer. Printed colours are literals — this is a document, not the app.
 import { loadLogo, drawLogo } from '../../lib/brandLogo';
+import { flowUnit } from './flowModel';
 import { skuBigPhoto } from '../../lib/skuThumbs';
 import { downloadFile } from '../../lib/downloadFile';
 import { exportName } from '../../lib/exportName';
@@ -50,7 +51,7 @@ export function drawStockNote(p: FlowPipeline, step: FlowStep, rows: FlowStockEn
   x.fillStyle = SOFT; font(22, 600); x.fillText('SKU', M, y);
   x.fillStyle = INK; font(58, 700); x.fillText(fit(x, p.sku || '—', textW), M, y + 28);
   font(28, 500); x.fillText(fit(x, p.title, textW), M, y + 104);
-  const unit = step.unit || 'pcs';
+  const unit = flowUnit(step.unit) || 'pcs';
   const facts: [string, string][] = [['Flow', `F-${p.flow_number}`], ['Step', step.title || 'Ready stock'], ...(sz.label ? [['Type', sz.label] as [string, string]] : []), ...(p.sizes ? [['Plan', p.sizes] as [string, string]] : [])];
   facts.forEach(([k, v], i) => {
     x.fillStyle = SOFT; font(22); x.fillText(k, M, y + 152 + i * 34);

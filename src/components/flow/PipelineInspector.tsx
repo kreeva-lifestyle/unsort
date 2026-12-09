@@ -2,6 +2,10 @@
 // SKU (catalog suggestions, like Cash Challan), pieces, size split, due date,
 // status, note — the design's photos and its POs / job work not on the canvas
 // yet, every file attached, "Save as template", and Delete for admin / manager.
+// The size split follows what the master sheet says about the design: a
+// semi-stitched or unstitched one has no sizes, so it gets no box (owner,
+// 9 Dec 2026: "why does it show size when system already know it's
+// semi-stitched").
 import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
@@ -10,6 +14,8 @@ import FlowAttachments from './FlowAttachments';
 import SkuInput from '../ui/SkuInput';
 import SkuPanel from './SkuPanel';
 import { skuKey } from './skuFinds';
+import { useSkuSizes } from './flowSizes';
+import { useProductCatalog } from '../../hooks/useProductCatalog';
 import type { FlowPipeline, FlowPipelineStatus, FlowStep, FlowAttachment } from '../../types/flow';
 
 export default function PipelineInspector({ p, steps, files, canDelete, onPatch, onFiles, onSaveTemplate, onDelete, onLinked, addToast }: {
@@ -28,6 +34,12 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
   const [f, setF] = useState({ title: p.title, sku: p.sku ?? '', pieces: p.pieces?.toString() ?? '', sizes: p.sizes ?? '', notes: p.notes ?? '' });
   const [tpl, setTpl] = useState('');
   const [saving, setSaving] = useState(false);
+  // No sizes for this design: nothing to split. A split typed earlier (the SKU was changed since) stays in its box
+  // so it can be seen and cleared. While the design list is still loading, the place is kept empty, not guessed.
+  const sz = useSkuSizes(p.sku);
+  const { loading: listLoading } = useProductCatalog();
+  const noSizes = !!sz.label && sz.sizes.length === 0;
+  const sizeBox = !!p.sizes || !(noSizes || (listLoading && !!p.sku));
   useEffect(() => { setF({ title: p.title, sku: p.sku ?? '', pieces: p.pieces?.toString() ?? '', sizes: p.sizes ?? '', notes: p.notes ?? '' }); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const blur = (key: 'title' | 'sku' | 'sizes' | 'notes') => () => {
     const v = key === 'sku' ? skuKey(f.sku) : f[key].trim();
@@ -54,8 +66,13 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
           <input id="fp-pcs" inputMode="numeric" value={f.pieces} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, pieces: e.target.value.replace(/\D/g, '') })}
             onBlur={() => { const n = parseInt(f.pieces, 10); const v = isNaN(n) || n <= 0 ? null : n; if (v !== p.pieces) onPatch({ pieces: v }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
       </div>
-      <div><label style={S.fLabel} htmlFor="fp-sizes">Size split</label>
-        <input id="fp-sizes" value={f.sizes} onChange={e => setF({ ...f, sizes: e.target.value })} onBlur={blur('sizes')} placeholder="S 6 · M 9 · L 10 · XL 8 · XXL 3" style={S.fInput} /></div>
+      {sizeBox
+        ? <div><label style={S.fLabel} htmlFor="fp-sizes">Size split</label>
+            <input id="fp-sizes" value={f.sizes} onChange={e => setF({ ...f, sizes: e.target.value })} onBlur={blur('sizes')} style={S.fInput}
+              placeholder={sz.sizes.length ? sz.sizes.map((s, i) => `${s} ${[6, 9, 10, 8, 3][i % 5]}`).join(' · ') : 'S 6 · M 9 · L 10 · XL 8 · XXL 3'} />
+            {noSizes && <div style={{ fontSize: 11, color: T.yl, marginTop: 4, lineHeight: 1.5 }}>{sz.label}. Clear this box.</div>}</div>
+        : <div><span style={S.fLabel}>Size split</span>
+            <div style={{ minHeight: 36, display: 'flex', alignItems: 'center', fontSize: 12, color: T.tx2 }}>{sz.label}</div></div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={S.fLabel} htmlFor="fp-status">Status</label>
           <select id="fp-status" value={p.status} onChange={e => onPatch({ status: e.target.value as FlowPipelineStatus })} style={S.fInput}>

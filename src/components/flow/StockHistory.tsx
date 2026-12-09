@@ -4,6 +4,7 @@
 // Done is the total of the lots — the database keeps it; onStep() shows it
 // on the canvas straight away.
 import { useEffect, useState } from 'react';
+import { flowUnit } from './flowModel';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
@@ -32,7 +33,7 @@ export default function StockHistory({ pipeline, step, qcPassed, onStep, onHas, 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'add' | 'share'>('');
   const { ask, modalProps } = useConfirm();
-  const unit = step.unit || 'pcs';
+  const unit = flowUnit(step.unit) || 'pcs';
 
   const show = (next: FlowStockEntry[]) => { setRows(next); onHas(next.length > 0); void stockNames(next).then(n => setNames(p => ({ ...p, ...n }))); };
   useEffect(() => {

@@ -6,7 +6,7 @@
 // Each order is one or two single-row writes; if one fails the rest still go
 // and the caller is told, so the canvas never silently misses a link.
 import { loadPipeline, updateStep, insertStep, addEdge } from './flowData';
-import { NODE_H, NODE_W, freeSpot, snap } from './flowModel';
+import { NODE_H, NODE_W, freeSpot, snap, flowUnit } from './flowModel';
 import type { FlowStep, FlowStepStatus } from '../../types/flow';
 import type { SkuOrder } from './skuFinds';
 
@@ -23,7 +23,7 @@ function pickStep(o: SkuOrder, steps: FlowStep[]): FlowStep | undefined {
 }
 
 function fieldsFor(o: SkuOrder): Partial<FlowStep> {
-  const base = { assignee: o.vendor, status: (o.open ? 'active' : 'done') as FlowStepStatus, due_date: o.due, unit: o.unit, qty_planned: o.qty };
+  const base = { assignee: o.vendor, status: (o.open ? 'active' : 'done') as FlowStepStatus, due_date: o.due, unit: flowUnit(o.unit) || null, qty_planned: o.qty };
   return o.kind === 'po'
     ? { ...base, po_id: o.id }
     : { ...base, jobwork_order_id: o.id, title: o.sku ? `${o.what} · ${o.sku}` : o.what };

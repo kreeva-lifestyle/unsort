@@ -5,10 +5,11 @@
 import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
-import { KINDS, STEP_STATUS, tint } from './flowModel';
+import { KINDS, STEP_STATUS, UNITS, flowUnit, tint } from './flowModel';
 import LinkPicker from './LinkPicker';
 import FlowAttachments from './FlowAttachments';
 import StepPeople from './StepPeople';
+import PersonPick, { PickNotes } from './PersonPick';
 import StockHistory from './StockHistory';
 import QcReceipts from './QcReceipts';
 import CutEntries from './CutEntries';
@@ -19,7 +20,7 @@ import type { LinkInfo } from './flowData';
 
 const label = S.fLabel;
 
-export default function StepInspector({ step, pipeline, onLocal, sku, steps, edges, links, files, people, onPatch, onRemove, onFiles, onReload, addToast }: {
+export default function StepInspector({ step, pipeline, onLocal, sku, steps, edges, links, files, people, floor, onPatch, onRemove, onFiles, onReload, addToast }: {
   step: FlowStep;
   pipeline: FlowPipeline;
   /** Show a change the database has already made to this step (Ready stock lots keep Done themselves). */
@@ -32,6 +33,8 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   files: FlowAttachment[];
   /** Names already used on other steps — offered as you type "Who". */
   people: string[];
+  /** The active Flow people by the work they do: a Cutting or Stitching name is picked from these, never typed. */
+  floor: { cutting: string[]; tailor: string[] };
   onPatch: (patch: Partial<FlowStep>) => void;
   onRemove: () => void;
   onFiles: (next: FlowAttachment[]) => void;
@@ -40,12 +43,16 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
   addToast: (m: string, t?: string) => void;
 }) {
   const k = KINDS[step.kind];
-  const [f, setF] = useState({ title: step.title, assignee: step.assignee ?? '', planned: step.qty_planned?.toString() ?? '', done: String(step.qty_done ?? 0), unit: step.unit ?? '', notes: step.notes ?? '' });
+  const [f, setF] = useState({ title: step.title, assignee: step.assignee ?? '', planned: step.qty_planned?.toString() ?? '', done: String(step.qty_done ?? 0), notes: step.notes ?? '' });
   useEffect(() => {
-    setF({ title: step.title, assignee: step.assignee ?? '', planned: step.qty_planned?.toString() ?? '', done: String(step.qty_done ?? 0), unit: step.unit ?? '', notes: step.notes ?? '' });
+    setF({ title: step.title, assignee: step.assignee ?? '', planned: step.qty_planned?.toString() ?? '', done: String(step.qty_done ?? 0), notes: step.notes ?? '' });
   }, [step.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mtr or Pcs. What was typed before ("Meter") reads as one of the two; a unit that is neither stays shown until changed.
+  const unit = flowUnit(step.unit);
+  const pick = step.kind === 'cutting' ? floor.cutting : step.kind === 'stitching' ? floor.tailor : null;
+  const word = step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person';
   const num = (v: string) => { const n = parseFloat(v); return isNaN(n) || n < 0 ? null : Math.round(n * 1000) / 1000; };
-  const blurText = (key: 'title' | 'assignee' | 'notes' | 'unit') => () => {
+  const blurText = (key: 'title' | 'assignee' | 'notes') => () => {
     const v = f[key].trim();
     if (v !== ((step[key] as string | null) ?? '')) onPatch({ [key]: key === 'title' ? v : v || null });
   };
@@ -78,9 +85,12 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
         <LinkPicker kind={linkKind} sku={sku} linkedId={linkId} info={linkId ? links[linkId] ?? null : null} addToast={addToast}
           onPick={id => onPatch(linkKind === 'po' ? { po_id: id } : { jobwork_order_id: id })} /></div>}
       <div><label style={label} htmlFor="fs-who">{step.kind === 'stitching' ? (list ? 'Tailors' : 'Tailor') : step.kind === 'cutting' ? 'Cutting master' : 'Who does it'}</label>
-        {!list && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
+        {!list && pick && <div style={{ marginBottom: 6 }}>
+          <PersonPick id="fs-who" value={step.assignee ?? ''} names={pick} blank={step.kind === 'cutting' ? 'Any cutting master' : 'Choose the tailor'} label={word} onChange={v => onPatch({ assignee: v || null })} style={S.fInput} />
+          <PickNotes names={pick} used={[step.assignee ?? '']} word={word} /></div>}
+        {!list && !pick && <input id="fs-who" list="flow-people" value={f.assignee} onChange={e => setF({ ...f, assignee: e.target.value })} onBlur={blurText('assignee')} placeholder={step.kind === 'jobwork' || step.kind === 'po' ? 'Vendor' : 'Name'} style={{ ...S.fInput, marginBottom: linkKind ? 0 : 6 }} />}
         {linkKind ? <datalist id="flow-people">{people.map(p => <option key={p} value={p} />)}</datalist>
-          : <StepPeople key={step.id} step={step} word={step.kind === 'stitching' ? 'tailor' : step.kind === 'cutting' ? 'cutting master' : 'person'} names={people} sizes={bySizes} parts={parts} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
+          : <StepPeople key={step.id} step={step} word={word} names={people} pick={pick} sizes={bySizes} parts={parts} plan={parseSplit(pipeline.sizes, sz.sizes)} onPatch={onPatch} />}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-plan">Planned</label>
           <input id="fs-plan" inputMode="decimal" value={f.planned} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, planned: e.target.value })}
@@ -89,7 +99,10 @@ export default function StepInspector({ step, pipeline, onLocal, sku, steps, edg
           <input id="fs-done" inputMode="decimal" readOnly={fixed} value={fixed ? String(step.qty_done ?? 0) : f.done} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, done: e.target.value })}
             onBlur={() => { if (fixed) return; const v = num(f.done) ?? 0; if (v !== Number(step.qty_done)) onPatch({ qty_done: v, ...(step.qty_planned && v >= Number(step.qty_planned) ? { status: 'done' as const } : v > 0 && step.status === 'planned' ? { status: 'active' as const } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
         <div><label style={label} htmlFor="fs-unit">Unit</label>
-          <input id="fs-unit" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} onBlur={blurText('unit')} placeholder={k.unit} style={S.fInput} /></div>
+          <select id="fs-unit" value={unit} onChange={e => onPatch({ unit: e.target.value || null })} style={{ ...S.fInput, padding: '8px 6px' }}>
+            {!UNITS.some(u => u.value === unit) && <option value={unit}>{unit || 'Choose'}</option>}
+            {UNITS.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
+          </select></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
         <div><label style={label} htmlFor="fs-status">Status</label>

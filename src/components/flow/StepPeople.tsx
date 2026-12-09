@@ -19,6 +19,7 @@ import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { peoplePatch, byComponent } from './flowPeople';
 import { bySize, type SizeLot } from './flowSizes';
+import PersonPick, { PickNotes } from './PersonPick';
 import type { FlowPerson, FlowStep } from '../../types/flow';
 
 type Row = { name: string; component: string; size: string; planned: string; done: string };
@@ -26,12 +27,14 @@ const toRows = (p: FlowPerson[]): Row[] => p.map(x => ({ name: x.name, component
 const num = (v: string) => { const n = parseFloat(v); return isNaN(n) || n < 0 ? null : n; };
 const toPeople = (r: Row[]): FlowPerson[] => r.map(x => ({ name: x.name, planned: num(x.planned), done: num(x.done) ?? 0, size: x.size || null, component: x.component || null }));
 
-export default function StepPeople({ step, word, names, sizes, parts, plan, onPatch }: {
+export default function StepPeople({ step, word, names, pick, sizes, parts, plan, onPatch }: {
   step: FlowStep;
   /** "tailor", "cutting master", "person". */
   word: string;
   /** Names used on other steps, offered while typing. */
   names: string[];
+  /** Cutting and stitching: the Flow people who do this work. The name is then picked from them, never typed. */
+  pick?: string[] | null;
   /** The design's sizes when this step is given out by size (cutting, stitching); empty otherwise. */
   sizes: string[];
   /** The pieces one set is made of (LEHENGA, BLOUSE…); empty when not known. */
@@ -84,7 +87,9 @@ export default function StepPeople({ step, word, names, sizes, parts, plan, onPa
         return (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: `1px solid ${sizes.length > 1 && filled(r) && !r.size ? T.re : T.bd}`, borderRadius: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 36px', gap: 6 }}>
-              <input list="flow-people" value={r.name} aria-label={`Name of ${word} ${i + 1}`} placeholder={`Name of the ${word}`} onChange={e => set(i, 'name', e.target.value)} onBlur={() => save(rows)} style={box} />
+              {pick
+                ? <PersonPick value={r.name} names={pick} blank={step.kind === 'cutting' ? 'Any cutting master' : `Choose the ${word}`} label={`Name of ${word} ${i + 1}`} onChange={v => set(i, 'name', v, true)} style={{ ...box, padding: '8px 6px' }} />
+                : <input list="flow-people" value={r.name} aria-label={`Name of ${word} ${i + 1}`} placeholder={`Name of the ${word}`} onChange={e => set(i, 'name', e.target.value)} onBlur={() => save(rows)} style={box} />}
               <button type="button" onClick={() => remove(i)} aria-label={`Remove ${who}`} style={{ ...S.btnGhost, minHeight: 36, padding: 0, fontSize: 16, lineHeight: 1 }}>&#215;</button>
             </div>
             {(parts.length > 0 || r.component || sizes.length > 1) && <div style={{ display: 'grid', gridTemplateColumns: (parts.length > 0 || r.component) && sizes.length > 1 ? 'minmax(0, 1.6fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 6 }}>
@@ -102,6 +107,7 @@ export default function StepPeople({ step, word, names, sizes, parts, plan, onPa
           </div>
         );
       })}
+      {pick && rows.length > 0 && <PickNotes names={pick} used={rows.map(r => r.name)} word={word} />}
       {needSize.length > 0 && <div style={{ fontSize: 11, color: T.re }}>Choose the size on the red card{needSize.length === 1 ? '' : 's'} — nothing is saved until then.</div>}
       {one && rows.length > 0 && <div style={{ fontSize: 11, color: T.tx3 }}>One size for this design: {one}.</div>}
       {split && <div style={{ fontSize: 11, color: T.tx3 }}>Given out by size: {split}</div>}

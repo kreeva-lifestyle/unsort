@@ -5,6 +5,7 @@
 // gave what. The step's Done is the number of whole sets — the database
 // keeps it; onLocal() shows it on the canvas straight away.
 import { useEffect, useState } from 'react';
+import { flowUnit } from './flowModel';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import { useProductCatalog, resolveSku } from '../../hooks/useProductCatalog';
@@ -42,7 +43,7 @@ export default function QcReceipts({ step, sku, people, onPatch, onLocal, onHas,
   const { ask, modalProps } = useConfirm();
   const { index } = useProductCatalog();
   const set = step.components ?? [];
-  const unit = step.unit || 'pcs';
+  const unit = flowUnit(step.unit) || 'pcs';
 
   const show = (next: FlowQcReceipt[]) => { setRows(next); onHas(next.length > 0); void stockNames(next).then(n => setNames(p => ({ ...p, ...n }))); };
   useEffect(() => {
