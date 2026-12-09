@@ -130,7 +130,7 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
             <select id="nf-tpl" value={f.template} onChange={e => { setF({ ...f, template: e.target.value }); setTouched(t => ({ ...t, template: true })); }} style={S.fInput} disabled={templates === null}>
               {templates === null && <option value="">Loading templates…</option>}
               {templates?.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-              <option value="">Blank canvas</option>
+              <option value="">Blank canvas · purchase order only</option>
             </select>
             {f.template && templates && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>{(templates.find(t => t.id === f.template)?.graph.steps || []).map(s => s.title).join(' → ')}</div>}
             {f.template && cards.stitch_cards.length > 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>Cards (Floor setup → Work rules): {[names(cards.cut_cards) && `cut ${names(cards.cut_cards)}`, `stitch ${names(cards.stitch_cards)}`, straight.length ? `straight to QC ${straight.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
