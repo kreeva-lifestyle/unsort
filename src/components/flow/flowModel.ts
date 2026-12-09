@@ -58,9 +58,19 @@ export function freeSpot(steps: Pick<FlowStep, 'x' | 'y'>[]): { x: number; y: nu
   return { x: snap(right + NODE_W + 60), y: 40 };
 }
 
+/** A step is counted in one of two units (owner, 9 Dec 2026: "define units as dropdown. Mtr/Pcs"). They are kept as
+ *  'm' and 'pcs', the words Flow and Purchase Orders already use. */
+export const UNITS = [{ value: 'm', label: 'Mtr' }, { value: 'pcs', label: 'Pcs' }] as const;
+const UNIT_OF: Record<string, string> = {
+  m: 'm', mtr: 'm', mtrs: 'm', meter: 'm', meters: 'm', metre: 'm', metres: 'm',
+  pcs: 'pcs', pc: 'pcs', piece: 'pcs', pieces: 'pcs', nos: 'pcs', no: 'pcs',
+};
+/** A unit typed before, or copied from an order ("Meter", "Mtrs", "Pieces"), read as 'm' / 'pcs'. Anything else as it is. */
+export const flowUnit = (u: string | null | undefined): string => { const k = (u ?? '').trim(); return UNIT_OF[k.toLowerCase()] ?? k; };
+
 export const qtyText = (s: Pick<FlowStep, 'qty_done' | 'qty_planned' | 'unit'>) => {
   const n = (v: number) => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  const u = s.unit ? ` ${s.unit}` : '';
+  const u = s.unit ? ` ${flowUnit(s.unit)}` : '';
   return s.qty_planned ? `${n(s.qty_done)}/${n(s.qty_planned)}${u}` : s.qty_done ? `${n(s.qty_done)}${u}` : '';
 };
 export const pct = (s: Pick<FlowStep, 'qty_done' | 'qty_planned' | 'status'>) =>

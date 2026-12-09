@@ -1,12 +1,13 @@
 // Link a Flow step to a real purchase order or job-work order: shows the
-// linked one (number, vendor, status, how much has arrived) with Unlink, or
-// a picker. With the pipeline's SKU set, the list opens on the orders raised
+// linked one (number, vendor, status, a PO's lines one by one, how much has
+// arrived) with Unlink, or a picker. With the pipeline's SKU set, the list opens on the orders raised
 // for that design; typing searches every recent order by number or vendor.
 import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import { searchPOs, searchJobwork, type LinkInfo } from './flowData';
 import { useSkuFinds, orderLabel, orderSub } from './skuFinds';
+import LinkLines from './LinkLines';
 
 type Hit = { id: string; label: string; sub: string; status: string };
 
@@ -45,6 +46,7 @@ export default function LinkPicker({ kind, sku, linkedId, info, onPick, addToast
       <div style={{ background: T.glass2, border: `1px solid ${T.bd}`, borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 600 }}>{info?.label ?? `Linked ${noun}`}</span>
         <span style={{ fontSize: 11, color: T.tx3 }}>{[info?.sub, info?.status].filter(Boolean).join(' · ')}</span>
+        {kind === 'po' && info?.lines?.length ? <LinkLines lines={info.lines} sku={sku} /> : null}
         {info?.of ? <span style={{ fontSize: 11, color: T.tx2 }}>{kind === 'po' ? `Received ${info.got?.toLocaleString('en-IN')} of ${info.of.toLocaleString('en-IN')}` : `${info.got ?? 0} of ${info.of} pcs back OK`}</span> : null}
         <span style={{ display: 'flex', gap: 6, marginTop: 4 }}>
           <button type="button" onClick={() => setOpen(true)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 28 }}>Change</button>

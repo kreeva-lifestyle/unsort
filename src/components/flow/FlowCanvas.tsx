@@ -2,7 +2,7 @@
 // (middle) and the panel for whatever is selected (right) — a step, a
 // connection, or nothing (= the pipeline itself, its files, save-as-template).
 // The strip at the bottom counts where the pieces are.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { useAuth } from '../../hooks/useAuth';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
@@ -32,10 +32,14 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
   const edge = sel?.type === 'edge' ? f.edges.find(e => e.id === sel.id) ?? null : null;
   // The floor screens write to this pipeline while it is open here: read it again when the admin comes back to it.
   useActiveRefetch(active, f.load);
-  // Names offered while typing who does a step: those already on the pipeline, and the Flow people (a tailor's card must carry his name exactly).
-  const [floorNames, setFloorNames] = useState<string[]>([]);
-  useEffect(() => { listPeople().then(r => setFloorNames(r.filter(x => x.is_active).map(x => x.name))).catch(e => logSwallowed('flow: Flow people names', e)); }, []);
-  const people = [...new Set([...f.steps.flatMap(namesOf), ...floorNames])];
+  // The Flow people: a Cutting or Stitching name is picked from them (a card must carry the person's name exactly,
+  // or the work shows on nobody's phone). Other steps offer them, and the names already on the pipeline, while typing.
+  const [floorPeople, setFloorPeople] = useState<{ name: string; kind: string }[]>([]);
+  const loadPeople = useCallback(() => { listPeople().then(r => setFloorPeople(r.filter(x => x.is_active).map(x => ({ name: x.name, kind: x.kind })))).catch(e => logSwallowed('flow: Flow people names', e)); }, []);
+  useEffect(loadPeople, [loadPeople]);
+  useActiveRefetch(active, loadPeople);
+  const people = [...new Set([...f.steps.flatMap(namesOf), ...floorPeople.map(x => x.name)])];
+  const floor = { cutting: floorPeople.filter(x => x.kind === 'cutting').map(x => x.name), tailor: floorPeople.filter(x => x.kind === 'tailor').map(x => x.name) };
   const canDelete = ['admin', 'manager'].includes(profile?.role || '');
   const { finds } = useSkuFinds(f.pipeline?.sku);
   const photo = useSkuPhotos(f.pipeline?.sku, finds?.image ?? null).pics[0]?.thumb;
@@ -103,7 +107,7 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
         <FlowPalette busy={f.busy} onAdd={async (kind, label) => { const nid = await f.addStepOf(kind, label); if (nid) setSel({ type: 'step', id: nid }); }} />
         <FlowBoard steps={f.steps} edges={f.edges} links={f.links} sel={sel} onSelect={setSel} onMove={f.moveStep} onConnect={f.connect} />
         <aside className="flow-inspector" aria-label="Details" style={{ background: T.glass1, border: `1px solid ${T.bd}`, borderRadius: 10, padding: 14, overflowY: 'auto', maxHeight: 'calc(100dvh - 210px)' }}>
-          {step && <StepInspector step={step} pipeline={p} onLocal={patch => f.showStep(step.id, patch)} sku={p.sku} steps={f.steps} edges={f.edges} links={f.links} files={f.files} people={people} addToast={addToast}
+          {step && <StepInspector step={step} pipeline={p} onLocal={patch => f.showStep(step.id, patch)} sku={p.sku} steps={f.steps} edges={f.edges} links={f.links} files={f.files} people={people} floor={floor} addToast={addToast}
             onPatch={patch => f.patchStep(step.id, patch)} onRemove={removeStep} onFiles={f.setFiles} onReload={f.load} />}
           {edge && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

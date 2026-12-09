@@ -10,8 +10,10 @@ const EDGE_COLS = 'id, pipeline_id, from_step, to_step, label, created_at';
 const FILE_COLS = 'id, pipeline_id, step_id, path, name, type, size, uploaded_by, created_at';
 
 export type PipelineRow = FlowPipeline & { flow_steps: FlowStep[] };
-/** What a step linked to a PO / job work shows about it. */
-export type LinkInfo = { label: string; sub: string; status: string; got?: number; of?: number; complete?: boolean };
+/** One line of a linked purchase order: what the fabric is for, the fabric, and how much of it has arrived. */
+export type LinkLine = { component: string | null; name: string; code: string | null; sku: string | null; qty: number; got: number; unit: string | null; cancelled: boolean };
+/** What a step linked to a PO / job work shows about it. `lines`: a PO's lines in the order's own order. */
+export type LinkInfo = { label: string; sub: string; status: string; got?: number; of?: number; complete?: boolean; lines?: LinkLine[] };
 
 const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
@@ -36,12 +38,15 @@ export async function loadLinks(steps: FlowStep[]): Promise<Record<string, LinkI
   const jwIds = [...new Set(steps.map(s => s.jobwork_order_id).filter(Boolean))] as string[];
   const out: Record<string, LinkInfo> = {};
   if (poIds.length) {
-    const rows = must(await supabase.from('purchase_orders').select('id, po_number, vendor_name, status, purchase_order_items(quantity, received_qty, unit, cancelled_at)').in('id', poIds)) as
-      { id: string; po_number: number; vendor_name: string; status: string; purchase_order_items: { quantity: number; received_qty: number; unit: string | null }[] }[];
+    const rows = must(await supabase.from('purchase_orders').select('id, po_number, vendor_name, status, purchase_order_items(item_name, fabric_code, component, sku, quantity, received_qty, unit, cancelled_at, sort_order)').in('id', poIds)) as
+      { id: string; po_number: number; vendor_name: string; status: string; purchase_order_items: { item_name: string; fabric_code: string | null; component: string | null; sku: string | null; quantity: number; received_qty: number; unit: string | null; cancelled_at: string | null; sort_order: number | null }[] }[];
     for (const r of rows) {
       const of = r.purchase_order_items.reduce((t, i) => t + Number(i.quantity || 0), 0);
       const got = r.purchase_order_items.reduce((t, i) => t + Number(i.received_qty || 0), 0);
-      out[r.id] = { label: `PO #${r.po_number}`, sub: r.vendor_name, status: r.status.replace(/_/g, ' '), got, of, complete: ['completed', 'closed'].includes(r.status) };
+      // A line cancelled before anything arrived is left out; one cancelled part-way keeps what arrived.
+      const lines = r.purchase_order_items.filter(i => !(i.cancelled_at && !Number(i.quantity))).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map(i => ({ component: i.component, name: i.item_name, code: i.fabric_code, sku: i.sku, qty: Number(i.quantity || 0), got: Number(i.received_qty || 0), unit: i.unit, cancelled: !!i.cancelled_at }));
+      out[r.id] = { label: `PO #${r.po_number}`, sub: r.vendor_name, status: r.status.replace(/_/g, ' '), got, of, complete: ['completed', 'closed'].includes(r.status), lines };
     }
   }
   if (jwIds.length) {
