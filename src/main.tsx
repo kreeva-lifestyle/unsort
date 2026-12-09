@@ -4,6 +4,7 @@ import './index.css'
 import App from './App'
 import { installGlobalErrorHandlers } from './lib/errorLogger'
 import { runLaunch } from './lib/launch'
+import { workerSwitchedOff } from './lib/retryImport'
 
 // Read before auth-js clears it: a password-recovery link's hash is gone
 // the moment the token has been read, but the reset form stays on screen.
@@ -21,7 +22,14 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 )
 
 if ('serviceWorker' in navigator) {
+  // No controller now means this page did not come through a service worker,
+  // so the first one to take it over is not an update (see SW_UPDATED below).
+  const hadWorker = !!navigator.serviceWorker.controller;
   window.addEventListener('load', () => {
+    // The loader reloaded this page WITHOUT the worker because the worker's
+    // copy of the app failed while the site itself answered (retryImport).
+    // It stays off for that half hour and registers again on a later load.
+    if (workerSwitchedOff()) return;
     navigator.serviceWorker.register('/sw.js').then(reg => {
       // reg.update() can reject transiently (network blip, or sw.js 404 mid-
       // deploy) — swallow it so these harmless update-check failures don't
@@ -51,6 +59,10 @@ if ('serviceWorker' in navigator) {
   };
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'SW_UPDATED') {
+      // A worker installing on a page that loaded without one (a first visit,
+      // or after the loader switched it off) is not an update: the page
+      // already has the newest files, straight from the site.
+      if (!hadWorker && performance.now() < 60_000) return;
       if (/^#\/(s|rc)\//.test(window.location.hash) || openedFromAuthLink) return;
       if (!isLoggedIn() || document.querySelector('.login-page')) return;   // sign-in or Face ID lock screen
       if (document.getElementById('sw-update-overlay')) return;   // two deploys back to back: one prompt

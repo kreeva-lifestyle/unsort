@@ -520,6 +520,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 - **Purchase orders: the last-3-rates graph is on "Receive" only.** It
   shows under each line when you receive one order. "Receive a challan"
   (several orders at once) does not show it yet. Say if it should.
+- **"Couldn't load this page" on an iPhone: fixed, not yet seen working
+  on a real iPhone.** Twice (21 Nov, 9 Dec) an iPhone could not open a
+  screen even after reloading. The app now reloads itself once more
+  without its saved offline copy; that opened the screen in tests on a
+  computer. If you see that screen again, tell me: Settings → Error Logs
+  now says what the app tried. Press Clear there once, so only new
+  entries show.
 - **Staff accounts can read more than their screens show.** The module
   switches in Settings → Users hide screens. The lists behind many of
   them (inventory, brand tags, tasks, activity and more) can still be read
