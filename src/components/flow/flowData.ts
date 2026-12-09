@@ -13,7 +13,7 @@ export type PipelineRow = FlowPipeline & { flow_steps: FlowStep[] };
 /** One line of a linked purchase order: what the fabric is for, the fabric, and how much of it has arrived. */
 export type LinkLine = { component: string | null; name: string; code: string | null; sku: string | null; qty: number; got: number; unit: string | null; cancelled: boolean };
 /** What a step linked to a PO / job work shows about it. `lines`: a PO's lines in the order's own order. */
-export type LinkInfo = { label: string; sub: string; status: string; got?: number; of?: number; complete?: boolean; lines?: LinkLine[] };
+export type LinkInfo = { label: string; sub: string; status: string; /** The order's vendor: who does the linked step. */ vendor?: string; got?: number; of?: number; complete?: boolean; lines?: LinkLine[] };
 
 const must = <T,>(r: { data: T | null; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
@@ -46,14 +46,14 @@ export async function loadLinks(steps: FlowStep[]): Promise<Record<string, LinkI
       // A line cancelled before anything arrived is left out; one cancelled part-way keeps what arrived.
       const lines = r.purchase_order_items.filter(i => !(i.cancelled_at && !Number(i.quantity))).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
         .map(i => ({ component: i.component, name: i.item_name, code: i.fabric_code, sku: i.sku, qty: Number(i.quantity || 0), got: Number(i.received_qty || 0), unit: i.unit, cancelled: !!i.cancelled_at }));
-      out[r.id] = { label: `PO #${r.po_number}`, sub: r.vendor_name, status: r.status.replace(/_/g, ' '), got, of, complete: ['completed', 'closed'].includes(r.status), lines };
+      out[r.id] = { label: `PO #${r.po_number}`, sub: r.vendor_name, vendor: (r.vendor_name || '').trim() || undefined, status: r.status.replace(/_/g, ' '), got, of, complete: ['completed', 'closed'].includes(r.status), lines };
     }
   }
   if (jwIds.length) {
     // The summary view carries what came back OK, so a linked step's "done" fills itself.
     const rows = must(await supabase.from('jobwork_order_summary').select('id, jw_number, vendor_name, job_type, status, pieces, pcs_ok').in('id', jwIds)) as
       { id: string; jw_number: number; vendor_name: string; job_type: string | null; status: string; pieces: number | null; pcs_ok: number | null }[];
-    for (const r of rows) out[r.id] = { label: `Job work #${r.jw_number}`, sub: [r.vendor_name, r.job_type].filter(Boolean).join(' · '), status: r.status, got: Number(r.pcs_ok || 0), of: r.pieces ?? undefined, complete: r.status === 'closed' };
+    for (const r of rows) out[r.id] = { label: `Job work #${r.jw_number}`, sub: [r.vendor_name, r.job_type].filter(Boolean).join(' · '), vendor: (r.vendor_name || '').trim() || undefined, status: r.status, got: Number(r.pcs_ok || 0), of: r.pieces ?? undefined, complete: r.status === 'closed' };
   }
   return out;
 }

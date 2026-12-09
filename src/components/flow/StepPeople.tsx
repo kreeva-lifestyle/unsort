@@ -27,7 +27,7 @@ const toRows = (p: FlowPerson[]): Row[] => p.map(x => ({ name: x.name, component
 const num = (v: string) => { const n = parseFloat(v); return isNaN(n) || n < 0 ? null : n; };
 const toPeople = (r: Row[]): FlowPerson[] => r.map(x => ({ name: x.name, planned: num(x.planned), done: num(x.done) ?? 0, size: x.size || null, component: x.component || null }));
 
-export default function StepPeople({ step, word, names, pick, only, sizes, parts, plan, onPatch }: {
+export default function StepPeople({ step, word, names, pick, only, byName, sizes, parts, plan, onPatch }: {
   step: FlowStep;
   /** "tailor", "cutting master", "person". */
   word: string;
@@ -37,6 +37,8 @@ export default function StepPeople({ step, word, names, pick, only, sizes, parts
   pick?: string[] | null;
   /** Cutting with one cutting master on the floor: his name, which a new card starts with. */
   only?: string;
+  /** Cutting and stitching: the floor finds the work by the name on the card. */
+  byName?: boolean;
   /** The design's sizes when this step is given out by size (cutting, stitching); empty otherwise. */
   sizes: string[];
   /** The pieces one set is made of (LEHENGA, BLOUSE…); empty when not known. */
@@ -110,7 +112,7 @@ export default function StepPeople({ step, word, names, pick, only, sizes, parts
           </div>
         );
       })}
-      {pick && rows.length > 0 && <PickNotes names={pick} used={rows.map(r => r.name)} word={word} open={step.kind === 'cutting'} />}
+      {pick && rows.length > 0 && <PickNotes names={pick} used={rows.map(r => r.name)} word={word} open={step.kind === 'cutting'} byName={byName} />}
       {needSize.length > 0 && <div style={{ fontSize: 11, color: T.re }}>Choose the size on the red card{needSize.length === 1 ? '' : 's'} — nothing is saved until then.</div>}
       {one && rows.length > 0 && <div style={{ fontSize: 11, color: T.tx3 }}>One size for this design: {one}.</div>}
       {split && <div style={{ fontSize: 11, color: T.tx3 }}>Given out by size: {split}</div>}

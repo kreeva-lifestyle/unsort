@@ -5,7 +5,9 @@
 // The size split follows what the master sheet says about the design: a
 // semi-stitched or unstitched one has no sizes, so it gets no box (owner,
 // 9 Dec 2026: "why does it show size when system already know it's
-// semi-stitched").
+// semi-stitched"); a design with sizes gets one number box for each
+// (SizePlan), and one with a single size needs nothing typed. The free text
+// box is left only for a design the sheet does not know.
 import { useEffect, useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
@@ -16,6 +18,7 @@ import SkuInput from '../ui/SkuInput';
 import SkuPanel from './SkuPanel';
 import { skuKey } from './skuFinds';
 import { useSkuSizes } from './flowSizes';
+import SizePlan from './SizePlan';
 import { useProductCatalog } from '../../hooks/useProductCatalog';
 import type { FlowPipeline, FlowPipelineStatus, FlowStep, FlowAttachment } from '../../types/flow';
 
@@ -42,6 +45,7 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
   const noSizes = !!sz.label && sz.sizes.length === 0;
   const sizeBox = !!p.sizes || !(noSizes || (listLoading && !!p.sku));
   useEffect(() => { setF({ title: p.title, sku: p.sku ?? '', pieces: p.pieces?.toString() ?? '', sizes: p.sizes ?? '', notes: p.notes ?? '' }); }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setF(prev => ({ ...prev, pieces: p.pieces?.toString() ?? '' })); }, [p.pieces]);   // the size boxes set it
   // Running needs the orders linked, Done needs every planned set: said here before the database refuses it.
   const setStatus = (s: FlowPipelineStatus) => {
     const why = s === 'running' && p.status !== 'running' ? startBlock(steps) : s === 'done' && p.status !== 'done' ? doneBlock(p, steps) : '';
@@ -70,9 +74,12 @@ export default function PipelineInspector({ p, steps, files, canDelete, onPatch,
             onPick={prod => { if (prod.sku !== (p.sku ?? '')) onPatch({ sku: prod.sku }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div></div>
         <div><label style={S.fLabel} htmlFor="fp-pcs">Pieces</label>
           <input id="fp-pcs" inputMode="numeric" value={f.pieces} onKeyDown={e => numericKeyDown(e)} onChange={e => setF({ ...f, pieces: e.target.value.replace(/\D/g, '') })}
-            onBlur={() => { const n = parseInt(f.pieces, 10); const v = isNaN(n) || n <= 0 ? null : n; if (v !== p.pieces) onPatch({ pieces: v }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
+            onBlur={() => { const n = parseInt(f.pieces, 10); const v = isNaN(n) || n <= 0 ? null : n; if (v !== p.pieces) onPatch({ pieces: v, ...(sz.sizes.length === 1 ? { sizes: v ? `${sz.sizes[0]} ${v}` : null } : {}) }); }} style={{ ...S.fInput, fontFamily: T.mono }} /></div>
       </div>
-      {sizeBox
+      {sz.sizes.length > 1 ? <SizePlan key={p.id} sizes={sz.sizes} label={sz.label} text={p.sizes} pieces={p.pieces} onSave={(v, n) => onPatch({ sizes: v, ...(n > 0 ? { pieces: n } : {}) })} />
+        : sz.sizes.length === 1 ? <div><span style={S.fLabel}>Size split</span>
+            <div style={{ minHeight: 36, display: 'flex', alignItems: 'center', fontSize: 12, color: T.tx2 }}>One size for this design: {sz.sizes[0]}. The pieces above are all of it.</div></div>
+        : sizeBox
         ? <div><label style={S.fLabel} htmlFor="fp-sizes">Size split</label>
             <input id="fp-sizes" value={f.sizes} onChange={e => setF({ ...f, sizes: e.target.value })} onBlur={blur('sizes')} style={S.fInput}
               placeholder={sz.sizes.length ? sz.sizes.map((s, i) => `${s} ${[6, 9, 10, 8, 3][i % 5]}`).join(' · ') : 'S 6 · M 9 · L 10 · XL 8 · XXL 3'} />

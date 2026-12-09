@@ -49,9 +49,14 @@ export function giversFor(steps: FlowStep[], receipts: FlowQcReceipt[], pieces: 
 /** What `giver` was given of each of `pieces` — only the pieces he has a card for. */
 export const sharesFor = (steps: FlowStep[], receipts: FlowQcReceipt[], pieces: string[], giver: string, order: string[] = []): Share[] =>
   pieces.flatMap(c => sharesOf(steps, receipts, c, order).filter(s => sameName(s.name, giver)));
-/** Is this name on a Stitching card of the pipeline? */
-export const isTailor = (steps: FlowStep[], name: string): boolean =>
-  !!lc(name) && steps.some(s => s.kind === 'stitching' && (s.people ?? []).some(p => sameName(p.name, name)));
+/** The tailors named on the pipeline's Stitching cards. */
+export const tailorsOn = (steps: FlowStep[]): string[] =>
+  [...new Map(steps.filter(s => s.kind === 'stitching').flatMap(s => s.people ?? []).filter(p => p.name.trim()).map(p => [lc(p.name), p.name.trim()])).values()];
+/** The pipeline's job workers: who does its job work steps (a linked step carries its order's vendor). */
+export const jobWorkers = (steps: FlowStep[]): string[] =>
+  [...new Map(steps.filter(s => s.kind === 'jobwork' && lc(s.assignee)).map(s => [lc(s.assignee), (s.assignee ?? '').trim()])).values()];
+/** Pieces with no cutting or stitching come from the store. */
+export const STORE = 'Store';
 
 /** Why these lots cannot be taken against this share ('' = they can): each lot lands on his card of that size, else on
  *  his card without a size, and a card with a number is the limit. */

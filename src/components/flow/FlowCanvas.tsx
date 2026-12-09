@@ -41,7 +41,8 @@ export default function FlowCanvas({ id, active, onBack, addToast }: { id: strin
   useEffect(loadPeople, [loadPeople]);
   useActiveRefetch(active, loadPeople);
   const people = [...new Set([...f.steps.flatMap(namesOf), ...floorPeople.map(x => x.name)])];
-  const floor = { cutting: floorPeople.filter(x => x.kind === 'cutting').map(x => x.name), tailor: floorPeople.filter(x => x.kind === 'tailor').map(x => x.name) };
+  const ofKind = (k: string) => floorPeople.filter(x => x.kind === k).map(x => x.name);
+  const floor = { cutting: ofKind('cutting'), tailor: ofKind('tailor'), qc: ofKind('qc'), stock: ofKind('stock') };
   // One cutting master on the floor: a cutting step or card with no name is his, saved straight away (owner, 9 Dec 2026).
   // Only while the pipeline is open: a finished one keeps what it has. A step whose save was refused is left alone,
   // so a refusal cannot repeat itself.

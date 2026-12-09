@@ -1,14 +1,15 @@
 // "Received at QC" on a QC step. The set's components come from the master
 // sheet for the SKU (LEHENGA · BLOUSE · DUPATTA) and can be changed here.
 // To record a hand-over: tap the component(s) that came, say who gave them
-// and how many. When one tailor alone was given that piece his name fills in
-// by itself; with several, tap one. A tailor cannot hand in more than his
-// card says, and what is still to come from him is shown before and after
-// each receipt (owner, 9 Dec 2026; flowQcGivers.ts). QcSummary below shows the
+// and how many. Who gave them is tapped, never typed (QcGiver): when one
+// tailor alone was given that piece his name is chosen by itself. A tailor
+// cannot hand in more than his card says, and what is still to come from him
+// is shown before and after each receipt (owner, 9 Dec 2026; flowQcGivers.ts).
+// A piece is added to the set from the names the master sheet uses, not typed. QcSummary below shows the
 // whole sets, what is short and who gave what. The step's Done is the number
 // of whole sets — the database keeps it; onLocal() shows it on the canvas
 // straight away.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { flowUnit } from './flowModel';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
@@ -18,20 +19,19 @@ import { listQc, addQc, removeQc, qcStats, stepAfterQc, comp } from './flowQc';
 import { stockNames, todayIST, fmtDate } from './flowStock';
 import QcSummary from './QcSummary';
 import QcToCome from './QcToCome';
-import { giversFor, sharesOf, sharesFor, isTailor, overShare, comeLine, sameName } from './flowQcGivers';
+import QcGiver from './QcGiver';
+import { giversFor, sharesOf, sharesFor, tailorsOn, jobWorkers, overShare, comeLine, sameName, STORE } from './flowQcGivers';
 import SizeQty from './SizeQty';
 import { useSkuSizes, sizeLots, type SizeDraft } from './flowSizes';
 import type { FlowStep, FlowQcReceipt } from '../../types/flow';
 
 const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 36, borderRadius: 999, padding: '6px 12px', fontSize: 11, ...(on ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) });
 
-export default function QcReceipts({ step, sku, steps, people, onPatch, onLocal, onHas, addToast }: {
+export default function QcReceipts({ step, sku, steps, onPatch, onLocal, onHas, addToast }: {
   step: FlowStep;
   sku: string | null;
   /** The pipeline's steps: the Stitching cards say which tailor was given which piece, and how many. */
   steps: FlowStep[];
-  /** Names on the pipeline's steps — offered for "given by". */
-  people: string[];
   /** Save a change to the step (its component list). */
   onPatch: (patch: Partial<FlowStep>) => void;
   /** Show what the database already did to the step (Done = whole sets). */
@@ -65,18 +65,25 @@ export default function QcReceipts({ step, sku, steps, people, onPatch, onLocal,
   const masterKey = master.join('|');
   useEffect(() => { if (!set.length && master.length) onPatch({ components: [...new Set(master)] }); }, [step.id, masterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The tailors who were given what is picked. One alone: his name fills in. A name left over from the last receipt
-  // is not carried onto a piece that was given to other tailors, nor a tailor's name onto a piece he was not given.
+  // Who can have given what is picked: the tailors who were given it (one alone = chosen by itself), the pipeline's
+  // job workers, the store. Before a piece is tapped, every tailor on the cards is offered.
   const cands = picked.length ? giversFor(steps, rows ?? [], picked, sz.sizes) : [];
+  const tailors = picked.length ? cands.map(c => ({ name: c.name, tail: c.shares.length === 1 && c.shares[0].left != null ? ` · ${c.shares[0].left} to come` : '' }))
+    : tailorsOn(steps).map(name => ({ name, tail: '' }));
+  const workers = jobWorkers(steps);
   const auto = !touched && cands.length === 1 ? cands[0].name : '';
-  const stale = !touched && picked.length > 0 && !cands.some(c => sameName(c.name, f.giver)) && (cands.length > 0 || isTailor(steps, f.giver));
-  const giver = auto || (stale ? '' : f.giver);
+  // Only a name that is one of the choices counts: one kept from the last receipt is let go when it no longer fits.
+  const giver = auto || [...tailors.map(t => t.name), ...workers, STORE].find(n => sameName(n, f.giver)) || '';
   // What the giver was given of each picked piece: the limit, and what is still to come from him.
   const mine = sharesFor(steps, rows ?? [], picked, giver, sz.sizes);
 
   const saveSet = (next: string[]) => { onPatch({ components: next }); onLocal(stepAfterQc(step, next, rows ?? [])); };
-  const addComponent = () => {
-    const c = comp(f.more);
+  // The names a piece can have: this design's, the ones on the cards, then every piece name the master sheet uses.
+  const known = useMemo(() => [...new Set((index?.all ?? []).flatMap(p => p.includes.map(comp)).filter(Boolean))].sort(), [index]);
+  const onCards = steps.filter(s => s.kind === 'cutting' || s.kind === 'stitching').flatMap(s => (s.people ?? []).map(c => comp(c.component || ''))).filter(Boolean);
+  const addable = [...new Set([...master, ...onCards, ...known])].filter(c => !set.includes(c));
+  const addComponent = (name = f.more) => {
+    const c = comp(name);
     if (c && !set.includes(c)) saveSet([...set, c]);
     if (c && !picked.includes(c)) setPicked([...picked, c]);
     setF({ ...f, more: '' });
@@ -88,7 +95,7 @@ export default function QcReceipts({ step, sku, steps, people, onPatch, onLocal,
   const add = async () => {
     const lots = sizeLots(qty), total = Math.round(lots.reduce((s, l) => s + l.qty, 0) * 1000) / 1000;
     if (!picked.length) { setError('Tap the component that came in.'); return; }
-    if (!giver.trim()) { setError(cands.length > 1 ? 'Tap who gave them.' : 'Enter who gave them — the tailor or job worker.'); return; }
+    if (!giver.trim()) { setError('Tap who gave them.'); return; }
     if (!lots.length) { setError(sz.sizes.length ? 'Enter how many came in, under each size.' : 'Enter how many came in.'); return; }
     if (!f.date || f.date > todayIST()) { setError('The date cannot be in the future.'); return; }
     const over = mine.map(sh => overShare(sh, lots)).find(Boolean);   // the database's own check, said before the save
@@ -123,17 +130,18 @@ export default function QcReceipts({ step, sku, steps, people, onPatch, onLocal,
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {set.map(c => <button key={c} type="button" aria-pressed={picked.includes(c)} onClick={() => tap(c)} style={chip(!editing && picked.includes(c))}>{c}{editing ? ' ×' : ''}</button>)}
       </div>
-      {(editing || !set.length) && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 6 }}>
-        <input aria-label="Add a component to the set" placeholder="Add a component" value={f.more} onChange={e => setF({ ...f, more: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') addComponent(); }} style={{ ...S.fInput, minWidth: 0 }} />
-        <button type="button" onClick={addComponent} style={{ ...S.btnGhost, minHeight: 36 }}>Add</button>
-      </div>}
+      {(editing || !set.length) && (addable.length > 0
+        ? <select aria-label="Add a piece to the set" value="" onChange={e => { if (e.target.value) addComponent(e.target.value); }} style={S.fInput}>
+            <option value="">Add a piece…</option>
+            {addable.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        // the master sheet's names could not be read: typing is the only way left
+        : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 6 }}>
+            <input aria-label="Add a component to the set" placeholder="Add a component" value={f.more} onChange={e => setF({ ...f, more: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') addComponent(); }} style={{ ...S.fInput, minWidth: 0 }} />
+            <button type="button" onClick={() => addComponent()} style={{ ...S.btnGhost, minHeight: 36 }}>Add</button>
+          </div>)}
       {!editing && set.length > 0 && <>
-        <input list="flow-givers" aria-label="Given by" placeholder="Given by — tailor or job worker" value={giver} onChange={e => { setF({ ...f, giver: e.target.value }); setTouched(true); }} style={S.fInput} />
-        <datalist id="flow-givers">{people.map(p => <option key={p} value={p} />)}</datalist>
-        {cands.length > 1 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {cands.map(c => <button key={c.name} type="button" aria-pressed={sameName(c.name, giver)} onClick={() => { setF({ ...f, giver: c.name }); setTouched(true); setError(''); }} style={chip(sameName(c.name, giver))}>
-            {c.name}{c.shares.length === 1 && c.shares[0].left != null ? ` · ${c.shares[0].left} to come` : ''}</button>)}
-        </div>}
+        <QcGiver tailors={tailors} workers={workers} store={STORE} value={giver} onPick={n => { setF({ ...f, giver: n }); setTouched(true); setError(''); }} />
         {mine.length > 0 && <div style={{ fontSize: 11, color: T.tx2, lineHeight: 1.5 }}>
           {auto && <span style={{ display: 'block', color: T.tx3 }}>Filled in: only {auto} was given {picked.join(' + ')}.</span>}
           {mine.map(sh => <span key={sh.piece} style={{ display: 'block' }}>{picked.length > 1 ? `${sh.piece}: ` : `${sh.name}: `}{comeLine(sh)}</span>)}
