@@ -76,6 +76,8 @@ const SAID: Record<string, (d: Record<string, string | number | null>) => [hi: s
     d.size ? `${d.name}'s card has no size ${d.size}.` : 'Enter how many came in, under each size.'],
   over_card: d => [`${d.name} के काम में ${d.size ? `${d.size} के ` : ''}सिर्फ़ ${num(Number(d.have))} हैं। आपने ${num(Number(d.typed))} लिखे। ${num(Number(d.have))} या कम लिखें, या एडमिन से उनका काम बदलवाएँ।`,
     `${d.name}'s card has only ${num(Number(d.have))}${d.size ? ` in ${d.size}` : ''}. You typed ${num(Number(d.typed))}. Type ${num(Number(d.have))} or less, or ask admin to change the card.`],
+  over_cut: d => [`कटिंग में ${d.size ? `${d.size} के ` : ''}अभी ${count(Number(d.cut), String(d.piece ?? ''), 'hi')} ही लिखे हैं${Number(d.got) > 0 ? `, और ${num(Number(d.got))} पहले आ चुके हैं` : ''}। आपने ${num(Number(d.typed))} लिखे। पहले कटिंग मास्टर से कटिंग लिखवाएँ, या कम लिखें।`,
+    `Only ${count(Number(d.cut), String(d.piece ?? ''), 'en')}${d.size ? ` in ${d.size}` : ''} are entered as cut so far${Number(d.got) > 0 ? `, and ${num(Number(d.got))} are already received` : ''}. You typed ${num(Number(d.typed))}. Ask the cutting master to enter the cutting first, or type fewer.`],
   over_size: d => [`साइज़ ${d.size} में सिर्फ़ ${num(Number(d.can))} जा सकते हैं। आपने ${num(Number(d.typed))} लिखे।`,
     `Only ${num(Number(d.can))} can go in size ${d.size}. You typed ${num(Number(d.typed))}.`],
 };

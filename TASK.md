@@ -428,10 +428,15 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   What sets itself (9 Dec): a step's Done and status follow the floor's
   entries (cut, QC, ready stock). A purchase order or job work step
   follows its order: Done once it is received, In progress until then.
-  Nobody types those. While a purchase order of the pipeline is not
-  received, no other step is Done: marking it by hand is refused, and a
-  step whose count is complete waits as In progress and turns Done by
-  itself when the order is received. Start and Mark done stay your tap:
+  Nobody types those. Steps follow the arrows: a step is not Done
+  before the steps joined before it are (with nothing joined before it,
+  it waits for the purchase orders). Marking it by hand is refused, and
+  a step whose count is complete waits as In progress and turns Done by
+  itself when they are. A count cannot pass what came before it: QC
+  cannot take more of a piece from the tailors than is cut, and a typed
+  number cannot be higher than the step before. A step marked Stuck
+  goes back to In progress by itself when work is entered on it again.
+  Start and Mark done stay your tap:
   Mark done is refused until every planned set is in ready stock (or has passed QC,
   when the pipeline has no ready stock step). A pipeline has one due
   date; its steps have none.
@@ -459,7 +464,10 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      receipt on the QC step (for cutting: the wrong cut entry on the
      Cutting step).
   7. A tailor and the cutting master can mark their step Stuck. You get a
-     notice in the bell.
+     notice in the bell. It clears by itself when the same person enters
+     work on that step again (a cut he made, pieces he handed in to QC);
+     another person's entry does not clear it. A step you marked Stuck
+     clears on any entry.
   8. QC and ready stock screens have no Files and no Stuck button.
      Purchase, job work, packing and other steps stay with you. Say if a
      packing person needs a screen too.
@@ -499,12 +507,16 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
       not sent yet (a QC receipt before "+ Receive", a stock lot before
       "Add to ready stock") is lost, and the pipeline closes. Say if it
       should stay open as you left it.
-  18. Purchase order first (9 Dec): the rule looks at every purchase
-      order step of the pipeline, also a Material PO that only stitching
-      needs. Say if a step should wait only for the purchase orders
-      joined before it. A purchase order shared by several designs stays
-      open until all of it is received or you close it; the steps wait
-      until then.
+  18. Steps follow the arrows (9 Dec, your choice). Say if any of these
+      should change:
+      a. A step with no count (Fusing, any "Other" step) holds the steps
+         after it as In progress until someone marks it Done.
+      b. QC is refused when it takes more of a piece from a tailor than
+         the cutting has entered. The cutting master must enter his cuts
+         first. Say if this should only warn.
+      c. A purchase order shared by several designs stays open until all
+         of it is received or you close it; the steps after it wait
+         until then.
   19. A pipeline can still be marked done while its purchase order is
       open, once every set is in ready stock. Say if Mark done should
       wait for the purchase order too.

@@ -5,16 +5,19 @@
 //     status: Done when the order is received, In progress until then.
 //   - A pipeline starts only when every such step has its order linked.
 //   - The purchase order comes first (migration 20261209130000): every
-//     pipeline has a purchase order step, nothing is joined before one, and
-//     while one is not received no other step is Done — marked by hand it is
+//     pipeline has a purchase order step and nothing is joined before one.
+//   - Steps follow the arrows (migration 20261209150000; owner, 9 Dec 2026:
+//     "A step waits only for the steps joined before it"): a step is not
+//     Done before the steps joined before it are. Marked by hand it is
 //     refused; finished by a count it waits as In progress and turns Done by
-//     itself when the order is received.
+//     itself when they are. A step with nothing joined before it waits for
+//     every purchase order of the pipeline.
 //   - A pipeline is marked done only when every planned set is through its
 //     last counting step: Ready stock if it has one, else QC.
 //   - One cutting master on the floor: a cutting card with no name is his.
 import { KINDS } from './flowModel';
 import { peoplePatch } from './flowPeople';
-import type { FlowPipeline, FlowStep } from '../../types/flow';
+import type { FlowEdge, FlowPipeline, FlowStep } from '../../types/flow';
 
 const n = (v: number) => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
@@ -26,13 +29,34 @@ const nameOf = (s: FlowStep) => s.title.trim() || KINDS[s.kind].label;
 /** The purchase order steps of the pipeline that are not received yet, other than `but`. */
 const openPos = (steps: FlowStep[], but?: string) => steps.filter(s => s.kind === 'po' && s.status !== 'done' && s.id !== but).sort((a, b) => a.x - b.x || a.y - b.y);
 
-/** The open purchase order steps this step waits for before it can be Done (none for a purchase order step, or one that is Done). */
-export const poWait = (step: FlowStep, steps: FlowStep[]): string[] =>
-  step.kind === 'po' || step.status === 'done' ? [] : openPos(steps, step.id).map(nameOf);
-/** Why this step cannot be Done yet ('' = it can): a purchase order of the pipeline is still in progress. */
-export function stepDoneBlock(step: FlowStep, steps: FlowStep[]): string {
-  const open = poWait(step, steps);
-  return open.length ? `This step cannot be marked done yet — the purchase order is still in progress (${open.join(', ')}). It can be marked done once the order is received.` : '';
+/** The steps joined before `step`: the ones whose arrow leads into it. An arrow
+ *  that only loops back (QC back to Stitching for rework) is left out: the
+ *  canvas is walked from where the pipeline starts (its purchase order steps
+ *  and the steps nothing leads into), as flow_steps_before does in the database. */
+export function stepsBefore(step: FlowStep, steps: FlowStep[], edges: FlowEdge[]): FlowStep[] {
+  const es = edges.filter(e => e.from_step !== e.to_step);
+  const into = (id: string) => es.filter(e => e.to_step === id).map(e => e.from_step);
+  const reached = new Set<string>(), past = new Set<string>();   // past: some way to it goes through `step`
+  const walk = (id: string, path: string[]) => {
+    reached.add(id);
+    if (path.includes(step.id)) past.add(id);
+    if (path.length < 40) for (const e of es) if (e.from_step === id && !path.includes(e.to_step)) walk(e.to_step, [...path, e.to_step]);
+  };
+  for (const s of steps) if (s.kind === 'po' || !into(s.id).length) walk(s.id, [s.id]);
+  const before = new Set(into(step.id).filter(id => reached.has(id) && !past.has(id)));
+  return steps.filter(s => before.has(s.id)).sort((a, b) => a.x - b.x || a.y - b.y);
+}
+/** What this step waits for before it can be Done: the steps joined before it that are not Done; with nothing
+ *  joined before it, every purchase order of the pipeline not received yet. None for a purchase order step, or a step that is Done. */
+export function stepWaits(step: FlowStep, steps: FlowStep[], edges: FlowEdge[]): string[] {
+  if (step.kind === 'po' || step.status === 'done') return [];
+  const before = stepsBefore(step, steps, edges);
+  return (before.length ? before.filter(s => s.status !== 'done') : openPos(steps, step.id)).map(nameOf);
+}
+/** Why this step cannot be Done yet ('' = it can), in the words flow_step_po_first uses. */
+export function stepDoneBlock(step: FlowStep, steps: FlowStep[], edges: FlowEdge[]): string {
+  const open = stepWaits(step, steps, edges);
+  return open.length ? `This step cannot be marked done yet — it comes after steps that are not finished (${open.join(', ')}). It can be marked done once they are.` : '';
 }
 /** Why this step cannot be taken off the canvas ('' = it can): a pipeline keeps a purchase order step. */
 export const removeBlock = (step: FlowStep, steps: FlowStep[]): string =>
