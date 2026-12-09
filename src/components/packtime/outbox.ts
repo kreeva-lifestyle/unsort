@@ -66,10 +66,17 @@ function timeoutSignal(ms: number): AbortSignal {
 }
 
 let kickTimer: ReturnType<typeof setTimeout> | undefined;
-/** Ask the server to carry what just landed to the sheet now, not at the next minute. Best effort. */
+/** Ask the server to carry what just landed to the sheet now, not at the next
+ *  minute. Best effort: the server's own run every minute carries it anyway,
+ *  so a busy or signed-out answer (error log 27 Oct – 5 Nov: HTTP 503 / 401)
+ *  is asked once more and only a second refusal is noted. */
 const kickSync = () => {
   clearTimeout(kickTimer);
-  kickTimer = setTimeout(() => { callEdge({ action: 'sync' }, 25000).then(r => { if (!r?.ok) logSwallowed('sheet sync kick', r?.details || r?.error); }); }, 2500);
+  kickTimer = setTimeout(async () => {
+    let r = await callEdge({ action: 'sync' }, 25000);
+    if (!r?.ok) { await new Promise(res => setTimeout(res, 6000)); r = await callEdge({ action: 'sync' }, 25000); }
+    if (!r?.ok) logSwallowed('sheet sync kick', r?.details || r?.error);
+  }, 2500);
 };
 
 /** Send everything in order. Serialized; a call during a run queues one more run. */

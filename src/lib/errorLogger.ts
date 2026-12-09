@@ -43,6 +43,20 @@ function isNoise(message: string, source?: ErrorSource): boolean {
   return source === 'promise' && NETWORK_DROP.some(n => message.includes(n));
 }
 
+// A link opened inside another app (a wallet, a reader mode, a chat app's
+// built-in browser) gets that app's own scripts run in the page, and a
+// browser extension does the same. When one of those throws, the stack names
+// the page itself or the extension, never a file of this app (error log
+// 5 Oct: window.ethereum / __firefox__ on a public share link). Only the two
+// global handlers are filtered, and only when the stack names files and none
+// is ours; an error with no file in its stack is kept.
+const OWN_CODE = /\/assets\/|\/src\/|\/node_modules\//;
+function isInjected(stack: string | null, source: ErrorSource): boolean {
+  if (!stack || (source !== 'window' && source !== 'promise')) return false;
+  const files = stack.split('\n').filter(line => /[a-z-]+:\/\//i.test(line));
+  return files.length > 0 && !files.some(line => OWN_CODE.test(line));
+}
+
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message || err.name || 'Unknown error';
   if (typeof err === 'string') return err;
@@ -64,7 +78,7 @@ export function logSwallowed(context: string, err: unknown): void {
 export async function logError(err: unknown, source: ErrorSource, extra?: { componentStack?: string }) {
   try {
     const message = messageOf(err).slice(0, 2000);
-    if (!message || isNoise(message, source)) return;
+    if (!message || isNoise(message, source) || isInjected(stackOf(err), source)) return;
     noteError(message);
     if (sessionCount >= SESSION_CAP) return;
 

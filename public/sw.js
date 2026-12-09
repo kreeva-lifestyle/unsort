@@ -54,6 +54,8 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  // Only GET is answered here. The page's "does the site answer" check
+  // (src/lib/retryImport.tsx) is a HEAD request and relies on being left alone.
   if (e.request.method !== 'GET') return;
   // Ranged requests (media seeking) must reach the server as sent: a cached
   // or refetched 200 in place of a 206 breaks playback on Safari/iOS.
@@ -92,11 +94,14 @@ self.addEventListener('fetch', e => {
   // Hashed build output: cache-first in ASSET_CACHE (see above), fetched only
   // on a miss. index.html stays network-first above — that is what moves a
   // device to new hashes; chunks that did not change are already here.
+  // If the cache itself fails (storage trouble on a phone) or the request
+  // drops, the file is asked from the network once more before the page is
+  // told it could not load.
   if (url.pathname.startsWith('/assets/')) {
     e.respondWith(caches.open(ASSET_CACHE).then(cache => cache.match(e.request).then(c => c || fetch(e.request).then(r => {
       if (r.ok) { const clone = r.clone(); cache.put(e.request, clone).then(() => trimAssets(cache)).catch(() => {}); }
       return r;
-    }))));
+    }))).catch(() => fetch(e.request)));
     return;
   }
 
