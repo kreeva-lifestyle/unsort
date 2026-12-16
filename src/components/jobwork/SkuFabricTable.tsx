@@ -6,8 +6,10 @@
 // one row with what arrived when it was received as one lot. A TP another
 // open job already lists is shown with that job and is not offered; one
 // already in this form is not added twice (the server refuses both too).
+// A line nothing has arrived on yet is shown but cannot be added: a tap says
+// the PO is not received (owner, 16 Dec 2026).
 import { useState } from 'react';
-import { T, S } from '../../lib/theme';
+import { T, S, alpha } from '../../lib/theme';
 import { itemLabel } from '../purchaseorders/poItemLabel';
 import { unitOf } from '../purchaseorders/poStats';
 import { qty, shortDate } from './jobworkModel';
@@ -24,6 +26,8 @@ const matUnit = (u: string | null) => (unitOf(u) === 'pcs' ? 'Pcs' : 'Meter');
 export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mats: MaterialDraft[]; onMats: (m: MaterialDraft[]) => void }) {
   const lines = useFabricLines(sku, true);
   const [all, setAll] = useState(false);
+  // The line tapped that has not arrived yet: its message shows under the table.
+  const [waiting, setWaiting] = useState<string | null>(null);
   if (!lines) return null;
   if (!lines.length) return <div style={{ fontSize: 11, color: T.tx3, marginBottom: 8 }}>No fabric PO for {sku.trim().toUpperCase()} yet — type the material below.</div>;
   const inForm = (l: FabricLine, tp?: { receipt_id: string; tp_no: number }) =>
@@ -32,6 +36,8 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
   const free = (l: FabricLine) => l.tps.filter(t => !t.jw && !inForm(l, t));
   const done = (l: FabricLine) => (l.tps.length ? !free(l).length : inForm(l));
   const add = (l: FabricLine) => {
+    if (l.received_qty <= 0) { setWaiting(l.po_item_id); return; }
+    setWaiting(null);
     if (done(l)) return;
     const name = itemLabel(l), unit = matUnit(l.unit), from = `PO #${l.po_number}`;
     const rows: MaterialDraft[] = l.tps.length
@@ -47,11 +53,11 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
           <thead><tr><th style={{ ...th, width: 74 }}>PO</th><th style={th}>Fabric</th><th style={{ ...th, width: 96, textAlign: 'right' }}>Arrived</th></tr></thead>
           <tbody>
             {(all ? lines : lines.slice(0, SHOW)).map(l => {
-              const on = done(l), u = unitOf(l.unit), none = l.received_qty <= 0, left = free(l);
+              const u = unitOf(l.unit), none = l.received_qty <= 0, on = !none && done(l), left = free(l);
               return (
-                <tr key={l.po_item_id} role="button" tabIndex={0} aria-pressed={on} aria-label={`${on ? 'Added' : 'Add'} ${itemLabel(l)} from PO ${l.po_number}`}
+                <tr key={l.po_item_id} role="button" tabIndex={0} aria-pressed={on} aria-label={none ? `${itemLabel(l)} from PO ${l.po_number}: not received yet` : `${on ? 'Added' : 'Add'} ${itemLabel(l)} from PO ${l.po_number}`}
                   onClick={() => add(l)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(l); } }}
-                  style={{ cursor: on ? 'default' : 'pointer', background: on ? T.ac3 : undefined, height: 44 }}>
+                  style={{ cursor: on || none ? 'default' : 'pointer', background: on ? T.ac3 : undefined, opacity: none ? 0.6 : 1, height: 44 }}>
                   <td style={{ ...td, fontFamily: T.mono, color: T.tx }}>#{l.po_number}<div style={{ ...sub, fontFamily: T.sans }}>{shortDate(l.po_date)}</div></td>
                   <td style={{ ...td, color: T.tx, overflow: 'hidden' }}>
                     <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemLabel(l)}</div>
@@ -78,6 +84,11 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
           </tbody>
         </table>
       </div>
+      {waiting && (() => { const l = lines.find(x => x.po_item_id === waiting); return l ? (
+        <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 6, fontSize: 11, lineHeight: 1.5, color: T.yl, background: alpha(T.yl, 0.08), border: `1px solid ${alpha(T.yl, 0.25)}` }}>
+          PO #{l.po_number} not received yet — {itemLabel(l)} has not arrived, so it cannot be given out. Receive it on the purchase order first.
+        </div>
+      ) : null; })()}
       {lines.length > SHOW && !all && <button type="button" className="touch44" onClick={() => setAll(true)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 32, marginTop: 6 }}>{lines.length - SHOW} more</button>}
     </div>
   );
