@@ -54,3 +54,11 @@ export async function jobworkerNames(): Promise<{ names: string[]; error: unknow
   const { data, error } = await supabase.from('jobwork_orders').select('vendor_name').order('vendor_name').limit(2000);
   return { names: [...new Set(((data ?? []) as { vendor_name: string }[]).map(r => r.vendor_name).filter(Boolean))], error };
 }
+
+/** Every type of job used so far (the list's "Type of job" filter), as typed first, one per spelling. */
+export async function jobTypeNames(): Promise<{ types: string[]; error: unknown }> {
+  const { data, error } = await supabase.from('jobwork_orders').select('job_type').order('job_type').limit(2000);
+  const seen = new Map<string, string>();
+  for (const r of (data ?? []) as { job_type: string }[]) { const t = (r.job_type ?? '').trim(); if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); }
+  return { types: [...seen.values()], error };
+}

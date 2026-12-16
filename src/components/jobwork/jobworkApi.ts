@@ -29,15 +29,16 @@ export const FILTERS: { id: JobFilter; label: string }[] = [
   { id: 'open', label: 'All open' }, { id: 'overdue', label: 'Overdue' }, { id: 'unpaid', label: 'To pay' }, { id: 'urgent', label: 'Urgent' },
 ];
 
-type Narrow = { search: string; vendor?: string | null };
+type Narrow = { search: string; vendor?: string | null; jobType?: string | null };
 // One builder type for the list and the head-only tab counts, so both share
 // the search + one-jobworker filter below.
 const summaryQuery = (columns: string, head = false) =>
   supabase.from('jobwork_order_summary').select(columns, { count: 'exact', head });
 type SummaryQuery = ReturnType<typeof summaryQuery>;
 function narrow(q: SummaryQuery, o: Narrow): SummaryQuery {
-  // Exactly one jobworker (a tap on the summary's bar) — not a text match.
+  // Exactly one jobworker (a tap on the summary's bar) — not a text match; one type of job.
   if (o.vendor) q = q.eq('vendor_name', o.vendor);
+  if (o.jobType) q = q.ilike('job_type', o.jobType.replace(/[\\%_]/g, '\\$&')); // one type, any letter case
   const s = o.search.trim().replace(/[%_,()]/g, ' ').trim();
   if (s) {
     const like = `%${s}%`;
@@ -47,7 +48,6 @@ function narrow(q: SummaryQuery, o: Narrow): SummaryQuery {
   return q;
 }
 
-/** How many jobs each tab holds under the current search / jobworker. */
 export async function tabCounts(o: Narrow): Promise<{ counts: Record<JobTab, number> | null; error: unknown }> {
   const head = (t: JobTab) => narrow(summaryQuery('id', true), o).or(TAB_OR[t]);
   const [a, b] = await Promise.all([head('open'), head('completed')]);
