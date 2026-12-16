@@ -68,12 +68,25 @@ function piecesRow(doc: Doc, d: JobDetail) {
   doc.y += 18;
 }
 
-/** Embroidery: the sub-components, three to a line, each with its number (owner, 16 Dec 2026). */
+/** A note in lines of about `max` letters, broken at spaces. */
+const wrapWords = (s: string, max: number) => s.split(/\s+/).filter(Boolean).reduce<string[]>((out, w) =>
+  (out.length && (out[out.length - 1] + ' ' + w).length <= max ? (out[out.length - 1] += ' ' + w, out) : [...out, w]), []);
+
+/** Embroidery: the sub-components, three to a line, each with its number (owner, 16 Dec 2026). With a note on any of
+ *  them, one to a line with its note beside it, wrapped, so every note is printed in full. */
 function subTable(doc: Doc, d: JobDetail) {
   const rows = d.subcomponents ?? [];
   if (!rows.length) return;
   const cw = (W - 2 * PAD) / 3;
   doc.y += 22; doc.text(`SUB-COMPONENTS (${rows.length})`, PAD, 9, 700, C.soft); doc.y += 6; doc.rule();
+  if (rows.some(r => r.note?.trim())) {
+    const nx = PAD + 330;
+    rows.forEach(r => {
+      doc.y += 22; doc.text(r.name, PAD, 12, 600, C.ink, 'left', 220); doc.text(`${qty(n(r.qty))} ${unitShort(r.unit)}`, nx - 20, 12, 700, C.ink, 'right');
+      wrapWords(r.note?.trim() ?? '', 52).forEach((line, k) => { if (k) doc.y += 15; doc.text(line, nx, 11, 400, C.mid, 'left', W - PAD - nx); });
+    });
+    doc.y += 10; doc.rule(); return;
+  }
   rows.forEach((r, k) => {
     if (k % 3 === 0) doc.y += 22;
     const x = PAD + (k % 3) * cw, amount = `${qty(n(r.qty))} ${unitShort(r.unit)}`;
@@ -173,7 +186,7 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     doc.text(`${qty(j.pcs_remaining)} of ${qu(j.pieces, j.qty_unit)} pending`, W - PAD, 13, 700, j.pcs_remaining ? C.amber : C.green, 'right');
     doc.y += 18; doc.text(`${j.job_type}${j.component ? ' · ' + j.component.toUpperCase() : ''} · given ${shortDate(j.job_date)}${j.expected_date ? ' · due ' + shortDate(j.expected_date) : ''} · ${qty(j.pcs_ok)} OK, ${qty(j.pcs_rejected - j.pcs_rework)} rejected${j.last_entry_date ? ' · last movement ' + shortDate(j.last_entry_date) : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x);
     if (j.is_urgent) { doc.y += 16; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + shortDate(j.urgent_by) : ''}`, x, 11, 800, C.red); }
-    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
+    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}${r.note ? ` (${r.note})` : ''}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
     const held = groupBalances(materialBalances(d, j.pcs_ok, j.pieces)).filter(b => Math.abs(b.held) > 1e-9);
     if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.unit)} ${b.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }

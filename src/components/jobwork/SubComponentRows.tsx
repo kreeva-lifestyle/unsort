@@ -1,5 +1,5 @@
 // Embroidery: the sub-components the embroiderer works on — a name, Pcs or
-// Meter, and a number, one row each, like "Material given" (owner, 16 Dec
+// Meter, a number and an optional note (thread, placement — 16 Dec 2026), one row each, like "Material given" (owner, 16 Dec
 // 2026). The next job of the same design offers last time's rows for one tap,
 // worked out for this job's pieces (jobworkEmbroidery.fromLast); names typed
 // on earlier jobs are offered while typing. Enter in a number box goes to the
@@ -10,12 +10,12 @@ import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import SuggestInput from '../ui/SuggestInput';
 import { qty, qu, shortDate, unitShort } from './jobworkModel';
-import { SUB_UNITS, blankSub, fromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
+import { SUB_NOTE_MAX, SUB_UNITS, blankSub, fromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
 import type { JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
 
 const dashed: React.CSSProperties = { ...S.btnGhost, ...S.btnSm, minHeight: 32, borderStyle: 'dashed' };
 const note: React.CSSProperties = { fontSize: 11, color: T.tx3, lineHeight: 1.5 };
-const list = (rows: { name: string; unit: string; qty: string | number }[]) => rows.map(r => `${r.name} ${qty(Number(r.qty))} ${unitShort(r.unit)}`).join(' · ');
+const list = (rows: { name: string; unit: string; qty: string | number; note?: string }[]) => rows.map(r => `${r.name} ${qty(Number(r.qty))} ${unitShort(r.unit)}${r.note?.trim() ? ` (${r.note.trim()})` : ''}`).join(' · ');
 
 export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: {
   sku: string;
@@ -41,7 +41,7 @@ export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: 
     <div ref={box}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
         <label style={{ ...S.fLabel, marginBottom: 0 }}>Sub-components</label>
-        <span style={{ fontSize: 10, color: T.tx3 }}>name · unit · number — what is embroidered</span>
+        <span style={{ fontSize: 10, color: T.tx3 }}>name · unit · number · note — what is embroidered</span>
       </div>
       {last && offer && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px 10px', marginBottom: 8, borderRadius: T.r, border: `1px solid ${T.bd2}`, background: T.glass1 }}>
@@ -54,8 +54,8 @@ export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: 
           </button>
         </div>
       )}
-      {rows.map((r, i) => (
-        <div key={i} className="jw-mat-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 92px 84px 44px', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+      {rows.map((r, i) => (<div key={i} style={{ marginBottom: 8 }}>
+        <div className="jw-mat-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 92px 84px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
           <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label={`Unit — row ${i + 1}`} style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
             {SUB_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
@@ -66,7 +66,9 @@ export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: 
           <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remove sub-component" title="Remove"
             style={{ ...S.btnGhost, ...S.btnSm, minHeight: 36, padding: 0, color: T.re }}>&#215;</button>
         </div>
-      ))}
+        <input value={r.note ?? ''} onChange={e => set(i, { note: e.target.value })} maxLength={SUB_NOTE_MAX} placeholder="Note (optional) — e.g. gold zari, front panel only"
+          aria-label={`Note — row ${i + 1}`} style={{ ...S.fInput, width: 'calc(100% - 50px)', fontSize: 12 }} />
+      </div>))}
       <button type="button" onClick={add} style={dashed}>+ Add sub-component</button>
     </div>
   );
@@ -77,9 +79,12 @@ export function SubList({ rows }: { rows: JobworkSubcomponent[] }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '6px 16px' }}>
       {rows.map((r, i) => (
-        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: T.tx2, minWidth: 0 }}>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
-          <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}</b>
+        <div key={i} style={{ minWidth: 0, gridColumn: r.note ? '1 / -1' : undefined }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: T.tx2, minWidth: 0 }}>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+            <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}</b>
+          </div>
+          {r.note && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.note}</div>}
         </div>
       ))}
     </div>

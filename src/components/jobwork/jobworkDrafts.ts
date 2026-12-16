@@ -60,7 +60,7 @@ export async function createFromDraft(id: string, d: JobDraft, rows: MaterialDra
 
 /** Anything worth keeping typed in? (A blank form — today's date aside — is not a draft.) */
 export const hasContent = (f: JobworkDraftForm) =>
-  !!(f.vendor_name.trim() || f.sku.trim() || f.job_type.trim() || f.component.trim() || f.pieces.trim() || f.rate.trim() || f.notes.trim() || f.materials.some(m => m.name.trim()) || (f.subcomponents ?? []).some(x => x.name.trim()));
+  !!(f.vendor_name.trim() || f.sku.trim() || f.job_type.trim() || f.component.trim() || f.pieces.trim() || f.rate.trim() || f.notes.trim() || f.materials.some(m => m.name.trim()) || (f.subcomponents ?? []).some(x => x.name.trim() || x.note?.trim()));
 
 /** The form's starting values: an existing job (edit), a saved draft, a job started from a PO (`from`), or blank. */
 export function startForm(edit: JobDetail | null, draft: JobworkDraft | null, from?: { d: Partial<JobDraft>; mats: MaterialDraft[] } | null): { d: JobDraft; mats: MaterialDraft[] } {
@@ -69,7 +69,7 @@ export function startForm(edit: JobDetail | null, draft: JobworkDraft | null, fr
     d: { vendor_id: j.vendor_id, vendor_name: j.vendor_name, vendor_phone: j.vendor_phone ?? '', job_type: j.job_type, sku: j.sku,
       component: j.component ?? '', costing_product_id: j.costing_product_id, pieces: String(j.pieces), qty_unit: j.qty_unit, rate: String(j.rate),
       job_date: j.job_date, expected_date: j.expected_date ?? '', notes: j.notes ?? '',
-      subcomponents: (edit.subcomponents ?? []).map(x => ({ name: x.name, unit: x.unit, qty: String(x.qty) })) },
+      subcomponents: (edit.subcomponents ?? []).map(x => ({ name: x.name, unit: x.unit, qty: String(x.qty), note: x.note ?? '' })) },
     mats: (edit.materials ?? []).filter(m => !m.removed).map(m => ({ id: m.id, name: m.name, unit: m.unit, per_piece: m.per_piece == null ? '' : String(m.per_piece), qty: m.qty == null ? '' : String(m.qty) })),
   };
   const blank: JobDraft = { vendor_id: null, vendor_name: '', vendor_phone: '', job_type: '', sku: '', component: '', costing_product_id: null, pieces: '', qty_unit: 'pcs', rate: '', job_date: today(), expected_date: '', notes: '', subcomponents: [] };

@@ -135,7 +135,7 @@ export interface JobDraft {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
-  /** Embroidery sub-components as typed (sent as [] for any other job). */ subcomponents: { name: string; unit: string; qty: string }[];
+  /** Embroidery sub-components as typed (sent as [] for any other job). */ subcomponents: { name: string; unit: string; qty: string; note?: string }[];
 }
 
 export async function saveJob(id: string | null, d: JobDraft, materials: MaterialDraft[]) {
