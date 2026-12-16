@@ -537,22 +537,17 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   changing its save makes the database ask you to approve. It is done
   in the same visit as the leftovers below. Until then, enter TPs by
   receiving each order on its own.
-- **Jobwork and PO check (16 Dec): what is still open.** The screens now
-  stop each problem below; these make the database stop them too, or
-  wait until they matter.
-  1. Fabric given to two jobs: the screen no longer offers fabric another
-     job has. The job save itself should also refuse it, including two
-     people saving the same TP at the same moment. Claude does this next.
-  2. Two people paying the same jobworker with Bulk pay at the same
-     moment can both go through. Rare; Claude moves the check into the
-     database next.
-  3. The Jobworker and Type of job filter lists read the newest 2,000
+- **Jobwork and PO check (16 Dec): what is still open.**
+  1. The Jobworker and Type of job filter lists read the newest 2,000
      jobs (72 today). Fine for years; to widen when it gets close.
-  4. The jobworker statement (Share → all open jobs) loads each job one
+  2. The jobworker statement (Share → all open jobs) loads each job one
      by one, slow past about 50 jobs. To speed up when it gets close.
-  5. Removing a PO receipt whose TPs are on a job: the screen refuses
+  3. Removing a PO receipt whose TPs are on a job: the screen refuses
      it. The database refusing it too needs your approval at the
      screen, in the same visit as the leftovers below.
+  4. Fabric from a PO: a job that is still open keeps the full amount it
+     lists, even if less went out. If a job will not need all of it,
+     lower the amount on that job so the rest can go to another job.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the

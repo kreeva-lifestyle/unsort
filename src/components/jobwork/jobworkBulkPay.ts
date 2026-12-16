@@ -1,10 +1,11 @@
 // Bulk pay (owner, 2026-11-17): every job of ONE jobworker that still has a
 // balance, paid together. The jobs are the Open tab's money-owed slice
 // (open, or closed with due > 0 — never cancelled, which the payments guard
-// refuses). The payments go in as ONE insert of one row per job: a single
-// statement, so either every job is paid or none is; the existing triggers
-// still check each row (RLS: admin/manager), write its audit line and
-// auto-close the job when it is settled.
+// refuses). The payments go in through pay_jobwork_jobs (16 Dec 2026): one
+// transaction that locks each job and re-checks its balance, so either every
+// job is paid or none is, and two people paying together cannot both pay.
+// The existing triggers still check each row (RLS: admin/manager), write its
+// audit line and auto-close the job when it is settled.
 import { supabase } from '../../lib/supabase';
 import type { JobworkPayMode, JobworkSummary } from '../../types/database';
 import { n } from './jobworkModel';
@@ -35,7 +36,8 @@ export async function payJobs(vendor: string, jobs: OwedJob[], c: BulkPayCommon)
   if (now.error) return { changed: false, error: now.error };
   const due = new Map(now.jobs.map(j => [j.id, paise(j.due)]));
   if (jobs.some(j => due.get(j.id) !== paise(j.due))) return { changed: true, error: null };
-  const rows = jobs.map(j => ({ order_id: j.id, amount: paise(j.due), ...c }));
-  const { error } = await supabase.from('jobwork_payments').insert(rows);
+  const { error } = await supabase.rpc('pay_jobwork_jobs', { p_jobs: jobs.map(j => ({ id: j.id, due: paise(j.due) })), p_pay: c });
+  // 40001: a balance changed between the check above and the save (someone paid at the same moment).
+  if (error && (error as { code?: string }).code === '40001') return { changed: true, error: null };
   return { changed: false, error };
 }
