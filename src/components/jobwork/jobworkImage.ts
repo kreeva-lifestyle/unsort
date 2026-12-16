@@ -4,7 +4,8 @@
 // TP under its line — and every movement with its date. A
 // jobworker statement: each open job in brief plus the totals. Money (rate,
 // bill, paid, due, payments) appears only when asked for — the default copy
-// can go to the jobworker's supervisor.
+// can go to the jobworker's supervisor. An embroidery job lists its
+// sub-components (what is embroidered, and how many) above the material.
 import type { JobDetail } from './jobworkModel';
 import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
 import { drawLogo } from '../../lib/brandLogo';
@@ -67,6 +68,21 @@ function piecesRow(doc: Doc, d: JobDetail) {
   doc.y += 18;
 }
 
+/** Embroidery: the sub-components, three to a line, each with its number (owner, 16 Dec 2026). */
+function subTable(doc: Doc, d: JobDetail) {
+  const rows = d.subcomponents ?? [];
+  if (!rows.length) return;
+  const cw = (W - 2 * PAD) / 3;
+  doc.y += 22; doc.text(`SUB-COMPONENTS (${rows.length})`, PAD, 9, 700, C.soft); doc.y += 6; doc.rule();
+  rows.forEach((r, k) => {
+    if (k % 3 === 0) doc.y += 22;
+    const x = PAD + (k % 3) * cw, amount = `${qty(n(r.qty))} ${unitShort(r.unit)}`;
+    doc.text(r.name, x, 12, 600, C.ink, 'left', cw - 90);
+    doc.text(amount, x + cw - 16, 12, 700, C.ink, 'right');
+  });
+  doc.y += 10; doc.rule();
+}
+
 /** TPs across the page under their material's line. */
 const TP_COLS = 5;
 
@@ -120,6 +136,7 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
   if (j.is_urgent) { doc.y += 18; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + fmtDate(j.urgent_by) : ''}`, tx, 12, 800, C.red); }
   doc.y = Math.max(doc.y, photo ? top + 84 : 0) + 16;
   piecesRow(doc, d);
+  subTable(doc, d);
   materialTable(doc, d);
   doc.y += 26; doc.text('WHAT MOVED, AND WHEN', PAD, 9, 700, C.soft); doc.y += 6; doc.rule();
   const rows = timeline(d).filter(r => money || r.kind !== 'pay');
@@ -132,7 +149,7 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
       const e = r.entry, m = linesText(e.jobwork_entry_lines, d.materials, r.kind === 'out'), u = d.job.qty_unit;
       const q = (v: number) => (u === 'm' ? qu(v, u) : qty(v));
       if (r.kind === 'out') t = e.pcs_rework ? `Sent back ${qu(e.pcs_rework, u)} for rework${m ? ` ${m}` : ''}` : m ? `Sent ${m}` : 'Handed over';
-      else t = [e.pcs_ok ? `Received ${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : '', m ? `returned ${m}` : ''].filter(Boolean).join(', ');
+      else t = [e.pcs_ok ? `Received ${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : '', m ? `returned ${m}` : ''].filter(Boolean).join(', ') + (e.challan_no ? ` · challan ${e.challan_no}` : '');
       if (e.note) t += ` — ${e.note}`;
     }
     doc.text(t, PAD + 110, 12, 400, r.kind === 'in' ? C.green : r.kind === 'pay' ? C.amber : C.ink, 'left', W - 2 * PAD - 110);
@@ -156,6 +173,7 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     doc.text(`${qty(j.pcs_remaining)} of ${qu(j.pieces, j.qty_unit)} pending`, W - PAD, 13, 700, j.pcs_remaining ? C.amber : C.green, 'right');
     doc.y += 18; doc.text(`${j.job_type}${j.component ? ' · ' + j.component.toUpperCase() : ''} · given ${shortDate(j.job_date)}${j.expected_date ? ' · due ' + shortDate(j.expected_date) : ''} · ${qty(j.pcs_ok)} OK, ${qty(j.pcs_rejected - j.pcs_rework)} rejected${j.last_entry_date ? ' · last movement ' + shortDate(j.last_entry_date) : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x);
     if (j.is_urgent) { doc.y += 16; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + shortDate(j.urgent_by) : ''}`, x, 11, 800, C.red); }
+    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
     const held = groupBalances(materialBalances(d, j.pcs_ok, j.pieces)).filter(b => Math.abs(b.held) > 1e-9);
     if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.unit)} ${b.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }

@@ -4,7 +4,8 @@
 // rejected pieces going back for rework; the first send-out may be empty —
 // it is the hand-over itself (a job with no materials has nothing else to
 // enter). RECEIVE: pieces OK / rejected and leftover material returned — one
-// box for a material, spread over its rows. The server re-checks every limit
+// box for a material, spread over its rows, and the jobworker's challan /
+// invoice number (owner, 16 Dec 2026). The server re-checks every limit
 // under a lock.
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,6 +16,7 @@ import { useModalLock } from '../../hooks/useModalLock';
 import { useBackClose } from '../../hooks/useBackClose';
 import DateInput from '../ui/DateInput';
 import { addEntry } from './jobworkApi';
+import JwChallanSeen from './JwChallanSeen';
 import { today, qty, qu, unitShort, validQty, materialBalances, groupBalances, rowsWord, rejectedHeld, totalByUnit, n, type JobDetail, type MaterialGroup } from './jobworkModel';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -41,6 +43,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   const [rej, setRej] = useState('');
   const [rework, setRework] = useState('');
   const [note, setNote] = useState('');
+  const [challan, setChallan] = useState('');
   // Send out opens with every listed quantity that has not gone yet filled in: 16 TPs are confirmed, not retyped.
   const [q, setQ] = useState<Record<string, string>>(() => kind === 'out' ? Object.fromEntries(rows.filter(r => r.items[0].m.qty != null && need(r)).map(r => [r.key, String(need(r))])) : {});
   const [saving, setSaving] = useState(false);
@@ -69,7 +72,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
     const empty = lines.every(l => !l.qty) && nums.every(x => !x);
     if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()} received or material returned` : 'Enter what was sent');
     setSaving(true);
-    const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines });
+    const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines, challan: kind === 'in' ? challan : '' });
     setSaving(false);
     if (err) { setError(friendlyError(err)); return; }
     addToast(kind === 'in' ? `Received on JW #${job.jw_number}` : empty ? `JW #${job.jw_number} handed over to ${job.vendor_name}` : `Sent out on JW #${job.jw_number}`, 'success');
@@ -98,7 +101,12 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
                 : <>Use this whenever something goes to <b style={{ color: T.tx }}>{job.vendor_name}</b>: material for the job{held > 0 ? `, or rejected ${word.toLowerCase()} going back for rework` : ''}.{firstOut ? ' Saved empty, it just records the hand-over date.' : ''} Each send-out is dated on the timeline and the shared statement.</>}
             </div>
           )}
-          <div><label style={S.fLabel}>Date</label><DateInput value={date} max={today()} onChange={e => setDate(e.target.value)} style={{ width: '100%', height: 44 }} /></div>
+          <div className={kind === 'in' ? 'two-col' : undefined} style={kind === 'in' ? { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } : undefined}>
+            <div><label style={S.fLabel}>Date</label><DateInput value={date} max={today()} onChange={e => setDate(e.target.value)} style={{ width: '100%', height: 44 }} /></div>
+            {kind === 'in' && <div><label style={S.fLabel}>Challan / invoice no.</label><input value={challan} onChange={e => setChallan(e.target.value)} maxLength={40} placeholder="e.g. 1452" aria-label="Challan or invoice number"
+              style={{ ...S.fInput, width: '100%', height: 44, fontFamily: T.mono }} /></div>}
+          </div>
+          {kind === 'in' && <JwChallanSeen vendor={job.vendor_name} no={challan} />}
           {kind === 'in' && (<>
             <div style={{ fontSize: 11, color: T.tx2 }}><b style={{ color: T.tx }}>{qu(job.pcs_remaining, u)}</b> of {qu(job.pieces, u)} still with the jobworker</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

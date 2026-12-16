@@ -32,7 +32,7 @@ export default function JobTimeline({ detail, names, canFix, onDelete }: {
           } else {
             const parts = [e.pcs_ok ? `${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : ''].filter(Boolean);
             title = parts.length ? `Received ${parts.join(', ')}` : 'Material returned';
-            sub = [mats && (parts.length ? `returned ${mats}` : mats), e.note].filter(Boolean).join(' · ');
+            sub = [e.challan_no && `Challan ${e.challan_no}`, mats && (parts.length ? `returned ${mats}` : mats), e.note].filter(Boolean).join(' · ');
           }
         }
         const by = r.kind === 'pay' ? r.pay.created_by : r.entry.created_by;

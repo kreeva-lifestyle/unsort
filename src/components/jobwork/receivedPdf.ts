@@ -33,6 +33,7 @@ export function buildReceivedPdf(d: ReceivedDoc): string {
       const progress = p && j ? `${qty(p.ok)} of ${qty(j.pieces)} ${u} OK${p.rejected ? ` · ${qty(p.rejected)} rej.` : ''}<br><span class="m">${p.remaining > 0 ? `${qty(p.remaining)} ${u} still out` : 'all back'}${p.status !== 'open' ? ` · ${escHtml(p.status === 'closed' ? 'completed' : p.status)}` : ''}</span>` : '—';
       const extra = [
         r.lines.length ? `Material back: ${escHtml(r.lines.map(l => `${l.name} ${qty(l.qty)} ${l.unit}`.trim()).join(', '))}` : '',
+        r.challan_no ? `Challan: ${escHtml(r.challan_no)}` : '',
         r.note ? `Note: ${escHtml(r.note)}` : '',
       ].filter(Boolean).join('<br>');
       return `<tr>

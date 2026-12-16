@@ -9,7 +9,7 @@ import { sumLines } from './jobworkModel';
 
 export interface ReceivedRow {
   id: string; order_id: string; entry_date: string; pcs_ok: number; pcs_rejected: number;
-  note: string | null; created_by: string | null; created_at: string;
+  note: string | null; challan_no: string | null; created_by: string | null; created_at: string;
   job: { jw_number: number; vendor_name: string; sku: string; job_type: string; component: string | null; qty_unit: JobworkQtyUnit; pieces: number; rate: number } | null;
   lines: { qty: number; name: string; unit: string }[];
 }
@@ -18,7 +18,7 @@ type RawRow = Omit<ReceivedRow, 'job' | 'lines'> & {
   jobwork_entry_lines: { qty: number; jobwork_materials: { name: string; unit: string } | null }[];
 };
 
-const COLS = 'id, order_id, entry_date, pcs_ok, pcs_rejected, note, created_by, created_at, jobwork_orders(jw_number, vendor_name, sku, job_type, component, qty_unit, pieces, rate), jobwork_entry_lines(qty, jobwork_materials(name, unit))';
+const COLS = 'id, order_id, entry_date, pcs_ok, pcs_rejected, note, challan_no, created_by, created_at, jobwork_orders(jw_number, vendor_name, sku, job_type, component, qty_unit, pieces, rate), jobwork_entry_lines(qty, jobwork_materials(name, unit))';
 
 /** Where each job stands today (all receipts to date, not just this day's). */
 export interface JobProgress { ok: number; rejected: number; remaining: number; status: string }
@@ -31,7 +31,7 @@ export async function receivedOn(date: string): Promise<{ rows: ReceivedRow[]; n
   if (error) return { rows: [], names: {}, progress: {}, error };
   const rows = ((data ?? []) as unknown as RawRow[]).map(r => ({
     id: r.id, order_id: r.order_id, entry_date: r.entry_date, pcs_ok: Number(r.pcs_ok) || 0, pcs_rejected: Number(r.pcs_rejected) || 0,
-    note: r.note, created_by: r.created_by, created_at: r.created_at, job: r.jobwork_orders,
+    note: r.note, challan_no: r.challan_no, created_by: r.created_by, created_at: r.created_at, job: r.jobwork_orders,
     // Leftover typed once for a material is saved against its rows (a row per TP): shown as the one quantity again.
     lines: sumLines((r.jobwork_entry_lines ?? []).filter(l => Number(l.qty) > 0).map(l => ({ qty: Number(l.qty), name: l.jobwork_materials?.name ?? 'Material', unit: l.jobwork_materials?.unit ?? '' }))),
   }));

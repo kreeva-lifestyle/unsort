@@ -4,7 +4,7 @@
 // Writes go through the RPCs save_jobwork_order / add_jobwork_entry /
 // set_jobwork_status; payments are a plain RLS-gated insert.
 
-// --- jobwork_orders (22 cols) ---
+// --- jobwork_orders (23 cols) ---
 import type { Urgent } from './urgency';
 export type JobworkStatus = 'open' | 'closed' | 'cancelled';
 /** What a job is counted in: whole pieces, or meters (up to 2 decimals). */
@@ -39,7 +39,11 @@ export interface JobworkOrder extends Urgent {
   updated_at: string;
   /** The fabric PO the job was started from ("Start jobwork" on a PO), else null. */
   po_id: string | null;
+  /** Embroidery: the parts worked on (empty for other jobs). Saved by save_jobwork_order. */
+  subcomponents: JobworkSubcomponent[];
 }
+/** One embroidery sub-component: Kali 96 Pcs, Border 40 Meter. */
+export interface JobworkSubcomponent { name: string; unit: 'Pcs' | 'Meter'; qty: number }
 
 // --- jobwork_order_summary (view: order + totals) ---
 export interface JobworkSummary extends Pick<JobworkOrder,
@@ -80,7 +84,7 @@ export interface JobworkMaterial {
   updated_at: string;
 }
 
-// --- jobwork_entries (10 cols) ---
+// --- jobwork_entries (11 cols) ---
 export type JobworkEntryKind = 'out' | 'in';
 export interface JobworkEntry {
   id: string;
@@ -92,6 +96,8 @@ export interface JobworkEntry {
   /** OUT only: rejected pieces sent back to be repaired. */
   pcs_rework: number;
   note: string | null;
+  /** The jobworker's challan / invoice number on a receipt (16 Dec 2026), else null. */
+  challan_no: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -136,6 +142,8 @@ export interface JobworkDraftForm {
   job_type: string; sku: string; component: string; costing_product_id: string | null;
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
   materials: { name: string; unit: string; per_piece: string; qty?: string }[];
+  /** Embroidery sub-components as typed (older drafts have none). */
+  subcomponents?: { name: string; unit: string; qty: string }[];
 }
 export interface JobworkDraft {
   id: string;

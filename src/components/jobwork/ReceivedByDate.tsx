@@ -101,6 +101,7 @@ export default function ReceivedByDate({ onBack, onOpen, addToast }: {
                         <span style={{ color: T.tx3 }}> · {r.job?.job_type}{r.job?.component ? ` · ${r.job.component}` : ''}</span>
                       </div>
                       {r.lines.length > 0 && <div style={{ fontSize: 11, color: T.tx2, marginTop: 3 }}>Material back: {r.lines.map(l => `${l.name} ${qty(l.qty)} ${l.unit}`.trim()).join(', ')}</div>}
+                      {r.challan_no && <div style={{ fontSize: 11, color: T.tx2, marginTop: 3 }}>Challan <span style={{ fontFamily: T.mono }}>{r.challan_no}</span></div>}
                       {r.note && <div style={{ fontSize: 11, color: T.tx2, marginTop: 3 }}>{r.note}</div>}
                       <div style={{ fontSize: 10, color: T.tx3, marginTop: 3 }}>Entered by {(r.created_by && data.names[r.created_by]) || 'someone'} at {timeOf(r.created_at)}</div>
                     </div>
