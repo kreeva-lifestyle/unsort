@@ -59,6 +59,7 @@ export default function MaterialRows({ rows, onChange, suggestions, locked, piec
           <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} disabled={!!r.id && locked.has(r.id)}
             title={r.id && locked.has(r.id) ? 'Already sent or returned — cannot be removed' : 'Remove'} aria-label="Remove material"
             style={{ ...S.btnGhost, ...S.btnSm, minHeight: 36, padding: 0, opacity: r.id && locked.has(r.id) ? 0.3 : 1, color: T.re }}>&#215;</button>
+          {r.link && !r.id && <div style={{ gridColumn: '1 / -1', marginTop: -2, fontSize: 11, color: T.tx3 }}>From {r.link.label}</div>}
           {use > 0 && job > 0 && !(Number(given(r)) > 0) && (
             <div style={{ gridColumn: '1 / -1' }}>
               <button type="button" className="touch44" onClick={() => give(i, qty(use * job))}

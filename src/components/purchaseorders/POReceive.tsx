@@ -3,7 +3,8 @@
 // (defaults to remaining; over-receipt is ALLOWED — a 54 m order may deliver
 // 57 m, shown as "+N extra") beside the line's rate, to check against the
 // challan or to enter when the order has none (POReceiveRate), with what the
-// same fabric cost the last three times under it (PORateTrend). One shared
+// same fabric cost the last three times under it (PORateTrend), and on a
+// fabric order the TPs it came in (POTpEntry, optional). One shared
 // challan no. + date + remarks →
 // receive_po_items. A challan that covers other orders of the same vendor
 // moves to "Receive a challan" (POReceiveChallan) with the number typed.
@@ -28,6 +29,7 @@ import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
 import { Cap, RateBox, RateNote, rateChange, rateError, rateText, sameRate } from './POReceiveRate';
 import PORateTrend from './PORateTrend';
 import { useRateHistory } from './poRateHistory';
+import POTpEntry, { tpNumbers } from './POTpEntry';
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const num = (s: string) => { const n = parseFloat(s); return isNaN(n) ? 0 : n; };
@@ -55,6 +57,9 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
   const [liveRate, setLiveRate] = useState<Record<string, number | null>>(() => Object.fromEntries(items.map(it => [it.id, it.rate ?? null])));
   const [rate, setRate] = useState<Record<string, string>>(() => Object.fromEntries(items.map(it => [it.id, rateText(it.rate)])));
   const [date, setDate] = useState(localToday());
+  // TPs per line (fabric orders): with any typed, "Arrived now" is their total.
+  const [tps, setTps] = useState<Record<string, string[] | undefined>>({});
+  const setLineTps = (id: string, v: string[] | undefined) => { setTps(m => ({ ...m, [id]: v })); const n = tpNumbers(v); if (n?.length) setQty(m => ({ ...m, [id]: String(Math.round(n.reduce((a, b) => a + b, 0) * 1000) / 1000) })); };
   const [remarks, setRemarks] = useState('');
   const [challan, setChallan] = useState('');
   const [error, setError] = useState('');
@@ -74,13 +79,15 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
   const submit = async () => {
     if (saving) return;
     setError('');
+    const badTp = items.find(it => tps[it.id] && !tpNumbers(tps[it.id]));
+    if (badTp) { setError(`${itemLabel(badTp)}: a TP must be a number above 0 (at most 3 decimals)`); return; }
     const wrong = items.find(it => rateError(rate[it.id]));
     if (wrong) { setError(`${itemLabel(wrong)}: ${rateError(rate[wrong.id])}`); return; }
     // A line goes along when something arrived on it, or its rate was entered / corrected.
     const receipts = items
       .map(it => ({ it, q: num(qty[it.id] || ''), r: rateChange(rate[it.id], liveRate[it.id]) }))
       .filter(({ q, r }) => q > 0 || r !== undefined)
-      .map(({ it, q, r }) => ({ po_item_id: it.id, received_qty: q, ...(r !== undefined ? { rate: r } : {}) }));
+      .map(({ it, q, r }) => { const t = q > 0 ? tpNumbers(tps[it.id]) : null; return { po_item_id: it.id, received_qty: q, ...(r !== undefined ? { rate: r } : {}), ...(t?.length ? { tps: t } : {}) }; });
     if (!receipts.some(r => r.received_qty > 0)) { setError('Enter a received quantity for at least one item'); return; }
     // Over-receipt is allowed — a 54 m order may deliver 57 m. No remaining cap.
     setSaving(true);
@@ -141,13 +148,14 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginLeft: 'auto' }}>
                     <RateBox label={itemLabel(it)} unit={it.unit} current={liveRate[it.id]} value={rate[it.id] ?? ''} canManage={canManage}
                       onChange={v => setRate(m => ({ ...m, [it.id]: v }))} onEnter={submit} />
-                    <Cap text="Arrived now">
-                      <input value={qty[it.id] ?? ''} onChange={e => setQty(m => ({ ...m, [it.id]: e.target.value }))}
+                    <Cap text={tpNumbers(tps[it.id])?.length ? 'Arrived (TPs)' : 'Arrived now'}>
+                      <input value={qty[it.id] ?? ''} onChange={e => setQty(m => ({ ...m, [it.id]: e.target.value }))} readOnly={!!tpNumbers(tps[it.id])?.length}
                         onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') submit(); }} inputMode="decimal" placeholder="0"
                         aria-label={`Arrived now — ${itemLabel(it)}`} style={{ ...S.fInput, width: 80, fontFamily: T.mono, textAlign: 'right' }} />
                     </Cap>
                   </div>
                   <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} />
+                  {po.po_type === 'fabric' && <POTpEntry label={itemLabel(it)} unit={it.unit} tps={tps[it.id]} onChange={v => setLineTps(it.id, v)} />}
                   <PORateTrend points={past.byItem?.[it.id] ?? (past.byItem ? [] : undefined)} failed={past.failed} unit={it.unit}
                     now={rateError(rate[it.id]) ? null : num(rate[it.id] ?? '') || (liveRate[it.id] ?? null)} />
                 </div>

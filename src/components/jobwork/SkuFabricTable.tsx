@@ -1,10 +1,11 @@
 // Embroidery: the design's newest fabric PO lines as a table above "Material
 // given" (owner, 16 Dec 2026: "show recent PO's of fabric in table form only
-// for that SKU. Make it smart"). A tap on a row adds that fabric as a
-// material row — its name and code, its unit, and what arrived on that line
-// (left blank when nothing has arrived yet). A fabric already in the list is
-// marked and not added twice. Rows are not tied to the PO: what goes out is
-// still entered with Send out, as for any material.
+// for that SKU. Make it smart"). A tap on a row adds that fabric to the
+// material list, tied to its PO line: one row for each TP entered when the
+// fabric was received ("if TP's are added split accordingly in jobwork"), or
+// one row with what arrived when it was received as one lot. A TP another
+// open job already lists is shown with that job and is not offered; one
+// already in this form is not added twice (the server refuses both too).
 import { useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { itemLabel } from '../purchaseorders/poItemLabel';
@@ -17,28 +18,36 @@ const SHOW = 5;
 const th: React.CSSProperties = { ...S.thStyle, padding: '8px 10px' };
 const td: React.CSSProperties = { padding: '8px 10px', fontSize: 12, color: T.tx2, verticalAlign: 'top', borderTop: `1px solid ${T.bd}` };
 const sub: React.CSSProperties = { fontSize: 11, color: T.tx3, marginTop: 2 };
+const chip: React.CSSProperties = { fontFamily: T.mono, fontSize: 11, padding: '1px 6px', borderRadius: 999, border: `1px solid ${T.bd2}`, whiteSpace: 'nowrap' };
 const matUnit = (u: string | null) => (unitOf(u) === 'pcs' ? 'Pcs' : 'Meter');
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mats: MaterialDraft[]; onMats: (m: MaterialDraft[]) => void }) {
   const lines = useFabricLines(sku, true);
   const [all, setAll] = useState(false);
   if (!lines) return null;
   if (!lines.length) return <div style={{ fontSize: 11, color: T.tx3, marginBottom: 8 }}>No fabric PO for {sku.trim().toUpperCase()} yet — type the material below.</div>;
-  const added = (l: FabricLine) => mats.some(m => same(m.name, itemLabel(l)));
+  const inForm = (l: FabricLine, tp?: { receipt_id: string; tp_no: number }) =>
+    mats.some(m => m.link?.item === l.po_item_id && (tp ? m.link.receipt === tp.receipt_id && m.link.tp === tp.tp_no : !m.link.receipt));
+  // What a tap would add: the TPs nobody has yet, or the whole line when it has no TPs.
+  const free = (l: FabricLine) => l.tps.filter(t => !t.jw && !inForm(l, t));
+  const done = (l: FabricLine) => (l.tps.length ? !free(l).length : inForm(l));
   const add = (l: FabricLine) => {
-    if (added(l)) return;
-    onMats([...mats.filter(m => m.name.trim()), { name: itemLabel(l), unit: matUnit(l.unit), per_piece: '', qty: l.received_qty > 0 ? qty(l.received_qty) : '' }]);
+    if (done(l)) return;
+    const name = itemLabel(l), unit = matUnit(l.unit), from = `PO #${l.po_number}`;
+    const rows: MaterialDraft[] = l.tps.length
+      ? free(l).map(t => ({ name, unit, per_piece: '', qty: qty(t.qty), link: { item: l.po_item_id, receipt: t.receipt_id, tp: t.tp_no, label: `${from} · TP ${t.tp_no}${t.receipt_date ? ` of ${shortDate(t.receipt_date)}` : ''}` } }))
+      : [{ name, unit, per_piece: '', qty: l.received_qty > 0 ? qty(l.received_qty) : '', link: { item: l.po_item_id, label: from } }];
+    onMats([...mats.filter(m => m.name.trim()), ...rows]);
   };
   return (
     <div style={{ marginBottom: 10 }}>
-      <div style={{ fontSize: 11, color: T.tx3, marginBottom: 6 }}>Fabric POs for <b style={{ color: T.tx2 }}>{sku.trim().toUpperCase()}</b> — tap one to add it below</div>
+      <div style={{ fontSize: 11, color: T.tx3, marginBottom: 6 }}>Fabric POs for <b style={{ color: T.tx2 }}>{sku.trim().toUpperCase()}</b> — tap one to add it below (a row for each TP)</div>
       <div style={{ border: `1px solid ${T.bd}`, borderRadius: T.rLg, overflow: 'hidden', background: T.glass1 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
           <thead><tr><th style={{ ...th, width: 74 }}>PO</th><th style={th}>Fabric</th><th style={{ ...th, width: 96, textAlign: 'right' }}>Arrived</th></tr></thead>
           <tbody>
             {(all ? lines : lines.slice(0, SHOW)).map(l => {
-              const on = added(l), u = unitOf(l.unit), none = l.received_qty <= 0;
+              const on = done(l), u = unitOf(l.unit), none = l.received_qty <= 0, left = free(l);
               return (
                 <tr key={l.po_item_id} role="button" tabIndex={0} aria-pressed={on} aria-label={`${on ? 'Added' : 'Add'} ${itemLabel(l)} from PO ${l.po_number}`}
                   onClick={() => add(l)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(l); } }}
@@ -47,10 +56,21 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
                   <td style={{ ...td, color: T.tx, overflow: 'hidden' }}>
                     <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemLabel(l)}</div>
                     <div style={{ ...sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[l.component && `for ${l.component}`, l.vendor_name].filter(Boolean).join(' · ')}</div>
+                    {l.tps.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                        {l.tps.map(t => {
+                          const taken = !!t.jw, here = inForm(l, t);
+                          return <span key={`${t.receipt_id}-${t.tp_no}`} title={taken ? `On JW #${t.jw}` : here ? 'In this job' : `TP ${t.tp_no}`}
+                            style={{ ...chip, color: taken ? T.tx3 : here ? T.gr : T.tx2 }}>{taken ? <><s>{qty(t.qty)}</s> JW #{t.jw}</> : qty(t.qty)}</span>;
+                        })}
+                      </div>
+                    )}
+                    {l.jobs.length > 0 && <div style={{ ...sub, color: T.yl }}>Already on {l.jobs.map(j => `JW #${j}`).join(', ')}</div>}
                   </td>
                   <td style={{ ...td, textAlign: 'right', fontFamily: T.mono }}>
-                    {on ? <span style={{ color: T.gr, fontFamily: T.sans, fontWeight: 600 }}>✓ Added</span>
-                      : <><span style={{ color: none ? T.yl : T.tx }}>{none ? 'none yet' : `${qty(l.received_qty)} ${u}`}</span><div style={sub}>of {qty(l.quantity)} {u}</div></>}
+                    {on ? <span style={{ color: T.gr, fontFamily: T.sans, fontWeight: 600 }}>{l.tps.length && l.tps.every(t => t.jw) ? 'All TPs given' : '✓ Added'}</span>
+                      : <><span style={{ color: none ? T.yl : T.tx }}>{none ? 'none yet' : `${qty(l.received_qty)} ${u}`}</span>
+                        <div style={sub}>{l.tps.length ? `${left.length} of ${l.tps.length} TPs free` : `of ${qty(l.quantity)} ${u}`}</div></>}
                   </td>
                 </tr>
               );
