@@ -1,5 +1,5 @@
 // The PO detail's receipts list — what came in, on which date, who keyed
-// it in and when — with the per-receipt Undo. Split out of PODetail so
+// it in and when, the TPs it came in (numbered chips) — with the per-receipt Undo. Split out of PODetail so
 // that file stays under the 200-line limit.
 import { T } from '../../lib/theme';
 import { fmtWhen } from '../../lib/humanize';
@@ -30,6 +30,12 @@ export default function POReceipts({ receipts, items, names, canRemove, busy, on
             <div style={{ minWidth: 0 }}>
               <span style={{ color: T.tx }}>{item ? itemLabel(item) : 'Item'}</span> <span style={{ color: T.gr, fontFamily: T.mono }}>+{Number(r.received_qty)}</span>{r.challan_no && <span style={{ color: T.tx2, marginLeft: 6 }}>· Challan <span style={{ fontFamily: T.mono }}>{r.challan_no}</span></span>}{r.remarks && <span style={{ color: T.tx3, marginLeft: 6 }}>· {r.remarks}</span>}
               {/* Two moments, both named: the delivery date (right) and when it was keyed in (here). */}
+              {!!r.tps?.length && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 5 }}>
+                  <span style={{ fontSize: 10, color: T.tx3, marginRight: 2 }}>{r.tps.length} TP{r.tps.length === 1 ? '' : 's'}</span>
+                  {r.tps.map((q, i) => <span key={i} style={{ fontFamily: T.mono, fontSize: 11, color: T.tx2, padding: '1px 7px', borderRadius: 999, border: `1px solid ${T.bd2}`, background: T.glass2 }}><span style={{ color: T.tx3 }}>{i + 1}·</span> {Number(q)}</span>)}
+                </div>
+              )}
               {(who || r.created_at) && <div style={{ fontSize: 10, color: T.tx3, marginTop: 2 }}>{who ? <>by <span style={{ color: T.tx2, fontWeight: 600 }}>{who}</span> · </> : ''}entered <span style={{ fontFamily: T.mono }}>{fmtWhen(r.created_at)}</span></div>}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>

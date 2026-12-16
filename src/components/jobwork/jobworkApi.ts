@@ -12,11 +12,8 @@ const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, rem
 const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, challan_no, created_by, created_at, jobwork_entry_lines(material_id, qty)';
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 
-/** Two tabs. Open = still running, or closed but money still owed (a job
- *  closed short, or a payment removed after it auto-closed) — it leaves Open
- *  only when nothing is owed. Completed = closed with nothing owed, or
- *  cancelled. A job closes itself once all received and paid (or nothing to
- *  bill): migration 20261016090000_jobwork_auto_close. */
+/** Two tabs. Open = still running, or closed with money still owed; it leaves Open only when nothing is owed. Completed = closed
+ *  with nothing owed, or cancelled. A job closes itself once all received and paid: migration 20261016090000_jobwork_auto_close. */
 export type JobTab = 'open' | 'completed';
 const TAB_OR: Record<JobTab, string> = {
   open: 'status.eq.open,and(status.eq.closed,due.gt.0)',
@@ -130,7 +127,9 @@ export async function openByVendor(): Promise<{ rows: VendorPending[]; error: un
 
 /** `qty`: the quantity given on this row (a TP's meters), as typed. `per_piece`: the usage a costing sheet supplied (not typed).
  *  `po_item_id` / `send_qty`: a fabric line of a job started from a PO, and how much of it goes to the jobworker with the job. */
-export interface MaterialDraft { id?: string; name: string; unit: string; per_piece: string; qty?: string; po_item_id?: string | null; send_qty?: string }
+export interface MaterialDraft { id?: string; name: string; unit: string; per_piece: string; qty?: string; po_item_id?: string | null; send_qty?: string; link?: MaterialLink }
+/** A new row picked from "Fabric POs": its PO line, and the receipt + TP number when it is one TP; `label` says where it came from. */
+export interface MaterialLink { item: string; receipt?: string; tp?: number; label: string }
 export interface JobDraft {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
@@ -143,7 +142,7 @@ export async function saveJob(id: string | null, d: JobDraft, materials: Materia
   const { data, error } = await supabase.rpc('save_jobwork_order', {
     p_id: id,
     p_order: { ...d, pieces: num(d.pieces), rate: num(d.rate) ?? 0, expected_date: d.expected_date || null, job_date: d.job_date || null },
-    p_materials: materials.map(m => ({ id: m.id ?? null, name: m.name, unit: m.unit, per_piece: num(m.per_piece), qty: num(m.qty ?? '') })),
+    p_materials: materials.map(m => ({ id: m.id ?? null, name: m.name, unit: m.unit, per_piece: num(m.per_piece), qty: num(m.qty ?? ''), ...(m.link && !m.id ? { po_item_id: m.link.item, po_receipt_id: m.link.receipt ?? null, po_tp_no: m.link.tp ?? null } : {}) })),
   });
   return { id: (data as string | null) ?? null, error };
 }

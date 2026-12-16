@@ -78,8 +78,11 @@ export interface JobworkMaterial {
   sort_order: number;
   /** Taken off the job (soft) — kept so history never loses its name. */
   removed: boolean;
-  /** The PO line this fabric came from (a job started from a PO), else null. */
+  /** The PO line this fabric came from (a job started from a PO, or picked from "Fabric POs"), else null. */
   po_item_id: string | null;
+  /** One TP of a PO receipt: the receipt and the TP's number in it (16 Dec 2026), else null. */
+  po_receipt_id?: string | null;
+  po_tp_no?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -141,7 +144,7 @@ export interface JobworkDraftForm {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
-  materials: { name: string; unit: string; per_piece: string; qty?: string }[];
+  materials: { name: string; unit: string; per_piece: string; qty?: string; link?: { item: string; receipt?: string; tp?: number; label: string } }[];
   /** Embroidery sub-components as typed (older drafts have none). */
   subcomponents?: { name: string; unit: string; qty: string }[];
 }

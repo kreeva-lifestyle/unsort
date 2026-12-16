@@ -143,6 +143,8 @@ export interface PurchaseOrderReceipt {
   created_at: string | null;
   /** The vendor's challan / bill number the goods came on (one challan may cover several POs). */
   challan_no: string | null;
+  /** The TPs (lots) the goods came in, in order (16 Dec 2026); null = entered as one lot. They add up to received_qty. */
+  tps?: number[] | null;
 }
 
 // Payloads passed to the create/update RPCs (money left to the server).

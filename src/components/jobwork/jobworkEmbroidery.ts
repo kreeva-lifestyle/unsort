@@ -62,12 +62,26 @@ function useLookup<T>(sku: string, on: boolean, read: (sku: string) => Promise<T
   return got && got.key === key ? got.v : null;
 }
 
-export interface FabricLine { po_item_id: string; po_number: number; po_date: string | null; status: string; vendor_name: string; item_name: string; fabric_code: string | null; component: string | null; unit: string | null; quantity: number; received_qty: number }
+/** One TP of a PO receipt; `jw` = the open job that already lists it. */
+export interface FabricTp { receipt_id: string; receipt_date: string | null; tp_no: number; qty: number; jw: number | null }
+export interface FabricLine { po_item_id: string; po_number: number; po_date: string | null; status: string; vendor_name: string; item_name: string; fabric_code: string | null; component: string | null; unit: string | null; quantity: number; received_qty: number;
+  /** The TPs its receipts were entered in (16 Dec 2026), oldest receipt first; [] = received as one lot. */
+  tps: FabricTp[];
+  /** Open jobs that took the whole line (no TP). */
+  jobs: number[] }
+type TpRow = { po_item_id: string; receipt_id: string | null; receipt_date: string | null; tp_no: number; qty: number; jw_number: number | null };
 
 const readLines = async (sku: string): Promise<FabricLine[] | null> => {
-  const { data, error } = await supabase.rpc('jw_sku_fabric_lines', { p_sku: sku });
-  if (error) { logSwallowed('jobwork: fabric POs of a design', error); return null; }
-  return ((data as FabricLine[] | null) ?? []).map(l => ({ ...l, quantity: Number(l.quantity), received_qty: Number(l.received_qty) }));
+  const [l, t] = await Promise.all([supabase.rpc('jw_sku_fabric_lines', { p_sku: sku }), supabase.rpc('jw_sku_fabric_tps', { p_sku: sku })]);
+  if (l.error) { logSwallowed('jobwork: fabric POs of a design', l.error); return null; }
+  // The TPs are an extra: without them every line is offered as one lot.
+  if (t.error) logSwallowed('jobwork: TPs of a design', t.error);
+  const tps = ((t.data as TpRow[] | null) ?? []);
+  return ((l.data as Omit<FabricLine, 'tps' | 'jobs'>[] | null) ?? []).map(x => ({
+    ...x, quantity: Number(x.quantity), received_qty: Number(x.received_qty),
+    tps: tps.filter(r => r.po_item_id === x.po_item_id && r.receipt_id && r.tp_no > 0).map(r => ({ receipt_id: r.receipt_id as string, receipt_date: r.receipt_date, tp_no: r.tp_no, qty: Number(r.qty), jw: r.jw_number })),
+    jobs: [...new Set(tps.filter(r => r.po_item_id === x.po_item_id && r.tp_no === 0 && r.jw_number).map(r => r.jw_number as number))],
+  }));
 };
 const readMemory = async (sku: string): Promise<Memory | null> => {
   const { data, error } = await supabase.rpc('jw_embroidery_memory', { p_sku: sku });

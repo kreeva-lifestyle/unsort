@@ -527,12 +527,16 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   2. The next embroidery job of a design offers last time's rows for one
      tap, worked out for this job's pieces (rounded up). Nothing fills
      by itself.
-  3. A fabric picked from the "Fabric POs" table is added as a plain
-     material row; it is not tied to the PO. So that PO's "left to give"
-     (used by "Start jobwork" on a PO) does not count it. Say if it
-     should.
+  3. A fabric picked from the "Fabric POs" table is tied to its PO line
+     (and to its TP when TPs were entered), so a TP is never given to two
+     jobs.
   4. The challan / invoice number is asked on Receive only. On Send out
      it still goes in the note. Say if Send out needs its own box.
+- **TPs (16 Dec): built on the normal Receive of a fabric order.**
+  "Receive a challan" (several orders at once) cannot take TPs yet:
+  changing its save makes the database ask you to approve. It is done
+  in the same visit as the leftovers below. Until then, enter TPs by
+  receiving each order on its own.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the
