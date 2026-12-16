@@ -15,16 +15,18 @@ import type { JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
 
 export type SubDraft = JobDraft['subcomponents'][number];
 export const SUB_UNITS = ['Pcs', 'Meter'] as const;
-export const blankSub = (unit = 'Pcs'): SubDraft => ({ name: '', unit, qty: '' });
+export const blankSub = (unit = 'Pcs'): SubDraft => ({ name: '', unit, qty: '', note: '' });
+export const SUB_NOTE_MAX = 120;
 
 /** The rows worth saving: a row with neither name nor number is left out. */
-export const subsToSave = (rows: SubDraft[]): SubDraft[] => rows.filter(r => r.name.trim() || r.qty.trim());
+export const subsToSave = (rows: SubDraft[]): SubDraft[] => rows.filter(r => r.name.trim() || r.qty.trim() || r.note?.trim());
 
 /** Why the sub-components cannot be saved ('' = fine). The server checks the same. */
 export function subsError(rows: SubDraft[]): string {
   for (const r of subsToSave(rows)) {
     const name = r.name.trim(), q = Number(r.qty);
     if (!name) return 'Every sub-component needs a name';
+    if ((r.note ?? '').trim().length > SUB_NOTE_MAX) return `The note on ${name} is too long — ${SUB_NOTE_MAX} letters at most`;
     if (!r.qty.trim() || !Number.isFinite(q) || q <= 0) return `Sub-component ${name}: enter a number above 0`;
     if (r.unit === 'Pcs' && !Number.isInteger(q)) return `Sub-component ${name} is in pieces — a whole number`;
     if (Math.round(q * 100) / 100 !== q) return `Sub-component ${name}: at most 2 decimals`;
@@ -44,7 +46,7 @@ export function fromLast(last: LastEmbroidery, pieces: string, unit: JobworkQtyU
     scaled: scale !== 1,
     rows: last.rows.map(r => {
       const q = Math.round(Number(r.qty) * scale * 1e6) / 1e6;
-      return { name: r.name, unit: r.unit, qty: String(r.unit === 'Pcs' ? Math.ceil(q) : Math.ceil(q * 100) / 100) };
+      return { name: r.name, unit: r.unit, qty: String(r.unit === 'Pcs' ? Math.ceil(q) : Math.ceil(q * 100) / 100), note: r.note ?? '' };
     }),
   };
 }
