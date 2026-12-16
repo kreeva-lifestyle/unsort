@@ -75,6 +75,8 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
   const load = useCallback(async () => {
     const r = await listJobs({ search, filter, page, perPage, vendor, jobType });
     if (r.error) { addToast(friendlyError(r.error), 'error'); setRows([]); return; }
+    // The last job of the last page left this tab (closed, paid, received): show the new last page, not an empty one.
+    if (!r.rows.length && page > 0 && r.count > 0) { setPage(Math.ceil(r.count / perPage) - 1); return; }
     setRows(r.rows); setCount(r.count);
     // Tab counts are a hint: a failure leaves them blank (the list already toasts its own errors).
     const c = await tabCounts({ search, vendor, jobType });

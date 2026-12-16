@@ -91,6 +91,13 @@ export default function PODetail({ po: livePo, items: liveItems, receipts: liveR
   const removeReceipt = async (r: PurchaseOrderReceipt) => {
     if (busy) return;
     const item = items.find(it => it.id === r.po_item_id);
+    // A receipt whose TPs an open job lists stays: removing it would free those TPs for a second job.
+    if (r.tps?.length) {
+      const { data: used, error: ue } = await supabase.from('jobwork_materials').select('jobwork_orders!inner(jw_number, status)').eq('po_receipt_id', r.id).eq('removed', false).neq('jobwork_orders.status', 'cancelled');
+      if (ue) { addToast(friendlyError(ue), 'error'); return; }
+      const jobs = [...new Set(((used ?? []) as unknown as { jobwork_orders: { jw_number: number } | { jw_number: number }[] }[]).map(u => (Array.isArray(u.jobwork_orders) ? u.jobwork_orders[0] : u.jobwork_orders)?.jw_number).filter(Boolean))];
+      if (jobs.length) { addToast(`This receipt's TPs are on ${jobs.map(j => `JW #${j}`).join(', ')} — take them off the job first, then remove the receipt.`, 'error'); return; }
+    }
     const ok = await ask({ title: 'Remove this receipt?', message: `This removes the entry of +${Number(r.received_qty)}${item ? ` for ${item.item_name}` : ''}. The received total will be reduced — you can receive the correct amount again.`, confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true });
     if (!ok) return;
     setBusy('r' + r.id);

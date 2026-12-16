@@ -102,7 +102,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
       const { costing: c, error: err } = await costingFor(sku);
       if (err) { addToast(friendlyError(err), 'error'); return; }
       setCosting(c);
-      setD(x => ({ ...x, costing_product_id: c?.id ?? null }));
+      if (!edit /* an existing job keeps its costing sheet while its SKU stays */ || sku.toUpperCase() !== edit.job.sku.trim().toUpperCase()) setD(x => ({ ...x, costing_product_id: c?.id ?? null }));
       if (c && dRef.current.component.trim()) fillFrom(c, dRef.current.component);
     }, 350);
     return () => clearTimeout(t);

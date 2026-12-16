@@ -106,9 +106,9 @@ export function lineText(r: LedgerRow): string {
   if (r.kind === 'given') return `Job opened: ${qty(r.qty)} ${u(r)} · ${r.job_type}${r.component ? ` · ${r.component}` : ''}${r.status === 'cancelled' ? ' (cancelled)' : ''}`;
   if (r.kind === 'out') {
     const bits = [r.qty > 0 ? `Sent back ${qty(r.qty)} ${u(r)} for rework` : '', r.materials?.length ? `Material sent: ${matText(r.materials)}` : ''].filter(Boolean);
-    return bits.join(' · ') || 'Pieces handed over';
+    return (bits.join(' · ') || 'Pieces handed over') + (r.reference ? ` · challan ${r.reference}` : '');
   }
-  if (r.kind === 'in') return `Received ${qty(r.qty)} ${u(r)} OK${r.rejected > 0 ? ` · ${qty(r.rejected)} rejected` : ''}${r.materials?.length ? ` · material back: ${matText(r.materials, false)}` : ''}`;
+  if (r.kind === 'in') return `Received ${qty(r.qty)} ${u(r)} OK${r.rejected > 0 ? ` · ${qty(r.rejected)} rejected` : ''}${r.materials?.length ? ` · material back: ${matText(r.materials, false)}` : ''}${r.reference ? ` · challan ${r.reference}` : ''}`;
   return `Paid${r.mode ? ` by ${PAY_MODE_LABELS[r.mode] ?? r.mode}` : ''}${r.reference ? ` · ref ${r.reference}` : ''}`;
 }
 /** "108 × ₹92/pc" behind a receipt's amount (money viewers only). */

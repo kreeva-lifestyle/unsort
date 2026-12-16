@@ -97,10 +97,10 @@ export async function loadJobActivity(id: string, userIds: string[]): Promise<{ 
   return { audit: (a.data ?? []) as JobActivityRow[], names, error: a.error || p.error };
 }
 
-/** Every open job of one jobworker, with movements — the jobworker statement. */
+/** Every job of one jobworker on the Open tab (open, or closed with money still due), with movements — the jobworker statement. */
 export async function loadVendorOpen(vendorName: string): Promise<{ details: JobDetail[]; error: unknown }> {
   const { data, error } = await supabase.from('jobwork_order_summary').select('id')
-    .eq('vendor_name', vendorName).eq('status', 'open').order('job_date').limit(100);
+    .eq('vendor_name', vendorName).or(TAB_OR.open).order('job_date').limit(100);
   if (error) return { details: [], error };
   const loaded = await Promise.all(((data ?? []) as { id: string }[]).map(r => loadJob(r.id)));
   const bad = loaded.find(r => r.error);
@@ -112,14 +112,15 @@ export interface VendorPending { vendor: string; jobs: number; pending: number; 
  *  meters are summed apart — a total across both would mean nothing. */
 export async function openByVendor(): Promise<{ rows: VendorPending[]; error: unknown }> {
   const { data, error } = await supabase.from('jobwork_order_summary')
-    .select('vendor_name, pcs_remaining, qty_unit, expected_date, due').eq('status', 'open').limit(2000);
+    .select('vendor_name, status, pcs_remaining, qty_unit, expected_date, due').or(TAB_OR.open).limit(2000);
   if (error) return { rows: [], error };
   const by = new Map<string, VendorPending>(), t = today();
-  for (const r of (data ?? []) as { vendor_name: string; pcs_remaining: number; qty_unit: string; expected_date: string | null; due: number }[]) {
+  for (const r of /* a closed job still owing counts in the due, not in pieces pending */ (data ?? []) as { vendor_name: string; status: string; pcs_remaining: number; qty_unit: string; expected_date: string | null; due: number }[]) {
     const v = by.get(r.vendor_name) ?? { vendor: r.vendor_name, jobs: 0, pending: 0, pendingM: 0, overdue: 0, due: 0 };
     v.jobs += 1; v.due += Number(r.due) || 0;
-    if (r.qty_unit === 'm') v.pendingM += Number(r.pcs_remaining) || 0; else v.pending += Number(r.pcs_remaining) || 0;
-    if (r.expected_date && r.expected_date < t && r.pcs_remaining > 0) v.overdue += 1;
+    const left = r.status === 'open' ? Number(r.pcs_remaining) || 0 : 0;
+    if (r.qty_unit === 'm') v.pendingM += left; else v.pending += left;
+    if (r.expected_date && r.expected_date < t && left > 0) v.overdue += 1;
     by.set(r.vendor_name, v);
   }
   return { rows: [...by.values()].sort((a, b) => b.pending - a.pending || b.pendingM - a.pendingM || a.vendor.localeCompare(b.vendor)), error: null };

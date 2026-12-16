@@ -130,6 +130,9 @@ export default function POReceiveChallan({ vendor: given, poId, init, canManage,
           // A line someone else priced shows that rate now, whatever was typed in its box.
           const was = new Map(pos.flatMap(po => po.purchase_order_items.map(l => [l.id, l.rate] as const)));
           setRate(m => ({ ...m, ...Object.fromEntries(list.flatMap(po => po.purchase_order_items).filter(l => l.id in m && !sameRate(was.get(l.id), l.rate)).map(l => [l.id, rateText(l.rate)])) }));
+          // A line someone else received on now offers what is still to come, so confirming again cannot book it twice.
+          const got = new Map(pos.flatMap(po => po.purchase_order_items.map(l => [l.id, n(l.received_qty)] as const)));
+          setQty(m => ({ ...m, ...Object.fromEntries(list.flatMap(po => po.purchase_order_items).filter(l => l.id in m && got.get(l.id) !== n(l.received_qty)).map(l => [l.id, String(left(l))])) }));
           setPos(list);
           setError('One of these orders changed while this was open (a receipt, a rate, or an item cancelled) — the list above is now up to date; check the numbers and confirm again.');
         }

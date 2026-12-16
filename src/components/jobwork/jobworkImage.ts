@@ -179,7 +179,7 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }
     doc.y = Math.max(doc.y, photo ? top + PH : 0) + 12; doc.rule();
   });
-  const pend = (u: string) => list.reduce((t, d) => t + (d.job.qty_unit === u ? n(d.job.pcs_remaining) : 0), 0);
+  const pend = (u: string) => list.reduce((t, d) => t + (d.job.qty_unit === u && d.job.status === 'open' ? n(d.job.pcs_remaining) : 0), 0);
   doc.y += 24; doc.text(`Pending: ${mixedQty(pend('pcs'), pend('m'))}`, PAD, 14, 800);
   if (money) doc.text(`Balance due ${inr(list.reduce((t, d) => t + n(d.job.due), 0))}`, W - PAD, 14, 800, C.amber, 'right');
   return doc.render();
