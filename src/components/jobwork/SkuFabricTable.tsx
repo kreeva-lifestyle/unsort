@@ -32,17 +32,22 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
   if (!lines.length) return <div style={{ fontSize: 11, color: T.tx3, marginBottom: 8 }}>No fabric PO for {sku.trim().toUpperCase()} yet — type the material below.</div>;
   const inForm = (l: FabricLine, tp?: { receipt_id: string; tp_no: number }) =>
     mats.some(m => m.link?.item === l.po_item_id && (tp ? m.link.receipt === tp.receipt_id && m.link.tp === tp.tp_no : !m.link.receipt));
-  // What a tap would add: the TPs nobody has yet, or the whole line when it has no TPs.
+  // What a tap would add: the TPs nobody has yet, and what arrived without TPs that no job lists yet (one row).
   const free = (l: FabricLine) => l.tps.filter(t => !t.jw && !inForm(l, t));
-  const done = (l: FabricLine) => (l.tps.length ? !free(l).length : inForm(l));
+  const loose = (l: FabricLine) => l.rest > 0 && !inForm(l);
+  const done = (l: FabricLine) => !free(l).length && !loose(l);
+  const allGiven = (l: FabricLine) => l.tps.every(t => t.jw) && l.rest <= 0;
+  // Quantities as stored (TPs keep 3 decimals): rounding each to 2 would drift from the PO's total.
+  const exact = (v: number) => String(Math.round(v * 1000) / 1000);
   const add = (l: FabricLine) => {
     if (l.received_qty <= 0) { setWaiting(l.po_item_id); return; }
     setWaiting(null);
     if (done(l)) return;
     const name = itemLabel(l), unit = matUnit(l.unit), from = `PO #${l.po_number}`;
-    const rows: MaterialDraft[] = l.tps.length
-      ? free(l).map(t => ({ name, unit, per_piece: '', qty: qty(t.qty), link: { item: l.po_item_id, receipt: t.receipt_id, tp: t.tp_no, label: `${from} · TP ${t.tp_no}${t.receipt_date ? ` of ${shortDate(t.receipt_date)}` : ''}` } }))
-      : [{ name, unit, per_piece: '', qty: l.received_qty > 0 ? qty(l.received_qty) : '', link: { item: l.po_item_id, label: from } }];
+    const rows: MaterialDraft[] = [
+      ...free(l).map(t => ({ name, unit, per_piece: '', qty: exact(t.qty), link: { item: l.po_item_id, receipt: t.receipt_id, tp: t.tp_no, label: `${from} · TP ${t.tp_no}${t.receipt_date ? ` of ${shortDate(t.receipt_date)}` : ''}` } })),
+      ...(loose(l) ? [{ name, unit, per_piece: '', qty: exact(l.rest), link: { item: l.po_item_id, label: l.tps.length ? `${from} · received without TPs` : from } }] : []),
+    ];
     onMats([...mats.filter(m => m.name.trim()), ...rows]);
   };
   return (
@@ -74,9 +79,9 @@ export default function SkuFabricTable({ sku, mats, onMats }: { sku: string; mat
                     {l.jobs.length > 0 && <div style={{ ...sub, color: T.yl }}>Already on {l.jobs.map(j => `JW #${j}`).join(', ')}</div>}
                   </td>
                   <td style={{ ...td, textAlign: 'right', fontFamily: T.mono }}>
-                    {on ? <span style={{ color: T.gr, fontFamily: T.sans, fontWeight: 600 }}>{l.tps.length && l.tps.every(t => t.jw) ? 'All TPs given' : '✓ Added'}</span>
+                    {on ? <span style={{ color: T.gr, fontFamily: T.sans, fontWeight: 600 }}>{allGiven(l) ? 'All given' : '✓ Added'}</span>
                       : <><span style={{ color: none ? T.yl : T.tx }}>{none ? 'none yet' : `${qty(l.received_qty)} ${u}`}</span>
-                        <div style={sub}>{l.tps.length ? `${left.length} of ${l.tps.length} TPs free` : `of ${qty(l.quantity)} ${u}`}</div></>}
+                        <div style={sub}>{l.tps.length ? `${left.length} of ${l.tps.length} TPs free${l.rest > 0 ? ` + ${qty(l.rest)} ${u}` : ''}` : l.rest < l.received_qty ? `${qty(l.rest)} ${u} free` : `of ${qty(l.quantity)} ${u}`}</div></>}
                   </td>
                 </tr>
               );

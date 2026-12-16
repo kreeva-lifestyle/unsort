@@ -68,20 +68,30 @@ export interface FabricLine { po_item_id: string; po_number: number; po_date: st
   /** The TPs its receipts were entered in (16 Dec 2026), oldest receipt first; [] = received as one lot. */
   tps: FabricTp[];
   /** Open jobs that took the whole line (no TP). */
-  jobs: number[] }
+  jobs: number[];
+  /** What arrived without TPs and no open job lists yet (a challan receipt, or a line received as one lot). */
+  rest: number }
 type TpRow = { po_item_id: string; receipt_id: string | null; receipt_date: string | null; tp_no: number; qty: number; jw_number: number | null };
 
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const readLines = async (sku: string): Promise<FabricLine[] | null> => {
   const [l, t] = await Promise.all([supabase.rpc('jw_sku_fabric_lines', { p_sku: sku }), supabase.rpc('jw_sku_fabric_tps', { p_sku: sku })]);
   if (l.error) { logSwallowed('jobwork: fabric POs of a design', l.error); return null; }
   // The TPs are an extra: without them every line is offered as one lot.
   if (t.error) logSwallowed('jobwork: TPs of a design', t.error);
   const tps = ((t.data as TpRow[] | null) ?? []);
-  return ((l.data as Omit<FabricLine, 'tps' | 'jobs'>[] | null) ?? []).map(x => ({
-    ...x, quantity: Number(x.quantity), received_qty: Number(x.received_qty),
-    tps: tps.filter(r => r.po_item_id === x.po_item_id && r.receipt_id && r.tp_no > 0).map(r => ({ receipt_id: r.receipt_id as string, receipt_date: r.receipt_date, tp_no: r.tp_no, qty: Number(r.qty), jw: r.jw_number })),
-    jobs: [...new Set(tps.filter(r => r.po_item_id === x.po_item_id && r.tp_no === 0 && r.jw_number).map(r => r.jw_number as number))],
-  }));
+  return ((l.data as Omit<FabricLine, 'tps' | 'jobs' | 'rest'>[] | null) ?? []).map(x => {
+    const received = Number(x.received_qty);
+    const lots: FabricTp[] = tps.filter(r => r.po_item_id === x.po_item_id && r.receipt_id && r.tp_no > 0).map(r => ({ receipt_id: r.receipt_id as string, receipt_date: r.receipt_date, tp_no: r.tp_no, qty: Number(r.qty), jw: r.jw_number }));
+    const whole = tps.filter(r => r.po_item_id === x.po_item_id && r.tp_no === 0 && r.jw_number);
+    // A job that took fabric without naming a TP ("Start jobwork", or a lot with no TPs) uses the part that arrived
+    // without TPs first; anything beyond that must have come out of the TPs, so that many TPs (oldest first) count as taken.
+    const loose = Math.max(0, r3(received - lots.reduce((t, p) => t + p.qty, 0)));
+    let over = r3(whole.reduce((t, r) => t + Number(r.qty), 0) - loose);
+    for (const p of lots) { if (over <= 0) break; if (!p.jw) { p.jw = whole[0].jw_number; over = r3(over - p.qty); } }
+    const rest = Math.max(0, r3(loose - whole.reduce((t, r) => t + Number(r.qty), 0)));
+    return { ...x, quantity: Number(x.quantity), received_qty: received, tps: lots, rest, jobs: [...new Set(whole.map(r => r.jw_number as number))] };
+  });
 };
 const readMemory = async (sku: string): Promise<Memory | null> => {
   const { data, error } = await supabase.rpc('jw_embroidery_memory', { p_sku: sku });

@@ -118,7 +118,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
           one column, the same actions inline under the header (index.css). */}
       <div className="jw-detail">
         <div className="jw-main">
-          <div style={{ ...card, marginTop: 0 }}><JobHeader job={job} photo={photo} /></div>
+          <div style={{ ...card, marginTop: 0 }}><JobHeader job={job} photo={photo} money={boss} /></div>
           {actions('jw-actions jw-actions-inline')}
           {job.close_reason && <div style={{ ...S.warningBox, marginTop: 12 }}>{job.status === 'cancelled' ? 'Cancelled' : 'Closed'}: {job.close_reason}</div>}
           {d.subcomponents.length > 0 && <div style={card}>{title('Sub-components')}<SubList rows={d.subcomponents} /></div>}

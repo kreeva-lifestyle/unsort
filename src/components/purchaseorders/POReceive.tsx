@@ -59,7 +59,13 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
   const [date, setDate] = useState(localToday());
   // TPs per line (fabric orders): with any typed, "Arrived now" is their total.
   const [tps, setTps] = useState<Record<string, string[] | undefined>>({});
-  const setLineTps = (id: string, v: string[] | undefined) => { setTps(m => ({ ...m, [id]: v })); const n = tpNumbers(v); if (n?.length) setQty(m => ({ ...m, [id]: String(Math.round(n.reduce((a, b) => a + b, 0) * 1000) / 1000) })); };
+  // With no TP left typed ("No TPs", × on the last one, a box emptied), Arrived goes back to what is still to come.
+  const setLineTps = (id: string, v: string[] | undefined) => {
+    setTps(m => ({ ...m, [id]: v }));
+    const n = tpNumbers(v), it = items.find(x => x.id === id);
+    if (n?.length) setQty(m => ({ ...m, [id]: String(Math.round(n.reduce((a, b) => a + b, 0) * 1000) / 1000) }));
+    else if (n && it) setQty(m => ({ ...m, [id]: String(remainingOf(it)) }));
+  };
   const [remarks, setRemarks] = useState('');
   const [challan, setChallan] = useState('');
   const [error, setError] = useState('');
@@ -102,6 +108,10 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
       const freshRate = Object.fromEntries(rows.map(r => [r.id, r.rate ?? null]));
       const repriced = items.filter(it => !sameRate(freshRate[it.id], liveRate[it.id]));
       if (repriced.length || items.some(it => (freshMap[it.id] ?? 0) !== recvdOf(it))) {
+        // A line someone else received on now offers what is still to come — confirming again must not book it twice.
+        const moved = items.filter(it => (freshMap[it.id] ?? 0) !== recvdOf(it));
+        setQty(m => ({ ...m, ...Object.fromEntries(moved.map(it => [it.id, String(Math.max(0, Number(it.quantity) - (freshMap[it.id] ?? 0)))])) }));
+        setTps(m => ({ ...m, ...Object.fromEntries(moved.map(it => [it.id, undefined])) }));
         setLiveRecvd(freshMap);
         setLiveRate(freshRate);
         // A line someone else priced shows that rate now, whatever was typed in its box.
@@ -168,7 +178,9 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
             <div><label style={S.fLabel}>Remarks</label><input value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Optional" style={S.fInput} /></div>
           </div>
           <ChallanSeenNote no={challan} seen={seen} />
-          <button type="button" onClick={() => onChallan({ challanNo: challan.trim(), date, remarks, qty, rate, recvd: Object.fromEntries(items.map(it => [it.id, recvdOf(it)])) })} className="touch44"
+          <button type="button" onClick={() => (items.some(it => tpNumbers(tps[it.id])?.length)
+            ? setError('TPs cannot go on a challan with other orders yet — receive this order on its own to keep its TPs, or tap "No TPs — one lot" first.')
+            : onChallan({ challanNo: challan.trim(), date, remarks, qty, rate, recvd: Object.fromEntries(items.map(it => [it.id, recvdOf(it)])) }))} className="touch44"
             style={{ border: 'none', background: 'none', color: T.ac2, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '8px 0 0', textAlign: 'left' }}>
             This challan has other orders from {po.vendor_name} too? Receive them together →
           </button>

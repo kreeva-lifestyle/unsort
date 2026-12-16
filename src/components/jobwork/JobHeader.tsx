@@ -14,7 +14,7 @@ export const StateDot = ({ label, t }: { label: string; t: string }) => (
   </span>
 );
 
-export default function JobHeader({ job, photo }: { job: JobworkSummary; photo: string | null }) {
+export default function JobHeader({ job, photo, money }: { job: JobworkSummary; photo: string | null; money: boolean }) {
   const ws = workState(job), ps = payState(job);
   const done = job.pcs_ok + job.pcs_rejected - job.pcs_rework;
   const pct = Math.min(100, Math.round((Math.max(0, done) / job.pieces) * 100));
@@ -55,12 +55,12 @@ export default function JobHeader({ job, photo }: { job: JobworkSummary; photo: 
       <div style={{ height: 4, borderRadius: 4, background: T.s3, margin: '10px 0 12px', overflow: 'hidden' }}>
         <div style={{ width: `${pct}%`, height: '100%', background: `linear-gradient(90deg, ${T.ac}, ${T.gr})` }} />
       </div>
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 11, color: T.tx3 }}>
+      {money && <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 11, color: T.tx3 }}>
         <span>Rate <b style={{ fontFamily: T.mono, color: T.tx2 }}>{inr(job.rate)}/{per(job.qty_unit)}</b></span>
         <span>Bill <b style={{ fontFamily: T.mono, color: T.tx2 }}>{inr(job.bill)}</b></span>
         <span>Paid <b style={{ fontFamily: T.mono, color: T.tx2 }}>{inr(job.paid)}</b></span>
         <span>Due <b style={{ fontFamily: T.mono, color: n(job.due) > 0 ? T.yl : T.gr }}>{inr(job.due)}</b></span>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -45,7 +45,8 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   const [note, setNote] = useState('');
   const [challan, setChallan] = useState('');
   // Send out opens with every listed quantity that has not gone yet filled in: 16 TPs are confirmed, not retyped.
-  const [q, setQ] = useState<Record<string, string>>(() => kind === 'out' ? Object.fromEntries(rows.filter(r => r.items[0].m.qty != null && need(r)).map(r => [r.key, String(need(r))])) : {});
+  // Not while rejected pieces are with us: this sheet may be opened only to send those back, and held-back fabric must not go with them.
+  const [q, setQ] = useState<Record<string, string>>(() => kind === 'out' && held === 0 ? Object.fromEntries(rows.filter(r => r.items[0].m.qty != null && need(r)).map(r => [r.key, String(need(r))])) : {});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
