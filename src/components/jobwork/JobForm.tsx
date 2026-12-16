@@ -4,6 +4,7 @@
 // (JOBWORK ₹523…) and lists its fabric lines. Several components can be lit.
 // A new job can be saved as a draft and finished later (jobworkDrafts.ts).
 // Started from a fabric PO (`prefill`) it comes filled and carries the fabric (PoFabricNote).
+// An Embroidery job also lists sub-components and shows the design's fabric POs (jobworkEmbroidery).
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
@@ -17,13 +18,16 @@ import SuggestInput from '../ui/SuggestInput';
 import DateInput from '../ui/DateInput';
 import SkuThumb from '../ui/SkuThumb';
 import MaterialRows from './MaterialRows';
-import { JOB_TYPES, QTY_UNITS, today, inr, unitLabel, validQty, type JobDetail } from './jobworkModel';
+import { JOB_TYPES, QTY_UNITS, today, inr, unitLabel, validQty, isEmbroidery, type JobDetail } from './jobworkModel';
 import { saveJob, costingFor, type JobDraft, type MaterialDraft, type CostingRef } from './jobworkApi';
 import { rateHints, materialHints, rowsAfterPick } from './jobworkCosting';
 import ComponentField from './ComponentField';
 import { createFromDraft, startForm, toDraftForm, rowsToSave } from './jobworkDrafts';
 import { startFromPo, type JobPrefill } from './jobworkFromPo';
 import PoFabricNote from './PoFabricNote';
+import SubComponentRows from './SubComponentRows';
+import SkuFabricTable from './SkuFabricTable';
+import { forSave } from './jobworkEmbroidery';
 import JobFormActions, { useLeaveGuard, type Busy } from './JobFormActions';
 import ConfirmModal from '../ui/ConfirmModal';
 import type { JobworkDraft } from '../../types/database';
@@ -57,11 +61,9 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
   useBackClose(true, guard.back);
   const locked = useMemo(() => new Set(edit?.entries.flatMap(e => e.jobwork_entry_lines.map(l => l.material_id)) ?? []), [edit]);
   const [costing, setCosting] = useState<CostingRef | null>(null);
-  // The photo is asked for only once the SKU is real (picked from the
-  // suggestions, or an existing job / costing sheet) — never per keystroke.
+  // The photo is asked for only once the SKU is real (picked, or an existing job / costing sheet) — never per keystroke.
   const [picked, setPicked] = useState(!!edit || !!draft?.form.sku || !!prefill);
-  // …and only after the code has settled: typing DRS177 passes through the
-  // real designs DRS1 and DRS17, which must not each cost a Dropbox lookup.
+  // …and only once the code has settled: typing DRS177 passes DRS1 and DRS17, which must not each cost a Dropbox lookup.
   const [thumbSku, setThumbSku] = useState(edit ? edit.job.sku : draft?.form.sku ?? prefill?.d.sku ?? '');
   useEffect(() => {
     if (!(picked || costing) || !d.sku.trim()) { setThumbSku(''); return; }
@@ -79,6 +81,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
   const typeAuto = useRef(false);
   const lastType = (t: string) => setD(x => { if (x.job_type.trim() && !typeAuto.current) return x; typeAuto.current = !!t; return x.job_type === t ? x : { ...x, job_type: t }; });
   const hints = costing && d.component ? rateHints(costing.components, d.component) : [];
+  const emb = isEmbroidery(d.job_type);
   const fromCosting = costing && d.component ? materialHints(costing.components, d.component) : [];
   const missing = fromCosting.filter(f => !mats.some(m => m.name.trim().toLowerCase() === f.name.toLowerCase()));
   // The lit components bring their fabric lines (a fresh job with nothing typed —
@@ -91,8 +94,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
   const pickComponent = (c: string) => { patch({ component: c }); if (costing) fillFrom(costing, c); };
   const dRef = useRef(d); dRef.current = d;
 
-  // Look the SKU's costing sheet up once the code settles. A component picked
-  // from the master-sheet chips before it arrived gets its lines and rate then.
+  // Look the SKU's costing sheet up once the code settles; a component picked before it arrived gets its lines and rate then.
   useEffect(() => {
     const sku = d.sku.trim();
     if (sku.length < 3) { setCosting(null); return; }
@@ -115,9 +117,10 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
     if (!validQty(d.pieces, d.qty_unit) || Number(d.pieces) <= 0)
       return setError(d.qty_unit === 'm' ? 'Meters must be above 0, up to 2 decimals (e.g. 8.80)' : 'Pieces must be a whole number above 0');
     if (d.expected_date && d.expected_date < d.job_date) return setError('Expected back cannot be before the job date');
-    const rows = rowsToSave(mats);
+    const rows = rowsToSave(mats), out = forSave(d, emb);
+    if (out.error) return setError(out.error);
     setBusy('job');
-    const { id, error: err } = prefill ? await startFromPo(prefill.po.id, d, rows, handover) : draftId ? await createFromDraft(draftId, d, rows, draftForm()) : await saveJob(j?.id ?? null, d, rows);
+    const { id, error: err } = prefill ? await startFromPo(prefill.po.id, out.d, rows, handover) : draftId ? await createFromDraft(draftId, out.d, rows, draftForm()) : await saveJob(j?.id ?? null, out.d, rows);
     setBusy('');
     if (draftId) onDrafts?.();
     if (err || !id) { setError(friendlyError(err)); return; }
@@ -126,9 +129,8 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
   };
 
   const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 12px', fontSize: 11, ...(on ? { border: `1px solid ${T.ac}`, color: T.ac2, background: T.ac3 } : {}) });
-  const field = (label: string, req: boolean, node: React.ReactNode) => (
-    <div style={{ minWidth: 0 }}><label style={S.fLabel}>{label} {req && <span style={{ color: T.re }}>*</span>}</label>{node}</div>
-  );
+  const field = (label: string, req: boolean, node: React.ReactNode) =>
+    <div style={{ minWidth: 0 }}><label style={S.fLabel}>{label} {req && <span style={{ color: T.re }}>*</span>}</label>{node}</div>;
   return createPortal(
     <div style={S.modalOverlay}>
       <div className="modal-inner" style={{ ...S.modalBox, width: 560 }} onClick={e => e.stopPropagation()}>
@@ -137,8 +139,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           <button type="button" onClick={guard.request} style={S.modalClose} aria-label="Close">&#215;</button>
         </div>
         <div style={{ padding: '14px 18px 18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}
-          // Enter saves from the number fields only — in the suggestion boxes
-          // (jobworker, SKU, job type) Enter picks the highlighted entry.
+          // Enter saves from the number fields only — in the suggestion boxes Enter picks the highlighted entry.
           onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLInputElement).type === 'number') { e.preventDefault(); submit(); } }}>
           {field('Jobworker', true, <JobworkerField name={d.vendor_name} phone={d.vendor_phone} vendorId={d.vendor_id} recent={!j} addToast={addToast}
             onPick={v => patch({ vendor_id: v.id, vendor_name: v.name, vendor_phone: v.phone })} onLastType={lastType} />)}
@@ -153,7 +154,6 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           </div>
           <ComponentField sku={d.sku} costing={costing} value={d.component} onPick={pickComponent} onChange={v => patch({ component: v })} />
           <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {/* Pieces are whole; meters take up to 2 decimals (8.80 m). */}
             {field(unitLabel(d.qty_unit), true, <div style={{ display: 'flex', gap: 6 }}>
               <input value={d.pieces} onChange={e => patch({ pieces: e.target.value })} onKeyDown={e => numericKeyDown(e)} aria-label="Quantity"
                 type="number" min="0" step={d.qty_unit === 'm' ? '0.01' : '1'} inputMode={d.qty_unit === 'm' ? 'decimal' : 'numeric'} placeholder="0" style={{ ...S.fInput, flex: 1, minWidth: 0 }} />
@@ -175,12 +175,14 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
             {field('Expected back', false, <DateInput value={d.expected_date} min={d.job_date} onChange={e => patch({ expected_date: e.target.value })} style={{ width: '100%' }} />)}
           </div>
           {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
+          {emb && <SubComponentRows sku={d.sku} rows={d.subcomponents} onChange={x => patch({ subcomponents: x })} pieces={d.pieces} unit={d.qty_unit} />}
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
               <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>
               <span style={{ fontSize: 10, color: T.tx3 }}>unit · quantity — a row for each TP</span>
               {missing.length > 0 && (edit || mats.some(m => m.name.trim())) && <button type="button" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
             </div>
+            {emb && !prefill && <SkuFabricTable sku={d.sku} mats={mats} onMats={setMats} />}
             <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           </div>
           {field('Notes', false, <textarea value={d.notes} onChange={e => patch({ notes: e.target.value })} rows={2} placeholder="Design, colour, special instructions…"

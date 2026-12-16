@@ -3,13 +3,13 @@
 // movement is checked and locked server-side. Every function returns the
 // Supabase error for the caller to toast through friendlyError.
 import { supabase } from '../../lib/supabase';
-import type { JobworkSummary, JobworkMaterial, JobworkPayment, JobworkPaymentInsert, JobworkEntryKind, JobworkQtyUnit } from '../../types/database';
+import type { JobworkSummary, JobworkMaterial, JobworkPayment, JobworkPaymentInsert, JobworkEntryKind, JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
 import type { CostingComponent } from '../minis/costing/costingModel';
 import { today, type EntryWithLines, type JobDetail, type JobActivityRow } from './jobworkModel';
 
 export const SUMMARY_COLS = 'id, jw_number, vendor_id, vendor_name, vendor_phone, job_type, sku, component, costing_product_id, pieces, qty_unit, rate, job_date, expected_date, status, notes, close_reason, created_at, updated_at, pcs_ok, pcs_rejected, pcs_rework, pcs_remaining, out_count, last_entry_date, bill, paid, due, last_pay_date, po_id, po_number, is_urgent, urgent_reason, urgent_by, urgent_at';
 const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, removed, created_at, updated_at, po_item_id';
-const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, created_by, created_at, jobwork_entry_lines(material_id, qty)';
+const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, challan_no, created_by, created_at, jobwork_entry_lines(material_id, qty)';
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 
 /** Two tabs. Open = still running, or closed but money still owed (a job
@@ -67,13 +67,14 @@ export async function listJobs(opts: Narrow & { filter: JobFilter; page: number;
 }
 
 export async function loadJob(id: string): Promise<{ detail: JobDetail | null; error: unknown }> {
-  const [j, m, e, p] = await Promise.all([
+  const [j, m, e, p, s] = await Promise.all([
     supabase.from('jobwork_order_summary').select(SUMMARY_COLS).eq('id', id).maybeSingle(),
     supabase.from('jobwork_materials').select(MATERIAL_COLS).eq('order_id', id).order('sort_order'),
     supabase.from('jobwork_entries').select(ENTRY_COLS).eq('order_id', id).order('entry_date').order('created_at'),
     supabase.from('jobwork_payments').select(PAY_COLS).eq('order_id', id).order('pay_date').order('created_at'),
+    supabase.from('jobwork_orders').select('subcomponents').eq('id', id).maybeSingle(),
   ]);
-  const error = j.error || m.error || e.error || p.error;
+  const error = j.error || m.error || e.error || p.error || s.error;
   if (error || !j.data) return { detail: null, error: error ?? new Error('Job not found') };
   return {
     detail: {
@@ -81,11 +82,11 @@ export async function loadJob(id: string): Promise<{ detail: JobDetail | null; e
       materials: (m.data ?? []) as JobworkMaterial[],
       entries: (e.data ?? []) as unknown as EntryWithLines[],
       payments: (p.data ?? []) as JobworkPayment[],
+      subcomponents: ((s.data as { subcomponents?: JobworkSubcomponent[] } | null)?.subcomponents ?? []),
     },
     error: null,
   };
 }
-
 /** Who did what on a job (audit_log, newest first) and the names behind the
  *  movements' created_by ids — one small read each, after the job itself. */
 export async function loadJobActivity(id: string, userIds: string[]): Promise<{ audit: JobActivityRow[]; names: Record<string, string>; error: unknown }> {
@@ -134,6 +135,7 @@ export interface JobDraft {
   vendor_id: string | null; vendor_name: string; vendor_phone: string;
   job_type: string; sku: string; component: string; costing_product_id: string | null;
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
+  /** Embroidery sub-components as typed (sent as [] for any other job). */ subcomponents: { name: string; unit: string; qty: string }[];
 }
 
 export async function saveJob(id: string | null, d: JobDraft, materials: MaterialDraft[]) {
@@ -147,15 +149,14 @@ export async function saveJob(id: string | null, d: JobDraft, materials: Materia
 }
 
 export async function addEntry(orderId: string, kind: JobworkEntryKind, e: {
-  date: string; ok: number; rejected: number; rework: number; note: string; lines: { material_id: string; qty: number }[];
+  date: string; ok: number; rejected: number; rework: number; note: string; lines: { material_id: string; qty: number }[]; challan?: string;
 }) {
   const { error } = await supabase.rpc('add_jobwork_entry', {
     p_order_id: orderId, p_kind: kind, p_date: e.date || null, p_pcs_ok: e.ok, p_pcs_rejected: e.rejected,
-    p_pcs_rework: e.rework, p_note: e.note, p_lines: e.lines.filter(l => l.qty > 0),
+    p_pcs_rework: e.rework, p_note: e.note, p_lines: e.lines.filter(l => l.qty > 0), p_challan_no: e.challan?.trim() || null,
   });
   return { error };
 }
-
 export const deleteEntry = (id: string) => supabase.from('jobwork_entries').delete().eq('id', id);
 export const addPayment = (p: JobworkPaymentInsert) => supabase.from('jobwork_payments').insert(p);
 export const deletePayment = (id: string) => supabase.from('jobwork_payments').delete().eq('id', id);

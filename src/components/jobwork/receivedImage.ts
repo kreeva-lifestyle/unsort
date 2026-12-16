@@ -39,7 +39,7 @@ export function renderReceivedOn(d: {
       doc.text(`${qty(r.pcs_ok)} ${u} OK`, W - PAD, 14, 800, C.green, 'right');
       doc.y += 17; doc.text(`${j?.job_type ?? ''}${j?.component ? ' · ' + j.component : ''}${p && j ? ` · job today ${qty(p.ok)} of ${qty(j.pieces)} ${u} OK, ${p.remaining > 0 ? `${qty(p.remaining)} still out` : 'all back'}` : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x - 120);
       if (r.pcs_rejected) doc.text(`${qty(r.pcs_rejected)} ${u} rejected`, W - PAD, 11, 700, C.red, 'right');
-      const extra = [r.lines.length ? `Material back: ${r.lines.map(l => `${l.name} ${qty(l.qty)} ${l.unit}`.trim()).join(', ')}` : '', r.note ? `Note: ${r.note}` : ''].filter(Boolean).join('   ·   ');
+      const extra = [r.lines.length ? `Material back: ${r.lines.map(l => `${l.name} ${qty(l.qty)} ${l.unit}`.trim()).join(', ')}` : '', r.challan_no ? `Challan ${r.challan_no}` : '', r.note ? `Note: ${r.note}` : ''].filter(Boolean).join('   ·   ');
       if (extra) { doc.y += 16; doc.text(extra, x, 11, 400, C.ink, 'left', W - PAD - x); }
       doc.y += 16; doc.text(`Entered by ${(r.created_by && d.names[r.created_by]) || '—'} at ${timeOf(r.created_at)}`, x, 10, 400, C.soft);
       if (d.money && j) doc.text(`${inr(j.rate)}/${u === 'm' ? 'm' : 'pc'} · ${inr(amountOf(r))}`, W - PAD, 11, 700, C.ink, 'right');

@@ -520,6 +520,19 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   19. A pipeline can still be marked done while its purchase order is
       open, once every set is in ready stock. Say if Mark done should
       wait for the purchase order too.
+- **Jobwork: embroidery and challan number (16 Dec). Say if any of this
+  should change.**
+  1. Sub-components show when the type of job is Embroidery. Units are
+     Pcs or Meter only. Say if another unit is needed.
+  2. The next embroidery job of a design offers last time's rows for one
+     tap, worked out for this job's pieces (rounded up). Nothing fills
+     by itself.
+  3. A fabric picked from the "Fabric POs" table is added as a plain
+     material row; it is not tied to the PO. So that PO's "left to give"
+     (used by "Start jobwork" on a PO) does not count it. Say if it
+     should.
+  4. The challan / invoice number is asked on Receive only. On Send out
+     it still goes in the note. Say if Send out needs its own box.
 - **Flow: old database leftovers to remove.** Three unused save functions
   of the first version, and what is left of the first floor login (a role
   name and one file rule; nothing uses them). Removing them makes the
@@ -531,7 +544,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   order step away (today the screen refuses it). Also the two old
   inventory rules that still name the dry clean status (a newer rule
   already refuses it, so nothing can be saved with it), and an old
-  summary view nothing uses that still has a dry clean count.
+  summary view nothing uses that still has a dry clean count, and the
+  old 8-box version of the jobwork receive save (renamed and switched
+  off on 16 Dec).
 - **Home: "Needs attention" (9 Dec). Two things to decide.**
   Home now shows overdue payments, Flow steps stuck, purchase orders
   late and job work late. Dry clean and pending handovers are gone from

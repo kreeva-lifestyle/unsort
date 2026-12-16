@@ -6,7 +6,7 @@
 // sheet gave a usage (negative hold = used more than planned); a row that
 // only says its quantity is used up in step with the job (half the pieces
 // back OK = half of what they kept is used).
-import type { JobworkSummary, JobworkMaterial, JobworkEntry, JobworkPayment, JobworkQtyUnit } from '../../types/database';
+import type { JobworkSummary, JobworkMaterial, JobworkEntry, JobworkPayment, JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
 import { fileDate } from '../../lib/exportName';
 
 export const JOB_TYPES = ['Embroidery', 'Handwork', 'Printing', 'Dyeing', 'Washing', 'Stitching', 'Cutwork', 'Finishing'];
@@ -19,7 +19,11 @@ export interface JobDetail {
   materials: JobworkMaterial[];
   entries: EntryWithLines[];
   payments: JobworkPayment[];
+  /** Embroidery sub-components (empty for other jobs). */
+  subcomponents: JobworkSubcomponent[];
 }
+/** An embroidery job lists sub-components (owner, 16 Dec 2026). */
+export const isEmbroidery = (type: string | null | undefined): boolean => /embroid/i.test(type ?? '');
 
 export const today = () => fileDate();
 export const n = (v: unknown): number => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
