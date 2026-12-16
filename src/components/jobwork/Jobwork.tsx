@@ -21,9 +21,10 @@ import { LEDGER_START, type LedgerView } from './jobworkLedger';
 import { whenIdle } from '../../lib/idle';
 import { logSwallowed } from '../../lib/errorLogger';
 import { listJobs, tabCounts, tabOf, FILTERS, type JobFilter, type JobTab } from './jobworkApi';
+import JobToolbar from './JobToolbar';
 import JobDrafts from './JobDrafts';
 import { draftCount } from './jobworkDrafts';
-import { jobworkerNames } from './jobworkReceived';
+import { jobworkerNames, jobTypeNames } from './jobworkReceived';
 import type { JobworkDraft } from '../../types/database';
 
 export default function Jobwork({ addToast }: { addToast: (m: string, t?: string) => void }) {
@@ -37,6 +38,9 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
   // One jobworker: picked in the toolbar, or a tap on the summary's "Where the stock is" bar.
   const [vendor, setVendor] = useState<string | null>(null);
   const [vendors, setVendors] = useState<string[]>([]);
+  // One type of job (the toolbar's Filters panel), and the types used so far.
+  const [jobType, setJobType] = useState<string | null>(null);
+  const [jobTypes, setJobTypes] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(25);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -63,19 +67,20 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
   const [version, setVersion] = useState(0);
   // The jobworker picker's names (every jobworker with a job), refreshed after a write.
   useEffect(() => { jobworkerNames().then(r => { if (r.error) addToast(friendlyError(r.error), 'error'); setVendors(r.names); }); }, [addToast, version]);
+  useEffect(() => { jobTypeNames().then(r => { if (r.error) logSwallowed('jobwork job types', r.error); setJobTypes(r.types); }); }, [version]);
   useBackClose(!!openId, () => setOpenId(null));
   useBackClose(byDate && !openId, () => setByDate(false));
   useBackClose(!!ledger && !openId, () => setLedger(null));
 
   const load = useCallback(async () => {
-    const r = await listJobs({ search, filter, page, perPage, vendor });
+    const r = await listJobs({ search, filter, page, perPage, vendor, jobType });
     if (r.error) { addToast(friendlyError(r.error), 'error'); setRows([]); return; }
     setRows(r.rows); setCount(r.count);
     // Tab counts are a hint: a failure leaves them blank (the list already toasts its own errors).
-    const c = await tabCounts({ search, vendor });
+    const c = await tabCounts({ search, vendor, jobType });
     setCounts(c.counts);
     countDrafts();
-  }, [search, filter, page, perPage, vendor, addToast, countDrafts]);
+  }, [search, filter, page, perPage, vendor, jobType, addToast, countDrafts]);
   useEffect(() => { const t = setTimeout(load, search ? 300 : 0); return () => clearTimeout(t); }, [load, search]);
   const changed = useCallback(() => { load(); setVersion(v => v + 1); }, [load]);
   // The list first; the job page's and forms' code once it is on screen and the phone is idle.
@@ -89,7 +94,6 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
   if (ledger) return <Suspense fallback={wait}><JobworkerLedger view={ledger} onView={setLedger} onBack={() => setLedger(null)} onOpen={setOpenId} addToast={addToast} /></Suspense>;
 
   const pages = Math.max(1, Math.ceil(count / perPage));
-  const chip = (on: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, borderRadius: 999, padding: '5px 14px', fontSize: 11, flexShrink: 0, ...(on ? { borderColor: T.ac, color: T.ac2, background: T.ac3 } : {}) });
   return (
     <div className="jw-list">
       {/* Same frame as Purchase Orders: the app header already names the page,
@@ -119,32 +123,16 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
           );
         })}
       </div>
-      <div className="jw-toolbar" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-      <div style={{ position: 'relative', flex: '1 1 320px', maxWidth: 520 }}>
-        <svg viewBox="0 0 24 24" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, fill: 'none', stroke: T.tx3, strokeWidth: 1.8, opacity: 0.5 }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-        <input value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} placeholder="Search SKU, jobworker, job type or JW #" aria-label="Search jobs" style={{ ...S.fSearch, width: '100%' }} />
-      </div>
-      {!onDrafts && (
-        <select value={vendor ?? ''} onChange={e => { setVendor(e.target.value || null); setPage(0); }} aria-label="Jobworker"
-          style={{ ...S.fInput, flex: '0 1 220px', minWidth: 160, width: 'auto', color: vendor ? T.tx : T.tx3, ...(vendor ? { border: `1px solid ${T.ac}` } : {}) }}>
-          <option value="">All jobworkers</option>
-          {vendor && !vendors.includes(vendor) && <option value={vendor}>{vendor}</option>}
-          {vendors.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-      )}
-      {/* Pays one jobworker's balances together — works only with one jobworker picked above. */}
-      {boss && !onDrafts && tabOf(filter) === 'open' && <BulkPayButton vendor={vendor} version={version} onPaid={changed} addToast={addToast} />}
-      <div className="jw-filters" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-        {!onDrafts && tabOf(filter) === 'open' && FILTERS.filter(f => boss || f.id !== 'unpaid').map(f => (
-          <button key={f.id} type="button" onClick={() => { setFilter(f.id); setPage(0); }} aria-pressed={filter === f.id} style={chip(filter === f.id)}>{f.label}</button>
-        ))}
-      </div>
-      </div>
+      <JobToolbar search={search} onSearch={v => { setSearch(v); setPage(0); }} filter={filter} onFilter={f => { setFilter(f); setPage(0); }}
+        slices={!onDrafts && tabOf(filter) === 'open' ? FILTERS.filter(f => boss || f.id !== 'unpaid').map(f => f.id) : []}
+        vendor={vendor} vendors={vendors} onVendor={v => { setVendor(v); setPage(0); }} jobType={jobType} jobTypes={jobTypes} onJobType={t => { setJobType(t); setPage(0); }}
+        // Pays one jobworker's balances together — works only with one jobworker picked in Filters.
+        bulkPay={boss && tabOf(filter) === 'open' ? <BulkPayButton vendor={vendor} version={version} onPaid={changed} addToast={addToast} /> : undefined} drafts={onDrafts} />
 
       {onDrafts ? <JobDrafts search={search} version={draftVer} onOpen={setDraft} addToast={addToast} />
         : rows === null ? <div style={{ padding: 40, textAlign: 'center', fontSize: 12, color: T.tx3 }}>Loading jobs…</div>
         : rows.length === 0 ? (
-          search || vendor || filter === 'overdue' || filter === 'unpaid' || filter === 'urgent'
+          search || vendor || jobType || filter === 'overdue' || filter === 'unpaid' || filter === 'urgent'
             ? <Empty icon="search" title="No jobs match" message="Try another search or filter." />
             : filter === 'completed'
             ? <Empty icon="clipboard" title="No completed jobs yet" message="A job moves here once everything is received and nothing is owed — paid in full or nothing to bill — or when it is cancelled." />
