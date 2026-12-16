@@ -43,7 +43,7 @@ export interface JobworkOrder extends Urgent {
   subcomponents: JobworkSubcomponent[];
 }
 /** One embroidery sub-component: Kali 96 Pcs, Border 40 Meter; `note` (16 Dec 2026, ≤ 120 letters) is absent when none was typed. */
-export interface JobworkSubcomponent { name: string; unit: 'Pcs' | 'Meter'; qty: number; note?: string }
+export interface JobworkSubcomponent { name: string; unit: 'Pcs' | 'Meter' | 'Head'; qty: number; note?: string }
 
 // --- jobwork_order_summary (view: order + totals) ---
 export interface JobworkSummary extends Pick<JobworkOrder,

@@ -167,4 +167,4 @@ export function linesText(lines: { material_id: string; qty: number }[], materia
   return sumLines(named).map(g => `${qty(g.qty)} ${unitShort(g.unit)} ${g.name}${tps ? rowsNote(g) : ''}`).join(' · ');
 }
 export const unitShort = (u?: string | null): string =>
-  ({ Meter: 'm', Pcs: 'pcs', Yard: 'yd', Kg: 'kg', Gram: 'g', Set: 'set' } as Record<string, string>)[u ?? ''] ?? (u || '');
+  ({ Meter: 'm', Pcs: 'pcs', Head: 'head', Yard: 'yd', Kg: 'kg', Gram: 'g', Set: 'set' } as Record<string, string>)[u ?? ''] ?? (u || '');
