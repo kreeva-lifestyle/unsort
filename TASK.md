@@ -548,6 +548,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   changing its save makes the database ask you to approve. It is done
   in the same visit as the leftovers below. Until then, enter TPs by
   receiving each order on its own.
+- **Cash Challan Bulk Pay: an amount larger than the ticked bills
+  (17 Dec).** Today it can still be saved: the app warns "₹30 more than
+  expected", but only what the ticked bills need is recorded and the
+  extra is lost from the Cash Book. Say if it should refuse and ask to
+  tick more bills.
 - **Jobwork and PO check (16 Dec): what is still open.**
   1. The Jobworker and Type of job filter lists read the newest 2,000
      jobs (72 today). Fine for years; to widen when it gets close.
