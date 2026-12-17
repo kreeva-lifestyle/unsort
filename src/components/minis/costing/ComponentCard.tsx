@@ -12,6 +12,7 @@ import {
 import LineSheet from './LineSheet';
 import SubChips, { SubPreset } from './SubChips';
 import SuggestInput from '../../ui/SuggestInput';
+import { numericKeyDown } from '../../../lib/numericInput';
 import { cloneSub, templateFor, type ComponentTemplate } from './costingTemplates';
 
 const BAD = '1px solid rgba(239,68,68,.55)';
@@ -40,7 +41,7 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
   const isBlank = (s: ReturnType<typeof blankSub>) => !s.name.trim() && !String(s.qty).trim() && s.suppliers.every(x => !x.name.trim() && !String(x.rate).trim());
   const fresh = comp.subs.every(isBlank);
   const named = templateFor(library, comp.name);
-  const applyTemplate = (t: ComponentTemplate) => { onChange({ name: t.name, subs: t.subs.map(cloneSub) }); setCopiedFrom(t.source === 'common' ? `${t.sheets} sheets (latest rates)` : t.sku); };
+  const applyTemplate = (t: ComponentTemplate) => { onChange({ ...comp, name: t.name, subs: t.subs.map(cloneSub) }); setCopiedFrom(t.source === 'common' ? `${t.sheets} sheets (latest rates)` : t.sku); };
   const chip = (active: boolean): React.CSSProperties => ({ ...S.btnGhost, ...S.btnSm, minHeight: 32, padding: '5px 12px', fontSize: 11, borderRadius: 999, ...(active ? { borderColor: T.ac3, color: T.ac2, background: T.ac3 } : {}) });
 
   const patchSub = (i: number, next: ReturnType<typeof blankSub>) => {
@@ -70,7 +71,8 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
         <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: comp.name.trim() ? T.tx2 : flagged || !fresh ? T.re : T.tx3 }}>
           {comp.name.trim() || `Component ${idx + 1} — name it`}
         </span>
-        <span style={{ marginLeft: 'auto', fontFamily: T.mono, fontWeight: 700, fontSize: 13, color: T.ac2 }}>{money(componentCost(comp))}</span>
+        {num(comp.stitch_rate) > 0 && <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 600, color: T.yl, fontFamily: T.mono, whiteSpace: 'nowrap' }}>stitch {money(num(comp.stitch_rate))}</span>}
+        <span style={{ marginLeft: num(comp.stitch_rate) > 0 ? 8 : 'auto', fontFamily: T.mono, fontWeight: 700, fontSize: 13, color: T.ac2 }}>{money(componentCost(comp))}</span>
         <span style={{ color: T.tx3, fontSize: 11 }}>{open ? '▲' : '▼'}</span>
       </div>}
 
@@ -95,6 +97,13 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
               inputProps={{ autoFocus: bare && !comp.name.trim(), enterKeyHint: 'done' }}
               placeholder="Main component — e.g. Fabric *" style={{ ...S.fInput, flex: 1, minWidth: 0, ...(!comp.name.trim() && (flagged || !fresh) ? { border: BAD } : {}) }} />
             <button onClick={onRemove} className="cost-remove" style={{ ...S.btnDanger, ...S.btnSm, minHeight: 36 }}>Remove</button>
+          </div>
+          {/* Stitch rate (owner, 17 Dec 2026): optional; printed on the costing PDF and shown beside the prices of an embroidery job. */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <label htmlFor={`cost-stitch-${idx}`} style={{ ...S.fLabel, marginBottom: 0 }}>Stitch rate</label>
+            <input id={`cost-stitch-${idx}`} value={comp.stitch_rate ?? ''} onChange={e => onChange({ ...comp, stitch_rate: e.target.value })} onKeyDown={e => numericKeyDown(e)}
+              type="number" min="0" step="0.01" inputMode="decimal" placeholder="₹ — optional" style={{ ...S.fInput, width: 132, fontFamily: T.mono }} />
+            <span style={{ fontSize: 10, color: T.tx3 }}>shown on the PDF and on embroidery jobs</span>
           </div>
 
           {comp.subs.map((s, i) => {

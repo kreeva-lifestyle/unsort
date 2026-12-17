@@ -11,6 +11,12 @@ const PHYSICAL_UNITS = new Set(['Meter', 'Yard', 'Kg', 'Gram']);
 
 export interface RateHint { label: string; rate: number }
 
+/** Each component's stitch rate from the costing sheet (owner, 17 Dec 2026), for an embroidery job to check its prices against. */
+export const stitchRates = (components: CostingComponent[] | null | undefined): RateHint[] =>
+  (components ?? []).filter(c => c.name.trim() && num(c.stitch_rate) > 0).map(c => ({ label: c.name.trim(), rate: num(c.stitch_rate) }));
+/** The stitch rate a sub-component named like a costing component stands for ("Blouse" ↔ BLOUSE, "Lehenga" ↔ lehanga). */
+export const stitchFor = (rates: RateHint[], name: string): RateHint | undefined => (name.trim() ? rates.find(r => coversComponent(r.label, name)) : undefined);
+
 export const componentNames = (components: CostingComponent[]): string[] =>
   [...new Set(components.map(c => c.name.trim()).filter(Boolean))];
 

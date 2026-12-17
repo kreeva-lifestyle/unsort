@@ -20,7 +20,7 @@ import SkuThumb from '../ui/SkuThumb';
 import MaterialRows from './MaterialRows';
 import { JOB_TYPES, QTY_UNITS, today, inr, unitLabel, validQty, isEmbroidery, type JobDetail } from './jobworkModel';
 import { saveJob, costingFor, type JobDraft, type MaterialDraft, type CostingRef } from './jobworkApi';
-import { rateHints, materialHints, rowsAfterPick } from './jobworkCosting';
+import { rateHints, materialHints, rowsAfterPick, stitchRates } from './jobworkCosting';
 import ComponentField from './ComponentField';
 import { createFromDraft, startForm, toDraftForm, rowsToSave } from './jobworkDrafts';
 import { startFromPo, type JobPrefill } from './jobworkFromPo';
@@ -175,7 +175,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
             {field('Expected back', false, <DateInput value={d.expected_date} min={d.job_date} onChange={e => patch({ expected_date: e.target.value })} style={{ width: '100%' }} />)}
           </div>
           {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
-          {emb && <SubComponentRows sku={d.sku} rows={d.subcomponents} onChange={x => patch({ subcomponents: x })} auto={!edit} />}
+          {emb && <SubComponentRows sku={d.sku} rows={d.subcomponents} onChange={x => patch({ subcomponents: x })} auto={!edit} stitch={stitchRates(costing?.components)} />}
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
               <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>
