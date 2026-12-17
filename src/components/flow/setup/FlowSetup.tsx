@@ -2,14 +2,15 @@
 // the work order", "Admin: which pieces are cut and stitched"). Three things
 // admin sets for the floor screens, and a way to look at those screens as
 // each person sees them. Nothing here changes a pipeline.
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { T, S } from '../../../lib/theme';
+import { retryImport } from '../../../lib/retryImport';
 import { useBackClose } from '../../../hooks/useBackClose';
 import FlowPeople from './FlowPeople';
 import WorkOrder from './WorkOrder';
 import WorkRules from './WorkRules';
 
-const FloorApp = lazy(() => import('../floor/FloorApp'));
+const FloorApp = retryImport(() => import('../floor/FloorApp'));
 type Tab = 'people' | 'order' | 'rules';
 const TABS: [Tab, string][] = [['people', 'Flow people'], ['order', 'Work order'], ['rules', 'Work rules']];
 export type Toast = (m: string, t?: string) => void;
