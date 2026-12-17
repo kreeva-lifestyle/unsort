@@ -1,6 +1,8 @@
-// Share a jobwork statement through the phone's share sheet (WhatsApp…),
-// falling back to a download on desktop — same flow as the costing and PO
-// shares. Failures toast; a missing photo just leaves the box out.
+// Jobwork statements as images. The job and jobworker statements are built
+// first and shown in the preview (JobSharePreview, owner 17 Dec: a preview
+// window before sharing, as in Cash Challan); Share there sends the same image
+// through the phone's share sheet (WhatsApp…), a download on desktop — same
+// flow as the costing and PO shares. A missing photo just leaves the box out.
 import { friendlyError } from '../../lib/friendlyError';
 import { exportName } from '../../lib/exportName';
 import { loadForCanvas } from '../minis/costing/costingShare';
@@ -31,32 +33,44 @@ async function send(blob: Blob, name: string, title: string, addToast: Toast) {
   addToast('Sharing not supported here — image downloaded', 'success');
 }
 
-export async function shareJob(d: JobDetail, money: boolean, photoUrl: string | null, addToast: Toast) {
-  let blob: Blob;
-  try {
-    // The SKU's Dropbox thumbnail first, the costing sheet's photo after.
-    const thumb = await skuThumbUrl(d.job.sku);
-    const photo = (thumb ? await loadForCanvas(thumb) : null) ?? (photoUrl ? await loadForCanvas(photoUrl) : null);
-    await loadLogo();
-    blob = await toBlob(renderJobStatement(d, money, photo));
-  } catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); return; }
-  await send(blob, exportName('Jobwork', [`JW${d.job.jw_number}`, d.job.sku], 'jpg'), `Jobwork JW #${d.job.jw_number} — ${d.job.sku}`, addToast);
+/** A built statement: the image to share and, for the preview and Print, a
+ *  data URL small enough for the print queue (1 MB a page). `title` goes with
+ *  the shared image as before; `label` heads the preview (says which version). */
+export interface ShareImage { blob: Blob; page: string; name: string; title: string; label: string }
+
+async function pack(c: HTMLCanvasElement, name: string, title: string, label: string): Promise<ShareImage> {
+  const blob = await toBlob(c);
+  let page = '';
+  for (const q of [0.92, 0.8, 0.65, 0.5]) { page = c.toDataURL('image/jpeg', q); if (page.length < 950_000) break; }
+  return { blob, page, name, title, label };
 }
 
-export async function shareVendor(vendor: string, money: boolean, addToast: Toast) {
-  const { details, error } = await loadVendorOpen(vendor);
-  if (error) { addToast(friendlyError(error), 'error'); return; }
-  if (!details.length) { addToast(`No open jobs with ${vendor}`, 'error'); return; }
-  let blob: Blob;
-  try {
-    // One small thumbnail per job (cached, 256px) — a missing one leaves its box out.
-    const photos = await Promise.all(details.map(async d => { const u = await skuThumbUrl(d.job.sku); return u ? loadForCanvas(u) : null; }));
-    await loadLogo();
-    blob = await toBlob(renderVendorStatement(vendor, details, money, photos));
-  }
-  catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); return; }
-  await send(blob, exportName('Jobwork', [vendor, 'open'], 'jpg'), `Jobwork pending — ${vendor}`, addToast);
+/** One job's statement (with rate, bill and payments when `money`). Throws on failure. */
+export async function jobImage(d: JobDetail, money: boolean, photoUrl: string | null): Promise<ShareImage> {
+  // The SKU's Dropbox thumbnail first, the costing sheet's photo after.
+  const thumb = await skuThumbUrl(d.job.sku);
+  const photo = (thumb ? await loadForCanvas(thumb) : null) ?? (photoUrl ? await loadForCanvas(photoUrl) : null);
+  await loadLogo();
+  const title = `Jobwork JW #${d.job.jw_number} — ${d.job.sku}`;
+  return pack(renderJobStatement(d, money, photo), exportName('Jobwork', [`JW${d.job.jw_number}`, d.job.sku], 'jpg'), title,
+    `${title}${money ? ' · with rate & payments' : ''}`);
 }
+
+/** Every open job of one jobworker (with dues when `money`). Throws on failure or when nothing is open. */
+export async function vendorImage(vendor: string, money: boolean): Promise<ShareImage> {
+  const { details, error } = await loadVendorOpen(vendor);
+  if (error) throw error;
+  if (!details.length) throw new Error(`No open jobs with ${vendor}`);
+  // One small thumbnail per job (cached, 256px) — a missing one leaves its box out.
+  const photos = await Promise.all(details.map(async d => { const u = await skuThumbUrl(d.job.sku); return u ? loadForCanvas(u) : null; }));
+  await loadLogo();
+  const title = `Jobwork pending — ${vendor}`;
+  return pack(renderVendorStatement(vendor, details, money, photos), exportName('Jobwork', [vendor, 'open'], 'jpg'), title,
+    `${title}${money ? ' · with dues' : ''}`);
+}
+
+/** Share a built statement: the share sheet on a phone, a download on desktop. */
+export const sendImage = (img: ShareImage, addToast: Toast) => send(img.blob, img.name, img.title, addToast);
 
 /** Received on <date> (one jobworker or all) as an image, with SKU photos. */
 export async function shareReceived(d: Omit<ReceivedDoc, 'photos'>, addToast: Toast) {

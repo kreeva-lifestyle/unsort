@@ -18,7 +18,8 @@ import PaymentModal from './PaymentModal';
 import CloseJobModal from './CloseJobModal';
 import JobForm from './JobForm';
 import { loadJob, loadJobActivity, costingImage, deleteEntry, deletePayment, setStatus } from './jobworkApi';
-import { shareJob, shareVendor } from './jobworkShare';
+import { jobImage, vendorImage, type ShareImage } from './jobworkShare';
+import JobSharePreview from './JobSharePreview';
 import { SubList } from './SubComponentRows';
 import { materialBalances, rejectedHeld, inr, per, type JobDetail, type TimelineRow, type JobActivityRow } from './jobworkModel';
 import UrgentSheet from '../ui/UrgentSheet';
@@ -37,6 +38,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
   const [photo, setPhoto] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState('');
+  const [preview, setPreview] = useState<ShareImage | null>(null);
   // null = loading, 'error' = the read failed (the card offers a retry).
   const [activity, setActivity] = useState<JobActivityRow[] | null | 'error'>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -69,10 +71,12 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
   // Send out has something to record: the hand-over, material, or rework.
   const canSend = open && (job.out_count === 0 || d.materials.some(m => !m.removed) || rejectedHeld(job) > 0);
 
+  // Build the statement, then show it full screen (Close · Print · Share) before it goes anywhere.
   const share = async (what: 'job' | 'vendor', money: boolean) => {
-    setSheet(null); setBusy('Sharing…');
-    if (what === 'job') await shareJob(d, money, photo, addToast); else await shareVendor(job.vendor_name, money, addToast);
-    setBusy('');
+    setSheet(null); setBusy('Preparing…');
+    try { setPreview(what === 'job' ? await jobImage(d, money, photo) : await vendorImage(job.vendor_name, money)); }
+    catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); }
+    finally { setBusy(''); }
   };
   const removeRow = async (r: TimelineRow) => {
     const what = r.kind === 'pay' ? `the ${inr(r.pay.amount)} payment` : r.kind === 'in' ? 'this receipt' : 'this send-out';
@@ -103,7 +107,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
       {act('Receive', () => setSheet('in'), true, !open)}
       {act('Send out', () => setSheet('out'), false, !canSend)}
       {act('Pay', () => setSheet('pay'), false, !boss || job.status === 'cancelled')}
-      {act(busy === 'Sharing…' ? 'Sharing…' : 'Share', () => setSheet('share'))}
+      {act(busy === 'Preparing…' ? 'Preparing…' : 'Share', () => setSheet('share'))}
       {act('⋯ More', () => setSheet('more'))}
     </div>
   );
@@ -146,6 +150,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
       {sheet === 'close' && <CloseJobModal job={job} onClose={() => setSheet(null)} onSaved={done} addToast={addToast} />}
       {sheet === 'edit' && <JobForm edit={d} onClose={() => setSheet(null)} onSaved={done} addToast={addToast} />}
       {sheet === 'urgent' && <UrgentSheet module="jobwork" id={job.id} title={`JW #${job.jw_number}`} row={job} onClose={() => setSheet(null)} onSaved={done} addToast={addToast} />}
+      {preview && <JobSharePreview img={preview} onClose={() => setPreview(null)} addToast={addToast} />}
       <ConfirmModal {...modalProps} />
     </div>
   );
