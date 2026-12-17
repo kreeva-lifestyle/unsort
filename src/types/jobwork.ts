@@ -42,8 +42,9 @@ export interface JobworkOrder extends Urgent {
   /** Embroidery: the parts worked on (empty for other jobs). Saved by save_jobwork_order. */
   subcomponents: JobworkSubcomponent[];
 }
-/** One embroidery sub-component: Kali 96 Pcs, Border 40 Meter; `note` (16 Dec 2026, ≤ 120 letters) is absent when none was typed. */
-export interface JobworkSubcomponent { name: string; unit: 'Pcs' | 'Meter' | 'Head'; qty: number; note?: string }
+/** One embroidery sub-component: Kali 96 Pcs @ ₹4, Border 40 Meter; `price` is rupees per unit (compulsory from 17 Dec 2026 — older rows
+ *  have none); `note` (16 Dec 2026, ≤ 120 letters) is absent when none was typed. */
+export interface JobworkSubcomponent { name: string; unit: 'Pcs' | 'Meter' | 'Head'; qty: number; price?: number; note?: string }
 
 // --- jobwork_order_summary (view: order + totals) ---
 export interface JobworkSummary extends Pick<JobworkOrder,
@@ -146,7 +147,7 @@ export interface JobworkDraftForm {
   pieces: string; qty_unit: JobworkQtyUnit; rate: string; job_date: string; expected_date: string; notes: string;
   materials: { name: string; unit: string; per_piece: string; qty?: string; link?: { item: string; receipt?: string; tp?: number; label: string } }[];
   /** Embroidery sub-components as typed (older drafts have none). */
-  subcomponents?: { name: string; unit: string; qty: string; note?: string }[];
+  subcomponents?: { name: string; unit: string; qty: string; price?: string; note?: string }[];
 }
 export interface JobworkDraft {
   id: string;

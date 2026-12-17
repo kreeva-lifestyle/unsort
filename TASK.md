@@ -525,9 +525,14 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   1. Sub-components show when the type of job is Embroidery. Units are
      Pcs, Meter or Head; Head takes whole numbers like Pcs. Say if a
      head can be a part (like 2.5).
-  2. The next embroidery job of a design offers last time's rows for one
-     tap, worked out for this job's pieces (rounded up). Nothing fills
-     by itself.
+  2. A new embroidery job of a design fills in last time's
+     sub-component names and notes by itself (17 Dec); unit, number and
+     price are typed fresh. Say if the unit should load too.
+  5. Sub-component price (17 Dec, compulsory) is per unit: per pc, m or
+     head. Each row shows number × price and the list its total. The
+     total is not tied to the job's rate per piece or its bill. Say if
+     it should be. Prices show to admin and manager on the job page and
+     on the "with rate, bill & payments" paper only, like the rate.
   3. A fabric picked from the "Fabric POs" table is tied to its PO line
      (and to its TP when TPs were entered), so a TP is never given to two
      jobs.

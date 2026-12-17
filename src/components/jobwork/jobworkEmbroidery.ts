@@ -2,7 +2,7 @@
 // fields like Sub component. Just like material given … show recent PO's of
 // fabric in table form only for that SKU … make subcomponent smarter on next
 // JO raise for that SKU. help user to enter less." The sub-components are a
-// list on the job (name, Pcs, Meter or Head, a number), saved with it by
+// list on the job (name, Pcs, Meter or Head, a number, a price per unit — compulsory from 17 Dec 2026 — and a note), saved with it by
 // save_jobwork_order. Two look-ups help fill the form: the design's newest
 // fabric PO lines (jw_sku_fabric_lines) and what earlier embroidery jobs
 // listed (jw_embroidery_memory). Both are aids: when one fails it is logged
@@ -17,11 +17,11 @@ export type SubDraft = JobDraft['subcomponents'][number];
 export const SUB_UNITS = ['Pcs', 'Meter', 'Head'] as const;
 /** Counted units take whole numbers; Meter takes up to 2 decimals. Head added 16 Dec 2026 (owner). */
 export const subWhole = (u: string) => u === 'Pcs' || u === 'Head';
-export const blankSub = (unit = 'Pcs'): SubDraft => ({ name: '', unit, qty: '', note: '' });
-export const SUB_NOTE_MAX = 120;
+export const blankSub = (unit = 'Pcs'): SubDraft => ({ name: '', unit, qty: '', price: '', note: '' });
+export const SUB_NOTE_MAX = 120, SUB_PRICE_MAX = 1000000;
 
-/** The rows worth saving: a row with neither name nor number is left out. */
-export const subsToSave = (rows: SubDraft[]): SubDraft[] => rows.filter(r => r.name.trim() || r.qty.trim() || r.note?.trim());
+/** The rows worth saving: a row with nothing typed in it is left out. */
+export const subsToSave = (rows: SubDraft[]): SubDraft[] => rows.filter(r => r.name.trim() || r.qty.trim() || r.price?.trim() || r.note?.trim());
 
 /** Why the sub-components cannot be saved ('' = fine). The server checks the same. */
 export function subsError(rows: SubDraft[]): string {
@@ -32,6 +32,10 @@ export function subsError(rows: SubDraft[]): string {
     if (!r.qty.trim() || !Number.isFinite(q) || q <= 0) return `Sub-component ${name}: enter a number above 0`;
     if (subWhole(r.unit) && !Number.isInteger(q)) return `Sub-component ${name} is in ${r.unit === 'Head' ? 'heads' : 'pieces'} — a whole number`;
     if (Math.round(q * 100) / 100 !== q) return `Sub-component ${name}: at most 2 decimals`;
+    const p = Number(r.price);
+    if (!(r.price ?? '').trim() || !Number.isFinite(p) || p <= 0) return `Sub-component ${name}: enter its price`;
+    if (Math.round(p * 100) / 100 !== p) return `Sub-component ${name} price: at most 2 decimals`;
+    if (p > SUB_PRICE_MAX) return `Sub-component ${name} price is too large`;
   }
   return '';
 }
@@ -39,19 +43,9 @@ export function subsError(rows: SubDraft[]): string {
 export interface LastEmbroidery { jw_number: number; job_date: string; pieces: number; qty_unit: JobworkQtyUnit; vendor_name: string; component: string | null; rows: JobworkSubcomponent[] }
 export interface Memory { last: LastEmbroidery | null; names: string[] }
 
-/** Last time's rows for this job: scaled to the pieces typed now when both jobs count the same unit (pieces stay whole,
- *  rounded up), else as they were. `scaled` says which. */
-export function fromLast(last: LastEmbroidery, pieces: string, unit: JobworkQtyUnit): { rows: SubDraft[]; scaled: boolean } {
-  const now = Number(pieces), then = Number(last.pieces);
-  const scale = now > 0 && then > 0 && unit === last.qty_unit && now !== then ? now / then : 1;
-  return {
-    scaled: scale !== 1,
-    rows: last.rows.map(r => {
-      const q = Math.round(Number(r.qty) * scale * 1e6) / 1e6;
-      return { name: r.name, unit: r.unit, qty: String(subWhole(r.unit) ? Math.ceil(q) : Math.ceil(q * 100) / 100), note: r.note ?? '' };
-    }),
-  };
-}
+/** What a new job of the design starts with (owner, 17 Dec 2026: "Make sub component name, notes automatic load
+ *  based on last JO … only these 2 things"): last time's names and notes; unit, number and price are picked fresh. */
+export const namesFromLast = (last: LastEmbroidery): SubDraft[] => last.rows.map(r => ({ ...blankSub(), name: r.name, note: r.note ?? '' }));
 
 /** One read per design while the form is open (after a pause in the typing). */
 function useLookup<T>(sku: string, on: boolean, read: (sku: string) => Promise<T | null>): T | null {

@@ -3,49 +3,16 @@
 // sent / returned / with them — a material given as several TPs lists every
 // TP under its line — and every movement with its date. A
 // jobworker statement: each open job in brief plus the totals. Money (rate,
-// bill, paid, due, payments) appears only when asked for — the default copy
-// can go to the jobworker's supervisor. An embroidery job lists its
-// sub-components (what is embroidered, and how many) above the material.
+// bill, paid, due, payments, sub-component prices) appears only when asked
+// for — the default copy can go to the jobworker's supervisor. An embroidery
+// job lists its sub-components (jobworkImageSubs.ts) above the material.
 import type { JobDetail } from './jobworkModel';
 import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
 import { drawLogo } from '../../lib/brandLogo';
+import { Doc, C, W, PAD, SANS } from './jobworkDoc';
+import { subTable } from './jobworkImageSubs';
 
-const SANS = "-apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
-export const W = 760, PAD = 36, SS = 2;
-export const C = { ink: '#111827', mid: '#4B5563', soft: '#9CA3AF', line: '#E5E7EB', band: '#F3F4F6', green: '#047857', red: '#B91C1C', amber: '#B45309' };
-type Op = (ctx: CanvasRenderingContext2D) => void;
-
-/** Lays text out top-down; ops are replayed on a canvas of the final height. */
-export class Doc {
-  y = PAD; ops: Op[] = [];
-  text(s: string, x: number, size: number, weight = 400, color = C.ink, align: CanvasTextAlign = 'left', maxW = W - 2 * PAD) {
-    const y = this.y;
-    this.ops.push(ctx => {
-      ctx.font = `${weight} ${size}px ${SANS}`; ctx.fillStyle = color; ctx.textAlign = align;
-      let t = s;
-      while (t.length > 1 && ctx.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
-      ctx.fillText(t, x, y);
-    });
-  }
-  rule(color = C.line) { const y = this.y; this.ops.push(ctx => { ctx.fillStyle = color; ctx.fillRect(PAD, y, W - 2 * PAD, 1); }); }
-  band(h: number) { const y = this.y; this.ops.push(ctx => { ctx.fillStyle = C.band; ctx.fillRect(PAD, y, W - 2 * PAD, h); }); }
-  image(img: HTMLImageElement, x: number, size: number) {
-    const y = this.y;
-    this.ops.push(ctx => {
-      const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x, y, size, size);
-    });
-  }
-  render(): HTMLCanvasElement {
-    const c = document.createElement('canvas');
-    const h = this.y + PAD;
-    c.width = W * SS; c.height = h * SS;
-    const ctx = c.getContext('2d')!;
-    ctx.scale(SS, SS); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, h); ctx.textBaseline = 'alphabetic';
-    this.ops.forEach(op => op(ctx));
-    return c;
-  }
-}
+export { Doc, C, W, PAD } from './jobworkDoc';
 
 /** The logo (loaded by the caller with loadLogo; the name in text when it could not load), the document's name under it. */
 export function head(doc: Doc, title: string, right: string, sub: string) {
@@ -66,34 +33,6 @@ function piecesRow(doc: Doc, d: JobDetail) {
   doc.y += 20; cols.forEach(([l], i) => doc.text(l.toUpperCase(), PAD + 14 + i * w, 9, 700, C.soft));
   doc.y += 24; cols.forEach(([, v, c], i) => doc.text(j.qty_unit === 'm' ? qu(v, 'm') : qty(v), PAD + 14 + i * w, 20, 800, c));
   doc.y += 18;
-}
-
-/** A note in lines of about `max` letters, broken at spaces. */
-const wrapWords = (s: string, max: number) => s.split(/\s+/).filter(Boolean).reduce<string[]>((out, w) =>
-  (out.length && (out[out.length - 1] + ' ' + w).length <= max ? (out[out.length - 1] += ' ' + w, out) : [...out, w]), []);
-
-/** Embroidery: the sub-components, three to a line, each with its number (owner, 16 Dec 2026). With a note on any of
- *  them, one to a line with its note beside it, wrapped, so every note is printed in full. */
-function subTable(doc: Doc, d: JobDetail) {
-  const rows = d.subcomponents ?? [];
-  if (!rows.length) return;
-  const cw = (W - 2 * PAD) / 3;
-  doc.y += 22; doc.text(`SUB-COMPONENTS (${rows.length})`, PAD, 9, 700, C.soft); doc.y += 6; doc.rule();
-  if (rows.some(r => r.note?.trim())) {
-    const nx = PAD + 330;
-    rows.forEach(r => {
-      doc.y += 22; doc.text(r.name, PAD, 12, 600, C.ink, 'left', 220); doc.text(`${qty(n(r.qty))} ${unitShort(r.unit)}`, nx - 20, 12, 700, C.ink, 'right');
-      wrapWords(r.note?.trim() ?? '', 52).forEach((line, k) => { if (k) doc.y += 15; doc.text(line, nx, 11, 400, C.mid, 'left', W - PAD - nx); });
-    });
-    doc.y += 10; doc.rule(); return;
-  }
-  rows.forEach((r, k) => {
-    if (k % 3 === 0) doc.y += 22;
-    const x = PAD + (k % 3) * cw, amount = `${qty(n(r.qty))} ${unitShort(r.unit)}`;
-    doc.text(r.name, x, 12, 600, C.ink, 'left', cw - 90);
-    doc.text(amount, x + cw - 16, 12, 700, C.ink, 'right');
-  });
-  doc.y += 10; doc.rule();
 }
 
 /** TPs across the page under their material's line. */
@@ -149,7 +88,7 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
   if (j.is_urgent) { doc.y += 18; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + fmtDate(j.urgent_by) : ''}`, tx, 12, 800, C.red); }
   doc.y = Math.max(doc.y, photo ? top + 84 : 0) + 16;
   piecesRow(doc, d);
-  subTable(doc, d);
+  subTable(doc, d, money);
   materialTable(doc, d);
   doc.y += 26; doc.text('WHAT MOVED, AND WHEN', PAD, 9, 700, C.soft); doc.y += 6; doc.rule();
   const rows = timeline(d).filter(r => money || r.kind !== 'pay');
@@ -186,7 +125,7 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     doc.text(`${qty(j.pcs_remaining)} of ${qu(j.pieces, j.qty_unit)} pending`, W - PAD, 13, 700, j.pcs_remaining ? C.amber : C.green, 'right');
     doc.y += 18; doc.text(`${j.job_type}${j.component ? ' · ' + j.component.toUpperCase() : ''} · given ${shortDate(j.job_date)}${j.expected_date ? ' · due ' + shortDate(j.expected_date) : ''} · ${qty(j.pcs_ok)} OK, ${qty(j.pcs_rejected - j.pcs_rework)} rejected${j.last_entry_date ? ' · last movement ' + shortDate(j.last_entry_date) : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x);
     if (j.is_urgent) { doc.y += 16; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + shortDate(j.urgent_by) : ''}`, x, 11, 800, C.red); }
-    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}${r.note ? ` (${r.note})` : ''}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
+    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}${money && r.price ? ` @ ${inr(n(r.price))}` : ''}${r.note ? ` (${r.note})` : ''}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
     const held = groupBalances(materialBalances(d, j.pcs_ok, j.pieces)).filter(b => Math.abs(b.held) > 1e-9);
     if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.unit)} ${b.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }
