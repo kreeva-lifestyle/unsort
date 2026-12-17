@@ -1,82 +1,109 @@
-// Embroidery: the sub-components the embroiderer works on — a name, Pcs or
-// Meter, a number and an optional note (thread, placement — 16 Dec 2026), one row each, like "Material given" (owner, 16 Dec
-// 2026). The next job of the same design offers last time's rows for one tap,
-// worked out for this job's pieces (jobworkEmbroidery.fromLast); names typed
-// on earlier jobs are offered while typing. Enter in a number box goes to the
-// next row. SubList shows the saved rows on the job's page.
+// Embroidery: the sub-components the embroiderer works on, one row each like
+// "Material given" (owner, 16 Dec 2026): a name, Pcs / Meter / Head, a
+// number, a price per unit (compulsory, 17 Dec 2026) and an optional note.
+// Each row shows its amount (number × price) and the list its total.
+// A new job of a design fills in last time's names and notes by itself — only
+// those two (owner, 17 Dec 2026); unit, number and price are picked fresh. A
+// design typed afresh replaces them while they are left as they were; rows the
+// user has changed are never replaced. Names typed on earlier jobs are offered
+// while typing. Enter goes number → price → next row. SubList shows the saved
+// rows on the job's page.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import SuggestInput from '../ui/SuggestInput';
-import { qty, qu, shortDate, unitShort } from './jobworkModel';
-import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, fromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
-import type { JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
+import { inr, qty, shortDate, unitShort } from './jobworkModel';
+import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, namesFromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
+import { subAmount } from './jobworkImageSubs';
+import type { JobworkSubcomponent } from '../../types/database';
 
 const dashed: React.CSSProperties = { ...S.btnGhost, ...S.btnSm, minHeight: 32, borderStyle: 'dashed' };
-const note: React.CSSProperties = { fontSize: 11, color: T.tx3, lineHeight: 1.5 };
-const list = (rows: { name: string; unit: string; qty: string | number; note?: string }[]) => rows.map(r => `${r.name} ${qty(Number(r.qty))} ${unitShort(r.unit)}${r.note?.trim() ? ` (${r.note.trim()})` : ''}`).join(' · ');
+const amountBox: React.CSSProperties = { width: 96, flexShrink: 0, textAlign: 'right', fontFamily: T.mono, fontSize: 12, color: T.tx2 };
+const perUnit = (u: string) => (u === 'Pcs' ? 'pc' : u === 'Meter' ? 'm' : 'head');
+const blank = (r: SubDraft) => !r.name.trim() && !r.qty.trim() && !(r.price ?? '').trim() && !(r.note ?? '').trim();
+/** Number × price of a row as typed; null until both are numbers. */
+const typedAmount = (r: SubDraft) => (Number(r.qty) > 0 && Number(r.price) > 0 ? subAmount({ qty: r.qty, price: r.price }) : null);
+const sum = (xs: (number | null)[]) => Math.round(xs.reduce<number>((t, x) => t + (x ?? 0), 0) * 100) / 100;
 
-export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: {
+export default function SubComponentRows({ sku, rows, onChange, auto }: {
   sku: string;
   rows: SubDraft[];
   onChange: (next: SubDraft[]) => void;
-  /** The job's quantity as typed and its unit: last time's rows are worked out for it. */
-  pieces: string; unit: JobworkQtyUnit;
+  /** A new job: fill last time's names and notes by itself. Off when a saved job is edited. */
+  auto: boolean;
 }) {
   const memory = useEmbroideryMemory(sku, true);
-  const named = rows.some(r => r.name.trim());
-  const last = !named ? memory?.last ?? null : null;
-  const offer = last ? fromLast(last, pieces, unit) : null;
-  // The button takes no tap for a moment after it appears: it pushes the rows below down.
-  const [armed, setArmed] = useState(false);
-  useEffect(() => { if (!last) return; const t = window.setTimeout(() => setArmed(true), 500); return () => { window.clearTimeout(t); setArmed(false); }; }, [last]);
+  // The rows as last filled from an earlier job, and which job that was.
+  const filled = useRef<string | null>(null);
+  const [from, setFrom] = useState<{ jw: number; date: string } | null>(null);
+  const latest = useRef({ rows, onChange }); latest.current = { rows, onChange };
+  useEffect(() => {
+    if (!auto || !memory) return;
+    const { rows: now, onChange: change } = latest.current;
+    if (!now.every(blank) && JSON.stringify(now) !== filled.current) return;
+    const next = memory.last ? namesFromLast(memory.last) : [];
+    filled.current = next.length ? JSON.stringify(next) : null;
+    setFrom(memory.last && next.length ? { jw: memory.last.jw_number, date: memory.last.job_date } : null);
+    if (JSON.stringify(next) !== JSON.stringify(now)) change(next);
+  }, [memory, auto]);
+
   const box = useRef<HTMLDivElement>(null);
   const set = (i: number, p: Partial<SubDraft>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
-  const focusRow = (i: number) => box.current?.querySelectorAll<HTMLInputElement>('.jw-mat-row > input[type="number"]')[i]?.focus();
-  const add = () => { flushSync(() => onChange([...rows, blankSub(rows[rows.length - 1]?.unit)])); focusRow(rows.length); };
-  const onward = (i: number) => { if (i < rows.length - 1) focusRow(i + 1); else if (rows[i].name.trim() && Number(rows[i].qty) > 0) add(); };
+  const focus = (cls: string, i: number) => box.current?.querySelectorAll<HTMLInputElement>(cls)[i]?.focus();
+  const add = () => { flushSync(() => onChange([...rows, blankSub(rows[rows.length - 1]?.unit)])); focus('.jw-sub-row input[aria-label^="Sub-component"]', rows.length); };
+  const onward = (i: number) => { if (i < rows.length - 1) focus('.jw-sub-qty', i + 1); else if (rows[i].name.trim() && typedAmount(rows[i]) != null) add(); };
+  const enter = (e: React.KeyboardEvent<HTMLInputElement>, go: () => void) => { numericKeyDown(e); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
   const names = (memory?.names ?? []).filter(n => !rows.some(r => r.name.trim().toLowerCase() === n.toLowerCase()));
+  const amounts = rows.map(typedAmount);
   return (
     <div ref={box}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
         <label style={{ ...S.fLabel, marginBottom: 0 }}>Sub-components</label>
-        <span style={{ fontSize: 10, color: T.tx3 }}>name · unit · number · note — what is embroidered</span>
+        <span style={{ fontSize: 10, color: T.tx3 }}>name · unit · number · price per unit · note</span>
       </div>
-      {last && offer && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '8px 10px', marginBottom: 8, borderRadius: T.r, border: `1px solid ${T.bd2}`, background: T.glass1 }}>
-          <div style={{ ...note, flex: '1 1 220px', minWidth: 0 }}>
-            Last time on <b style={{ color: T.tx2 }}>JW #{last.jw_number}</b> ({qu(Number(last.pieces), last.qty_unit)}, {shortDate(last.job_date)}): <span style={{ color: T.tx2 }}>{list(last.rows)}</span>
-            {offer.scaled && <div style={{ color: T.ac2 }}>Worked out for {qu(Number(pieces), unit)}: {list(offer.rows)}</div>}
-          </div>
-          <button type="button" className="touch44" onClick={() => onChange(offer.rows)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 32, flexShrink: 0, transition: 'opacity .2s', ...(armed ? {} : { opacity: 0.55, pointerEvents: 'none' }) }}>
-            Use these{offer.scaled ? ` for ${qu(Number(pieces), unit)}` : ''}
-          </button>
+      {from && rows.length > 0 && (
+        <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5, marginBottom: 6 }}>
+          Names and notes from <b style={{ color: T.tx2 }}>JW #{from.jw}</b> ({shortDate(from.date)}) — type the number and price for each, or remove a row not needed.
         </div>
       )}
       {rows.map((r, i) => (<div key={i} style={{ marginBottom: 8 }}>
-        <div className="jw-mat-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 92px 84px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+        <div className="jw-sub-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 88px 80px 96px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
           <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label={`Unit — row ${i + 1}`} style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
             {SUB_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
           </select>
-          <input value={r.qty} onChange={e => set(i, { qty: e.target.value })} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onward(i); } }}
+          <input className="jw-sub-qty" value={r.qty} onChange={e => set(i, { qty: e.target.value })} onKeyDown={e => enter(e, () => focus('.jw-sub-price', i))}
             type="number" min="0" step={subWhole(r.unit) ? '1' : '0.01'} inputMode={subWhole(r.unit) ? 'numeric' : 'decimal'} enterKeyHint="next" placeholder={r.unit === 'Pcs' ? 'pcs' : r.unit === 'Head' ? 'heads' : 'meters'}
             aria-label={`Number — row ${i + 1}`} style={{ ...S.fInput, width: '100%' }} />
+          <input className="jw-sub-price" value={r.price ?? ''} onChange={e => set(i, { price: e.target.value })} onKeyDown={e => enter(e, () => onward(i))}
+            type="number" min="0" step="0.01" inputMode="decimal" enterKeyHint="next" placeholder={`₹ per ${perUnit(r.unit)}`}
+            aria-label={`Price per ${perUnit(r.unit)} — row ${i + 1}`} style={{ ...S.fInput, width: '100%' }} />
           <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remove sub-component" title="Remove"
             style={{ ...S.btnGhost, ...S.btnSm, minHeight: 36, padding: 0, color: T.re }}>&#215;</button>
         </div>
-        <input value={r.note ?? ''} onChange={e => set(i, { note: e.target.value })} maxLength={SUB_NOTE_MAX} placeholder="Note (optional) — e.g. gold zari, front panel only"
-          aria-label={`Note — row ${i + 1}`} style={{ ...S.fInput, width: 'calc(100% - 50px)', fontSize: 12 }} />
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input value={r.note ?? ''} onChange={e => set(i, { note: e.target.value })} maxLength={SUB_NOTE_MAX} placeholder="Note (optional) — e.g. gold zari, front panel only"
+            aria-label={`Note — row ${i + 1}`} style={{ ...S.fInput, flex: 1, minWidth: 0, fontSize: 12 }} />
+          <span aria-label={`Amount — row ${i + 1}`} style={amountBox}>{amounts[i] != null ? inr(amounts[i]) : '—'}</span>
+        </div>
       </div>))}
-      <button type="button" onClick={add} style={dashed}>+ Add sub-component</button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" onClick={add} style={dashed}>+ Add sub-component</button>
+        {rows.length > 0 && (
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: T.tx2 }}>
+            Total{amounts.some(a => a == null) ? ' so far' : ''} <b style={{ fontFamily: T.mono, color: T.tx, fontSize: 14 }}>{inr(sum(amounts))}</b>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-/** The saved rows on the job's page: "Kali — 96 pcs". */
-export function SubList({ rows }: { rows: JobworkSubcomponent[] }) {
-  return (
+/** The saved rows on the job's page: "Kali — 96 pcs", with price, amount and total for those who see money. */
+export function SubList({ rows, money }: { rows: JobworkSubcomponent[]; money: boolean }) {
+  const amounts = rows.map(subAmount);
+  if (!money) return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '6px 16px' }}>
       {rows.map((r, i) => (
         <div key={i} style={{ minWidth: 0, gridColumn: r.note ? '1 / -1' : undefined }}>
@@ -87,6 +114,26 @@ export function SubList({ rows }: { rows: JobworkSubcomponent[] }) {
           {r.note && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.note}</div>}
         </div>
       ))}
+    </div>
+  );
+  return (
+    <div>
+      {rows.map((r, i) => (
+        <div key={i} style={{ padding: '6px 0', borderBottom: `1px solid ${T.bd}` }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, color: T.tx2, minWidth: 0 }}>
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+            <span style={{ fontFamily: T.mono, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}{r.price != null ? ` × ${inr(r.price)}` : ''}</span>
+            <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0, minWidth: 72, textAlign: 'right' }}>{amounts[i] != null ? inr(amounts[i]) : '—'}</b>
+          </div>
+          {r.note && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.note}</div>}
+        </div>
+      ))}
+      {amounts.some(a => a != null) && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, fontSize: 12, color: T.tx2 }}>
+          <span>Total{amounts.some(a => a == null) ? ' (rows with a price)' : ''}</span>
+          <b style={{ fontFamily: T.mono, color: T.tx, fontSize: 14 }}>{inr(sum(amounts))}</b>
+        </div>
+      )}
     </div>
   );
 }
