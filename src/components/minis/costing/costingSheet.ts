@@ -21,7 +21,7 @@ export function costingSheetHtml(p: CostingProduct): string {
   const date = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const compBlock = (c: CostingComponent): string => `
-    <h2>${esc(c.name.trim() || 'Component')}</h2>
+    <h2>${esc(c.name.trim() || 'Component')}${num(c.stitch_rate) > 0 ? ` <span class="stitch">· Stitch rate ${esc(inr(num(c.stitch_rate)))}</span>` : ''}</h2>
     <table>
       <thead><tr><th>Sub component</th><th>Supplier</th><th>Material code</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Cost</th></tr></thead>
       <tbody>
@@ -50,6 +50,7 @@ export function costingSheetHtml(p: CostingProduct): string {
     .meta { color: #555; font-size: 11px; }
     img.product { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; }
     h2 { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+    h2 .stitch { color: #B45309; font-size: 12px; text-transform: none; letter-spacing: 0; }
     table { width: 100%; border-collapse: collapse; }
     th, td { border: 1px solid #ccc; padding: 5px 7px; text-align: left; vertical-align: top; }
     th { background: #f2f2f2; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }

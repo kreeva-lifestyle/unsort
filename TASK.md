@@ -533,6 +533,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      total is not tied to the job's rate per piece or its bill. Say if
      it should be. Prices show to admin and manager on the job page and
      on the "with rate, bill & payments" paper only, like the rate.
+  6. Stitch rate (17 Dec) is typed per component on the costing sheet,
+     as a plain ₹ figure, and only shown for checking. On an embroidery
+     job, a sub-component shows it only when named like a costing
+     component (Blouse, Lehenga); Kali or Sleeve see the list at the top.
+     Say if it should be per 1,000 stitches, or matched another way.
   3. A fabric picked from the "Fabric POs" table is tied to its PO line
      (and to its TP when TPs were entered), so a TP is never given to two
      jobs.

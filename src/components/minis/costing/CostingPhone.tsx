@@ -7,7 +7,7 @@
 import { useState, type MutableRefObject } from 'react';
 import { T, S } from '../../../lib/theme';
 import { useBackClose } from '../../../hooks/useBackClose';
-import { CostingLibrary, componentCost, money, selectedSupplier, subProblems } from './costingModel';
+import { CostingLibrary, componentCost, money, num, selectedSupplier, subProblems } from './costingModel';
 import type { useCostingSheet } from './useCostingSheet';
 import ComponentCard from './ComponentCard';
 import MasterIncludes from './MasterIncludes';
@@ -92,7 +92,7 @@ export default function CostingPhone({ s, saved, library, topSubs, categories, a
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: c.name.trim() ? T.tx : flagged ? T.re : T.tx2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name.trim() || `Component ${i + 1} — tap to name it`}</div>
                   <div style={{ fontSize: 10, color: flagged ? T.re : T.tx3, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {real ? `${real} line${real === 1 ? '' : 's'}` : 'no lines yet'}{sups.length ? ` · ${sups.join(', ')}` : ''}{flagged && incomplete ? ' · needs attention' : ''}
+                    {real ? `${real} line${real === 1 ? '' : 's'}` : 'no lines yet'}{num(c.stitch_rate) > 0 ? ` · stitch ${money(num(c.stitch_rate))}` : ''}{sups.length ? ` · ${sups.join(', ')}` : ''}{flagged && incomplete ? ' · needs attention' : ''}
                   </div>
                 </div>
                 <span style={{ fontFamily: T.mono, fontWeight: 700, fontSize: 14, color: T.ac2, flexShrink: 0 }}>{money(componentCost(c))}</span>

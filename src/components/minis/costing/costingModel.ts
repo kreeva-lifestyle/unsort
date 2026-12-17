@@ -9,7 +9,7 @@
 
 export interface CostingSupplier { name: string; materialCode: string; rate: number | string; selected?: boolean }
 export interface CostingSub { name: string; qty: number | string; unit: string; suppliers: CostingSupplier[] }
-export interface CostingComponent { name: string; subs: CostingSub[] }
+export interface CostingComponent { name: string; subs: CostingSub[]; /** Embroidery stitch rate ₹, optional (owner, 17 Dec 2026): on the PDF and as a reference on embroidery jobs. */ stitch_rate?: number | string }
 /** A file on the sheet (costing_products.attachments); see attachmentsStore.ts. */
 export interface CostingAttachment { path: string; url: string; name: string; type: string; size: number; original_size?: number; uploaded_at: string }
 export interface CostingProduct {

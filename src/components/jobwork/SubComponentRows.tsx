@@ -7,15 +7,18 @@
 // design typed afresh replaces them while they are left as they were; rows the
 // user has changed are never replaced. Names typed on earlier jobs are offered
 // while typing. Enter goes number → price → next row. SubList shows the saved
-// rows on the job's page.
+// rows on the job's page. The costing sheet's stitch rates (owner, 17 Dec 2026)
+// show as a highlighted reference: all of them above the rows, and on a row
+// named like a costing component beside its amount — never typed in for the user.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { T, S } from '../../lib/theme';
+import { T, S, alpha } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import SuggestInput from '../ui/SuggestInput';
 import { inr, qty, shortDate, unitShort } from './jobworkModel';
 import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, namesFromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
 import { subAmount } from './jobworkImageSubs';
+import { stitchFor, type RateHint } from './jobworkCosting';
 import type { JobworkSubcomponent } from '../../types/database';
 
 const dashed: React.CSSProperties = { ...S.btnGhost, ...S.btnSm, minHeight: 32, borderStyle: 'dashed' };
@@ -26,12 +29,14 @@ const blank = (r: SubDraft) => !r.name.trim() && !r.qty.trim() && !(r.price ?? '
 const typedAmount = (r: SubDraft) => (Number(r.qty) > 0 && Number(r.price) > 0 ? subAmount({ qty: r.qty, price: r.price }) : null);
 const sum = (xs: (number | null)[]) => Math.round(xs.reduce<number>((t, x) => t + (x ?? 0), 0) * 100) / 100;
 
-export default function SubComponentRows({ sku, rows, onChange, auto }: {
+export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: {
   sku: string;
   rows: SubDraft[];
   onChange: (next: SubDraft[]) => void;
   /** A new job: fill last time's names and notes by itself. Off when a saved job is edited. */
   auto: boolean;
+  /** The SKU's costing sheet stitch rates, shown for checking only. */
+  stitch: RateHint[];
 }) {
   const memory = useEmbroideryMemory(sku, true);
   // The rows as last filled from an earlier job, and which job that was.
@@ -67,7 +72,13 @@ export default function SubComponentRows({ sku, rows, onChange, auto }: {
           Names and notes from <b style={{ color: T.tx2 }}>JW #{from.jw}</b> ({shortDate(from.date)}) — type the number and price for each, or remove a row not needed.
         </div>
       )}
-      {rows.map((r, i) => (<div key={i} style={{ marginBottom: 8 }}>
+      {stitch.length > 0 && (
+        <div role="note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px', padding: '8px 10px', marginBottom: 8, borderRadius: T.r, background: alpha(T.yl, 0.08), border: `1px solid ${alpha(T.yl, 0.3)}`, fontSize: 12, color: T.tx2 }}>
+          <span style={{ fontSize: 10, fontWeight: 700, color: T.yl, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Stitch rate · costing sheet</span>
+          {stitch.map(s => <span key={s.label}>{s.label} <b style={{ fontFamily: T.mono, color: T.tx }}>{inr(s.rate)}</b></span>)}
+        </div>
+      )}
+      {rows.map((r, i) => { const ref = stitchFor(stitch, r.name), same = !!ref && Number(r.price) === ref.rate; return (<div key={i} style={{ marginBottom: 8 }}>
         <div className="jw-sub-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 88px 80px 96px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
           <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label={`Unit — row ${i + 1}`} style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
@@ -85,9 +96,10 @@ export default function SubComponentRows({ sku, rows, onChange, auto }: {
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <input value={r.note ?? ''} onChange={e => set(i, { note: e.target.value })} maxLength={SUB_NOTE_MAX} placeholder="Note (optional) — e.g. gold zari, front panel only"
             aria-label={`Note — row ${i + 1}`} style={{ ...S.fInput, flex: 1, minWidth: 0, fontSize: 12 }} />
+          {ref && <span title={`Stitch rate of ${ref.label} on the costing sheet`} style={{ flexShrink: 0, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontFamily: T.mono, whiteSpace: 'nowrap', color: same ? T.gr : T.yl, background: alpha(same ? T.gr : T.yl, 0.1), border: `1px solid ${alpha(same ? T.gr : T.yl, 0.35)}` }}>{same ? '✓ ' : ''}costing {inr(ref.rate)}</span>}
           <span aria-label={`Amount — row ${i + 1}`} style={amountBox}>{amounts[i] != null ? inr(amounts[i]) : '—'}</span>
         </div>
-      </div>))}
+      </div>); })}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" onClick={add} style={dashed}>+ Add sub-component</button>
         {rows.length > 0 && (

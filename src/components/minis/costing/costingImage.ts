@@ -87,6 +87,7 @@ function draw(ctx: CanvasRenderingContext2D, p: CostingProduct, imgs: LoadedImag
   const compBlock = (c: CostingComponent) => {
     y += 30;
     text((c.name.trim() || 'Component').toUpperCase(), PAD, y, `700 13px ${SANS}`, '#111827');
+    if (num(c.stitch_rate) > 0) text(`STITCH RATE ${inr(num(c.stitch_rate))}`, R, y, `700 11px ${SANS}`, '#B45309', 'right');
     y += 10;
     rect(PAD, y, R - PAD, 24, '#F3F4F6');
     const hf = `600 10px ${SANS}`;
