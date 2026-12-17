@@ -548,6 +548,15 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   changing its save makes the database ask you to approve. It is done
   in the same visit as the leftovers below. Until then, enter TPs by
   receiving each order on its own.
+- **Myntra File Convertor (17 Dec): two things to confirm.**
+  1. order_line_id, sku_code and return_id are empty in PG FORWARD and
+     PG REVERSE: Myntra's new file does not have them. Say if you need
+     them; they would have to come from another Myntra report.
+  2. seller_product_amount is the invoice value (taxable + GST). Your
+     note said postpaid + prepaid; that is a paisa off your old June
+     files on 220 orders (2956 against 2955.99). The invoice value
+     matches every order. Say if you want postpaid + prepaid instead.
+
 - **Cash Challan Bulk Pay: an amount larger than the ticked bills —
   later (owner said not now, 17 Dec).** It can still be saved: the app
   warns "₹30 more than expected", but only what the ticked bills need is

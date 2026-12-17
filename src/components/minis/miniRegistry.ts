@@ -3,7 +3,7 @@
 // tool no longer grows that file. Array order is the on-screen order.
 // Ids are internal keys (saved dashboard shortcuts use them): 'ratecard' is
 // Vendor Studio, kept so pinned shortcuts keep working after the rename.
-export type MiniView = 'home' | 'utsav' | 'cbazaar' | 'odette' | 'indya' | 'address' | 'trackly' | 'return_labels' | 'ratecard' | 'dropbox_links' | 'forward_dropbox' | 'master_assistant' | 'client_finder' | 'dropbox_upload' | 'costing' | 'otp' | 'pricing' | 'size_summariser' | 'attendance' | 'stitch';
+export type MiniView = 'home' | 'utsav' | 'cbazaar' | 'odette' | 'indya' | 'address' | 'trackly' | 'return_labels' | 'ratecard' | 'dropbox_links' | 'forward_dropbox' | 'master_assistant' | 'client_finder' | 'dropbox_upload' | 'costing' | 'otp' | 'pricing' | 'size_summariser' | 'attendance' | 'stitch' | 'myntra';
 
 /** Breadcrumb text per view; null hides the crumb. Record<> so a new view
  *  without a label is a compile error. */
@@ -12,7 +12,7 @@ export const MINI_LABELS: Record<MiniView, string | null> = {
   trackly: 'Trackly', return_labels: 'Product QC Labels', ratecard: 'Vendor Studio', dropbox_links: 'Dropbox Link Generator',
   forward_dropbox: 'Forward → Dropbox', master_assistant: 'Master Assistant', client_finder: 'Client Finder',
   dropbox_upload: 'Dropbox Uploader', costing: 'Product Costing', otp: 'OTP Inbox', pricing: 'Price Projector',
-  size_summariser: 'Size Summariser', attendance: 'Attendance', stitch: 'Stitch Calculator',
+  size_summariser: 'Size Summariser', attendance: 'Attendance', stitch: 'Stitch Calculator', myntra: 'Myntra File Convertor',
 };
 
 /** Tools that also need their own module permission (Settings → module access)
@@ -25,6 +25,7 @@ export const MINI_TILES: { id: MiniView; title: string; desc: string }[] = [
   { id: 'cbazaar', title: 'Cbazaar Import', desc: 'Import Cbazaar vendor Excel, generate ARYA SKU column, export as CSV' },
   { id: 'odette', title: 'Odette Import', desc: 'Aggregate SKU quantities across multiple vendor sheets' },
   { id: 'indya', title: 'Indya Import', desc: 'Fill Indya’s product master with stock from your vendor sheets — same flow as Odette, the file goes back exactly as it came' },
+  { id: 'myntra', title: 'Myntra File Convertor', desc: 'Upload Myntra’s new settlement file — download PG FORWARD and PG REVERSE in the old format, one sheet each' },
   { id: 'address', title: 'LabelMaker', desc: 'Save addresses, print 4x6 inch courier label stickers; print a Mirraw label PDF on one' },
   { id: 'trackly', title: 'Trackly', desc: 'Shorten URLs and track clicks — device, browser, location, timing analytics' },
   { id: 'return_labels', title: 'Product QC Labels', desc: 'Print QC assured & return stickers — same size as brand tag labels' },
