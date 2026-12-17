@@ -48,7 +48,7 @@ export interface Memory { last: LastEmbroidery | null; names: string[] }
 export const namesFromLast = (last: LastEmbroidery): SubDraft[] => last.rows.map(r => ({ ...blankSub(), name: r.name, note: r.note ?? '' }));
 
 /** One read per design while the form is open (after a pause in the typing). */
-function useLookup<T>(sku: string, on: boolean, read: (sku: string) => Promise<T | null>): T | null {
+export function useLookup<T>(sku: string, on: boolean, read: (sku: string) => Promise<T | null>): T | null {
   const key = on ? sku.trim().toUpperCase() : '';
   const [got, setGot] = useState<{ key: string; v: T } | null>(null);
   useEffect(() => {
