@@ -6,8 +6,9 @@
 // see what any person sees. Everything shown comes from flow_floor_load(); the
 // picture refreshes when the phone comes back to the front, and after every
 // entry.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { T } from '../../../lib/theme';
+import { retryImport } from '../../../lib/retryImport';
 import { friendlyError } from '../../../lib/friendlyError';
 import { useActiveRefetch } from '../../../hooks/useActiveRefetch';
 import { floorLoad, floorPeople, floorRefusal, floorVia, type FloorData, type FloorWho } from './floorApi';
@@ -15,10 +16,11 @@ import { floorSaid, langOf, type Lang } from './floorWords';
 import { Bar, Box, FONT, Ghost, Page } from './floorUi';
 import FloorStart from './FloorStart';
 
-const TailorScreens = lazy(() => import('./TailorScreens'));
-const CutScreens = lazy(() => import('./CutScreens'));
-const QcScreens = lazy(() => import('./QcScreens'));
-const StockScreens = lazy(() => import('./StockScreens'));
+// Floor phones stay open all day through deploys: a screen whose file a deploy renamed heals itself.
+const TailorScreens = retryImport(() => import('./TailorScreens'));
+const CutScreens = retryImport(() => import('./CutScreens'));
+const QcScreens = retryImport(() => import('./QcScreens'));
+const StockScreens = retryImport(() => import('./StockScreens'));
 
 /** What every person's screens get: the picture, a way to act, and the way out. */
 export interface Ctx {

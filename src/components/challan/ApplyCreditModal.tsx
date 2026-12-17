@@ -1,9 +1,11 @@
 // Apply a return's credit against a same-customer outstanding sales challan
 // (no cash moves). Opens from EITHER side: a return with unused credit picks
 // an outstanding challan; an unpaid/partial challan picks a return. The
-// apply_return_credit RPC records both ledger legs atomically (same day, so
-// they net to zero inside the cash-handover period) and enforces the
-// same-customer / over-application / double-spend guards server-side.
+// apply_return_credit RPC records both ledger legs atomically (same day;
+// Return Credit rows are adjustments no cash handover counts) and enforces the
+// same-customer / over-application / double-spend guards server-side. Since
+// 17 Dec it no longer refuses by dates; only a challan already counted in a
+// confirmed or pending handover is refused, in plain words.
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';

@@ -13,11 +13,12 @@
 // for"; the same cloth for two components is ONE line for both
 // (raiseLines.ts — owner, 8 Dec 2026). A tap on the dark area outside does
 // not close this sheet (the buffers typed would be lost) — owner, 27 Nov 2026.
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../../lib/supabase';
 import { T, S } from '../../../lib/theme';
 import { friendlyError } from '../../../lib/friendlyError';
+import { retryImport } from '../../../lib/retryImport';
 import { useModalLock } from '../../../hooks/useModalLock';
 import { useBackClose } from '../../../hooks/useBackClose';
 import { CostingProduct, purchasePlan, money, num } from './costingModel';
@@ -27,7 +28,7 @@ import { raiseLines, vendorPicks } from './raiseLines';
 import type { POPrefill } from '../../purchaseorders/POForm';
 import VendorSwitch from './VendorSwitch';
 
-const POForm = lazy(() => import('../../purchaseorders/POForm'));
+const POForm = retryImport(() => import('../../purchaseorders/POForm'));
 
 type Vendor = { id: string; name: string; phone: string };
 const FABRIC_UNITS = new Set(['Meter', 'Yard']);

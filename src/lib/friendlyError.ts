@@ -29,10 +29,10 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   if (l.includes('only an admin or manager can set a phone number and pin')) return 'Only an admin or manager can set a phone number and PIN.';
   if (code === '23505' || l.includes('duplicate key')) return 'A record with these details already exists.';
   if (code === '23503' || l.includes('foreign key')) return 'Cannot complete — this item is still referenced elsewhere.';
-  // apply_return_credit's guidance messages are already human and DATED
-  // ("Apply this credit on or after 09 Aug 2026") — show them verbatim, and
-  // before the length fallback below can swallow them.
-  if (l.includes('apply this credit on or after') || l.includes('unless that handover is reopened')) return msg;
+  // apply_return_credit's refusals for a challan counted in a cash handover
+  // are already human ("… unless that handover is reopened by an admin") —
+  // show them verbatim, before the length fallback below can swallow them.
+  if (l.includes('unless that handover is reopened')) return msg;
   // The generic challan-lock trigger fires from OTHER paths too (edit/delete
   // forms) with terse text — translate it into what the user can actually do.
   if (l.includes('counted inside a confirmed or pending cash handover')) {

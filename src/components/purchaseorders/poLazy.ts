@@ -2,8 +2,9 @@
 // someone opens the page for, so the form, detail, receive, challan, print, pendency
 // and contacts code is fetched when first needed — and quietly in the
 // background once the list is on screen (prefetchPoParts), so a tap is
-// still instant. Render each inside <Suspense>.
-import { lazy } from 'react';
+// still instant. Render each inside <Suspense>. Through retryImport, so a part
+// a deploy renamed under an open tab heals itself.
+import { retryImport } from '../../lib/retryImport';
 
 const load = {
   form: () => import('./POForm'),
@@ -14,13 +15,13 @@ const load = {
   pendency: () => import('./PendencyReport'),
   contacts: () => import('../contacts/Contacts'),
 };
-export const POForm = lazy(load.form);
-export const PODetail = lazy(load.detail);
-export const POReceive = lazy(load.receive);
-export const POReceiveChallan = lazy(load.challan);
-export const POPrintOverlay = lazy(load.print);
-export const PendencyReport = lazy(load.pendency);
-export const Contacts = lazy(load.contacts);
+export const POForm = retryImport(load.form);
+export const PODetail = retryImport(load.detail);
+export const POReceive = retryImport(load.receive);
+export const POReceiveChallan = retryImport(load.challan);
+export const POPrintOverlay = retryImport(load.print);
+export const PendencyReport = retryImport(load.pendency);
+export const Contacts = retryImport(load.contacts);
 
 let started = false;
 /** Fetch every part's code once; a failure only means it loads on first use. */
