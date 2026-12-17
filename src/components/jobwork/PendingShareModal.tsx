@@ -1,8 +1,9 @@
 // Share everything still pending with one jobworker, straight from the
 // list: every jobworker with open jobs, how many pieces and jobs are still
-// out (and what is owed, for admin/manager), and a Share button that sends
-// the jobworker statement — all open jobs, pieces pending, material with
-// them and the dated last movement.
+// out (and what is owed, for admin/manager), and a Share button that opens
+// the jobworker statement full screen first (JobSharePreview: Close · Print ·
+// Share) — all open jobs, pieces pending, material with them and the dated
+// last movement.
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
@@ -11,7 +12,8 @@ import { useModalLock } from '../../hooks/useModalLock';
 import { useBackClose } from '../../hooks/useBackClose';
 import Toggle from '../ui/Toggle';
 import { openByVendor, type VendorPending } from './jobworkApi';
-import { shareVendor } from './jobworkShare';
+import { vendorImage, type ShareImage } from './jobworkShare';
+import JobSharePreview from './JobSharePreview';
 import { inr, mixedQty } from './jobworkModel';
 
 export default function PendingShareModal({ boss, onClose, addToast }: {
@@ -24,6 +26,7 @@ export default function PendingShareModal({ boss, onClose, addToast }: {
   const [rows, setRows] = useState<VendorPending[] | null>(null);
   const [money, setMoney] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ShareImage | null>(null);
   useEffect(() => {
     openByVendor().then(({ rows: r, error }) => {
       if (error) { addToast(friendlyError(error), 'error'); setRows([]); return; }
@@ -34,10 +37,11 @@ export default function PendingShareModal({ boss, onClose, addToast }: {
   const share = async (v: string) => {
     if (busy) return;
     setBusy(v);
-    await shareVendor(v, boss && money, addToast);
-    setBusy(null);
+    try { setPreview(await vendorImage(v, boss && money)); }
+    catch (e) { addToast(friendlyError(e, 'Could not build the statement image'), 'error'); }
+    finally { setBusy(null); }
   };
-  return createPortal(
+  return createPortal(<>
     <div style={S.modalOverlay} onClick={onClose}>
       <div className="modal-inner" style={{ ...S.modalBox, width: 460 }} onClick={e => e.stopPropagation()}>
         <div style={S.modalHead}>
@@ -68,13 +72,16 @@ export default function PendingShareModal({ boss, onClose, addToast }: {
                 </div>
                 <button type="button" onClick={() => share(r.vendor)}
                   style={{ ...S.btnGhost, minHeight: 44, minWidth: 92, pointerEvents: busy ? 'none' : 'auto', opacity: busy && busy !== r.vendor ? 0.5 : 1 }}>
-                  {busy === r.vendor ? 'Sharing…' : 'Share'}
+                  {busy === r.vendor ? 'Preparing…' : 'Share'}
                 </button>
               </div>
             ))}
         </div>
       </div>
-    </div>,
+    </div>
+    {/* Outside the overlay above, so no tap in the preview can close this window. */}
+    {preview && <JobSharePreview img={preview} onClose={() => setPreview(null)} addToast={addToast} />}
+  </>,
     document.body,
   );
 }
