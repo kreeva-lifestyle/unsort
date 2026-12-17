@@ -7,14 +7,14 @@ import { supabase } from '../../lib/supabase';
 import { logSwallowed } from '../../lib/errorLogger';
 
 export type PieceStatus = 'unsorted' | 'damaged' | 'completed';
-export interface StockPiece { status: PieceStatus; size: string; damage: string | null; missing: string[]; damaged: string[] }
+export interface StockPiece { status: PieceStatus; size: string; missing: string[]; damaged: string[] }
 export interface StockSpare { part: string; size: string; qty: number }
 export interface SkuStock { pieces: StockPiece[]; spares: StockSpare[]; parts: string[]; failed: boolean }
 /** One part of the design: how many open pieces lack it (missing or damaged) and how many spares there are. */
 export interface PartLine { part: string; need: number; damaged: number; needSizes: string; spare: number; spareSizes: string }
 
 type CompRow = { status: string | null; components: { name: string | null; component_code: string | null } | null };
-type ItemRow = { status: string | null; size: string | null; damage_type: string | null; item_components: CompRow[] | null };
+type ItemRow = { status: string | null; size: string | null; item_components: CompRow[] | null };
 type SpareRow = { component_name: string | null; size: string | null; quantity: number | null };
 
 const like = (s: string) => s.replace(/[\\%_]/g, c => `\\${c}`);
@@ -24,7 +24,7 @@ const names = (comps: CompRow[], status: string) => comps.filter(c => c.status =
 
 export async function readStock(sku: string): Promise<SkuStock> {
   const [items, extras] = await Promise.all([
-    supabase.from('inventory_items').select('status, size, damage_type, item_components(status, components(name, component_code))').ilike('serial_number', like(sku)).limit(300),
+    supabase.from('inventory_items').select('status, size, item_components(status, components(name, component_code))').ilike('serial_number', like(sku)).limit(300),
     supabase.from('inventory_extras').select('component_name, size, quantity').ilike('sku', like(sku)).gt('quantity', 0).limit(200),
   ]);
   if (items.error) logSwallowed('jobwork: inventory of a design', items.error);
@@ -34,7 +34,7 @@ export async function readStock(sku: string): Promise<SkuStock> {
     const comps = r.item_components ?? [];
     comps.forEach(c => { const n = word(c.components?.name); if (n && ![...order.keys()].some(k => same(k, n))) order.set(n, word(c.components?.component_code)); });
     const status: PieceStatus = r.status === 'damaged' ? 'damaged' : r.status === 'unsorted' ? 'unsorted' : 'completed';
-    return { status, size: word(r.size) || '—', damage: word(r.damage_type) || null, missing: names(comps, 'missing'), damaged: names(comps, 'damaged') };
+    return { status, size: word(r.size) || '—', missing: names(comps, 'missing'), damaged: names(comps, 'damaged') };
   });
   const spares = ((extras.data ?? []) as SpareRow[]).map(e => ({ part: word(e.component_name), size: word(e.size) || '—', qty: Number(e.quantity) || 0 })).filter(s => s.part && s.qty > 0);
   const parts = [...order.entries()].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true })).map(([n]) => n);

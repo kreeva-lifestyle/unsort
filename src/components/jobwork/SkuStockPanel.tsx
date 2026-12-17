@@ -1,7 +1,9 @@
 // Embroidery job form: the design's pieces in Inventory and its Spare Parts, part by part — what the
 // pieces waiting to be completed are missing, against what is spare (owner, 17 Dec 2026: "show
 // inventory details and spare part details … see whats missing and what extra we have"). Read-only.
-// Sizes are shown beside the counts, so whether a spare fits stays the user's call.
+// Combined only (owner, 17 Dec: "Show combine data and not individual"): totals per status and per
+// part, no list of single pieces. Sizes are shown beside the counts, so whether a spare fits stays the
+// user's call.
 import type { ReactNode } from 'react';
 import { T, S } from '../../lib/theme';
 import { useLookup } from './jobworkEmbroidery';
@@ -9,7 +11,6 @@ import { readStock, partLines, type PartLine, type StockPiece } from './jobworkS
 
 const STATUS: { id: StockPiece['status']; label: string; color: string }[] = [
   { id: 'unsorted', label: 'Unsorted', color: T.yl }, { id: 'damaged', label: 'Damaged', color: T.re }, { id: 'completed', label: 'Completed', color: T.gr }];
-const MAX_PIECES = 8;
 const th: React.CSSProperties = { ...S.thStyle, padding: '8px 10px', textAlign: 'left' };
 const td: React.CSSProperties = { padding: '8px 10px', fontSize: 12, color: T.tx2, verticalAlign: 'top', borderTop: `1px solid ${T.bd}` };
 const small: React.CSSProperties = { fontSize: 11, color: T.tx3, marginTop: 2 };
@@ -22,10 +23,6 @@ function balance(l: PartLine): { text: string; color: string } {
   if (l.spare < l.need) return { text: `${l.need - l.spare} short`, color: T.yl };
   return { text: l.spare > l.need ? `✓ covered · +${l.spare - l.need} extra` : '✓ covered', color: T.gr };
 }
-
-/** "S — missing Blouse, Dupatta" · "M — damaged piece (Stain); Lehenga damaged" */
-const pieceText = (p: StockPiece) => `${p.size} — ${[p.status === 'damaged' ? `damaged piece${p.damage ? ` (${p.damage})` : ''}` : '',
-  p.missing.length ? `missing ${p.missing.join(', ')}` : '', p.damaged.length ? `${p.damaged.join(', ')} damaged` : ''].filter(Boolean).join('; ') || 'nothing missing'}`;
 
 export default function SkuStockPanel({ sku }: { sku: string }) {
   const key = sku.trim().toUpperCase();
@@ -40,9 +37,6 @@ export default function SkuStockPanel({ sku }: { sku: string }) {
   );
   if (!stock) return <div>{head()}<div style={{ fontSize: 11, color: T.tx3 }}>Checking Inventory and Spare Parts…</div></div>;
   const lines = partLines(stock);
-  const open = stock.pieces.filter(p => p.status !== 'completed');
-  // Alike pieces once, with how many: "Semi-Stitched — missing Blouse ×2".
-  const waiting = [...open.reduce((m, p) => m.set(pieceText(p), (m.get(pieceText(p)) ?? 0) + 1), new Map<string, number>())].map(([t, n]) => (n > 1 ? `${t} ×${n}` : t));
   const counts = STATUS.map(s => ({ ...s, n: stock.pieces.filter(p => p.status === s.id).length })).filter(s => s.n > 0);
   return (
     <div>
@@ -76,12 +70,6 @@ export default function SkuStockPanel({ sku }: { sku: string }) {
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
-          {open.length > 0 && (
-            <div style={{ ...small, marginTop: 6, lineHeight: 1.6 }}>
-              <span style={{ color: T.tx2 }}>Pieces waiting:</span> {waiting.slice(0, MAX_PIECES).join(' · ')}
-              {waiting.length > MAX_PIECES && ` · +${waiting.length - MAX_PIECES} more`}
             </div>
           )}
         </>
