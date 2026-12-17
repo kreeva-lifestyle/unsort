@@ -523,7 +523,8 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 - **Jobwork: embroidery and challan number (16 Dec). Say if any of this
   should change.**
   1. Sub-components show when the type of job is Embroidery. Units are
-     Pcs or Meter only. Say if another unit is needed.
+     Pcs, Meter or Head; Head takes whole numbers like Pcs. Say if a
+     head can be a part (like 2.5).
   2. The next embroidery job of a design offers last time's rows for one
      tap, worked out for this job's pieces (rounded up). Nothing fills
      by itself.

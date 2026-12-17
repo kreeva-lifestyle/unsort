@@ -10,7 +10,7 @@ import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import SuggestInput from '../ui/SuggestInput';
 import { qty, qu, shortDate, unitShort } from './jobworkModel';
-import { SUB_NOTE_MAX, SUB_UNITS, blankSub, fromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
+import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, fromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
 import type { JobworkQtyUnit, JobworkSubcomponent } from '../../types/database';
 
 const dashed: React.CSSProperties = { ...S.btnGhost, ...S.btnSm, minHeight: 32, borderStyle: 'dashed' };
@@ -61,7 +61,7 @@ export default function SubComponentRows({ sku, rows, onChange, pieces, unit }: 
             {SUB_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
           </select>
           <input value={r.qty} onChange={e => set(i, { qty: e.target.value })} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onward(i); } }}
-            type="number" min="0" step={r.unit === 'Pcs' ? '1' : '0.01'} inputMode={r.unit === 'Pcs' ? 'numeric' : 'decimal'} enterKeyHint="next" placeholder={r.unit === 'Pcs' ? 'pcs' : 'meters'}
+            type="number" min="0" step={subWhole(r.unit) ? '1' : '0.01'} inputMode={subWhole(r.unit) ? 'numeric' : 'decimal'} enterKeyHint="next" placeholder={r.unit === 'Pcs' ? 'pcs' : r.unit === 'Head' ? 'heads' : 'meters'}
             aria-label={`Number — row ${i + 1}`} style={{ ...S.fInput, width: '100%' }} />
           <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remove sub-component" title="Remove"
             style={{ ...S.btnGhost, ...S.btnSm, minHeight: 36, padding: 0, color: T.re }}>&#215;</button>
