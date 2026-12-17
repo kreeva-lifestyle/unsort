@@ -3,7 +3,7 @@
 // (2026-11-15), so a new simple tool is one line here, not a line there.
 import type { ReactNode } from 'react';
 import type { MiniView } from './miniRegistry';
-import { AddressPrinter, ReturnLabels, DropboxLinkGenerator, ForwardDropbox, OtpInbox, ProductCosting, DropboxUploader, ClientFinder, VendorStudio, SizeSummariser, Attendance, StitchCalculator } from './miniLazy';
+import { AddressPrinter, ReturnLabels, DropboxLinkGenerator, ForwardDropbox, OtpInbox, ProductCosting, DropboxUploader, ClientFinder, VendorStudio, SizeSummariser, Attendance, StitchCalculator, MyntraConvertor } from './miniLazy';
 
 type AddToast = (m: string, t?: string) => void;
 
@@ -14,7 +14,7 @@ export function simpleMinis(addToast: AddToast, goHome: () => void, attendance: 
     dropbox_links: <DropboxLinkGenerator addToast={addToast} />, forward_dropbox: <ForwardDropbox addToast={addToast} onBack={goHome} />,
     otp: <OtpInbox addToast={addToast} />, costing: <ProductCosting addToast={addToast} />, dropbox_upload: <DropboxUploader addToast={addToast} />,
     client_finder: <ClientFinder addToast={addToast} />, ratecard: <VendorStudio addToast={addToast} />, size_summariser: <SizeSummariser addToast={addToast} />,
-    stitch: <StitchCalculator />,
+    stitch: <StitchCalculator />, myntra: <MyntraConvertor addToast={addToast} />,
     ...(attendance ? { attendance: <Attendance /> } : {}),
   };
 }
