@@ -182,7 +182,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
               <span style={{ fontSize: 10, color: T.tx3 }}>unit · quantity — a row for each TP</span>
               {missing.length > 0 && (edit || mats.some(m => m.name.trim())) && <button type="button" className="jw-add" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
             </div>
-            {emb && !prefill && <SkuFabricTable sku={d.sku} mats={mats} onMats={setMats} />}
+            {emb && !prefill && <SkuFabricTable sku={d.sku} mats={mats} onMats={setMats} saved={edit?.materials} jw={j?.jw_number} />}
             <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           </div>
           {field('Notes', false, <textarea value={d.notes} onChange={e => patch({ notes: e.target.value })} rows={2} placeholder="Design, colour, special instructions…"
