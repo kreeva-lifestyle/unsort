@@ -71,8 +71,8 @@ export default function MaterialRows({ rows, onChange, suggestions, locked, piec
         </div>
       ); })}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 8px' }}>
-        {last?.name.trim() && <button type="button" onClick={another} style={dashed}>{fabric ? '+ Another TP' : '+ Same again'}</button>}
-        <button type="button" onClick={() => onChange([...rows, { name: '', unit: 'Meter', per_piece: '', qty: '' }])} style={dashed}>+ Add material</button>
+        {last?.name.trim() && <button type="button" className="jw-add" onClick={another} style={dashed}>{fabric ? '+ Another TP' : '+ Same again'}</button>}
+        <button type="button" className="jw-add" onClick={() => onChange([...rows, { name: '', unit: 'Meter', per_piece: '', qty: '' }])} style={dashed}>+ Add material</button>
         {total && (
           <span style={{ marginLeft: 'auto', fontSize: 12, color: T.tx3 }}>
             Total{filled.length > 1 ? ` of ${filled.length} rows` : ''} <b style={{ fontFamily: T.mono, fontSize: 14, fontWeight: 700, color: T.tx, marginLeft: 6 }}>{total}</b>

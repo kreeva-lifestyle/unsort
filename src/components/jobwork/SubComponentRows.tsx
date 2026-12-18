@@ -78,7 +78,7 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
           {stitch.map(s => <span key={s.label}>{s.label} <b style={{ fontFamily: T.mono, color: T.tx }}>{inr(s.rate)}</b></span>)}
         </div>
       )}
-      {rows.map((r, i) => { const ref = stitchFor(stitch, r.name), same = !!ref && Number(r.price) === ref.rate; return (<div key={i} style={{ marginBottom: 8 }}>
+      {rows.map((r, i) => { const ref = stitchFor(stitch, r.name), same = !!ref && Number(r.price) === ref.rate; return (<div key={i} className="jw-sub-card" style={{ marginBottom: 8 }}>
         <div className="jw-sub-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 88px 80px 96px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
           <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label={`Unit — row ${i + 1}`} style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
@@ -101,7 +101,7 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
         </div>
       </div>); })}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" onClick={add} style={dashed}>+ Add sub-component</button>
+        <button type="button" className="jw-add" onClick={add} style={dashed}>+ Add sub-component</button>
         {rows.length > 0 && (
           <span style={{ marginLeft: 'auto', fontSize: 12, color: T.tx2 }}>
             Total{amounts.some(a => a == null) ? ' so far' : ''} <b style={{ fontFamily: T.mono, color: T.tx, fontSize: 14 }}>{inr(sum(amounts))}</b>

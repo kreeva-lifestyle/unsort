@@ -17,8 +17,8 @@ export default function JobCard({ job, showMoney, onOpen }: { job: JobworkSummar
       <SkuThumb sku={job.sku} size={56} />
       <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-        <span style={{ fontFamily: T.mono, fontSize: 14, fontWeight: 700, color: T.tx }}>{job.sku}</span>
-        <span style={{ fontFamily: T.mono, fontSize: 10, color: T.tx3 }}>JW #{job.jw_number}</span>
+        <span style={{ fontFamily: T.mono, fontSize: 14, fontWeight: 700, color: T.tx, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.sku}</span>
+        <span style={{ fontFamily: T.mono, fontSize: 10, color: T.tx3, whiteSpace: 'nowrap', flexShrink: 0 }}>JW #{job.jw_number}</span>
         <UrgentPill row={job} />
         <span style={{ marginLeft: 'auto' }}><StateDot label={ws.label} t={ws.tone} /></span>
       </div>
