@@ -5,6 +5,7 @@
 // server-side); the job's own guard refuses it once closed.
 import { T } from '../../lib/theme';
 import { timeline, linesText, shortDate, fmtWhen, inr, qty, qu, PAY_MODE_LABELS, type JobDetail, type TimelineRow } from './jobworkModel';
+import { subsText } from './jobworkSubsBack';
 
 export default function JobTimeline({ detail, names, canFix, onDelete }: {
   detail: JobDetail;
@@ -30,9 +31,9 @@ export default function JobTimeline({ detail, names, canFix, onDelete }: {
             title = e.pcs_rework ? `Sent back ${qu(e.pcs_rework, u)} for rework` : mats ? 'Sent out' : 'Handed over to jobworker';
             sub = [mats, e.note].filter(Boolean).join(' · ');
           } else {
-            const parts = [e.pcs_ok ? `${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : ''].filter(Boolean);
-            title = parts.length ? `Received ${parts.join(', ')}` : 'Material returned';
-            sub = [e.challan_no && `Challan ${e.challan_no}`, mats && (parts.length ? `returned ${mats}` : mats), e.note].filter(Boolean).join(' · ');
+            const parts = [e.pcs_ok ? `${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : ''].filter(Boolean), subs = subsText(e.subs);
+            title = parts.length ? `Received ${parts.join(', ')}` : subs ? 'Sub-components received' : 'Material returned';
+            sub = [e.challan_no && `Challan ${e.challan_no}`, subs, mats && (parts.length || subs ? `returned ${mats}` : mats), e.note].filter(Boolean).join(' · ');
           }
         }
         const by = r.kind === 'pay' ? r.pay.created_by : r.entry.created_by;

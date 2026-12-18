@@ -21,6 +21,7 @@ import { loadJob, loadJobActivity, costingImage, deleteEntry, deletePayment, set
 import { jobImage, vendorImage, type ShareImage } from './jobworkShare';
 import JobSharePreview from './JobSharePreview';
 import { SubList } from './SubComponentRows';
+import { subsBack } from './jobworkSubsBack';
 import { materialBalances, rejectedHeld, inr, per, type JobDetail, type TimelineRow, type JobActivityRow } from './jobworkModel';
 import UrgentSheet from '../ui/UrgentSheet';
 
@@ -125,7 +126,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
           <div style={{ ...card, marginTop: 0 }}><JobHeader job={job} photo={photo} money={boss} /></div>
           {actions('jw-actions jw-actions-inline')}
           {job.close_reason && <div style={{ ...S.warningBox, marginTop: 12 }}>{job.status === 'cancelled' ? 'Cancelled' : 'Closed'}: {job.close_reason}</div>}
-          {d.subcomponents.length > 0 && <div style={card}>{title('Sub-components')}<SubList rows={d.subcomponents} money={boss} /></div>}
+          {d.subcomponents.length > 0 && <div style={card}>{title('Sub-components')}<SubList rows={d.subcomponents} money={boss} back={subsBack(d.entries)} /></div>}
           <div style={card}>{title('Material')}<JobBalance rows={materialBalances(d, job.pcs_ok, job.pieces)} per={per(job.qty_unit)} /></div>
           <div style={card}>{title('What moved, and when')}<JobTimeline detail={d} names={names} canFix={boss} onDelete={removeRow} /></div>
           {job.notes && <div style={card}>{title('Notes')}<div style={{ fontSize: 12, color: T.tx2, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{job.notes}</div></div>}

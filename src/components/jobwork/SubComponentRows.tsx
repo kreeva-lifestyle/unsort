@@ -20,6 +20,7 @@ import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, namesFromLast, useEmbroide
 import { subAmount } from './jobworkImageSubs';
 import { stitchFor, type RateHint } from './jobworkCosting';
 import type { JobworkSubcomponent } from '../../types/database';
+import { subKey } from './jobworkSubsBack';
 
 const dashed: React.CSSProperties = { ...S.btnGhost, ...S.btnSm, minHeight: 32, borderStyle: 'dashed' };
 const amountBox: React.CSSProperties = { width: 96, flexShrink: 0, textAlign: 'right', fontFamily: T.mono, fontSize: 12, color: T.tx2 };
@@ -113,15 +114,17 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
 }
 
 /** The saved rows on the job's page: "Kali — 96 pcs", with price, amount and total for those who see money. */
-export function SubList({ rows, money }: { rows: JobworkSubcomponent[]; money: boolean }) {
+export function SubList({ rows, money, back = {} }: { rows: JobworkSubcomponent[]; money: boolean; back?: Record<string, number> }) {
   const amounts = rows.map(subAmount);
+  // What came back of it so far (receipts, 18 Dec 2026).
+  const got = (r: JobworkSubcomponent) => { const b = back[subKey(r.name)] ?? 0; return b > 0 ? <span style={{ color: T.gr, fontSize: 11, fontWeight: 600 }}> · {qty(b)} back</span> : null; };
   if (!money) return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '6px 16px' }}>
       {rows.map((r, i) => (
         <div key={i} style={{ minWidth: 0, gridColumn: r.note ? '1 / -1' : undefined }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, color: T.tx2, minWidth: 0 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
-            <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}</b>
+            <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}{got(r)}</b>
           </div>
           {r.note && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.note}</div>}
         </div>
@@ -134,7 +137,7 @@ export function SubList({ rows, money }: { rows: JobworkSubcomponent[]; money: b
         <div key={i} style={{ padding: '6px 0', borderBottom: `1px solid ${T.bd}` }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, color: T.tx2, minWidth: 0 }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
-            <span style={{ fontFamily: T.mono, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}{r.price != null ? ` × ${inr(r.price)}` : ''}</span>
+            <span style={{ fontFamily: T.mono, flexShrink: 0 }}>{qty(Number(r.qty))} {unitShort(r.unit)}{r.price != null ? ` × ${inr(r.price)}` : ''}{got(r)}</span>
             <b style={{ fontFamily: T.mono, color: T.tx, flexShrink: 0, minWidth: 72, textAlign: 'right' }}>{amounts[i] != null ? inr(amounts[i]) : '—'}</b>
           </div>
           {r.note && <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{r.note}</div>}

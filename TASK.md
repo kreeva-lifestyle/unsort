@@ -538,6 +538,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      job, a sub-component shows it only when named like a costing
      component (Blouse, Lehenga); Kali or Sleeve see the list at the top.
      Say if it should be per 1,000 stitches, or matched another way.
+  7. Receive (18 Dec) takes what came back of each sub-component, never
+     more than was given to make. It shows on the job page and its
+     timeline only. Say if the job paper (Share / PDF) and the "Received
+     on" report should list it too. A sub-component renamed after a
+     receipt starts its count again.
   3. A fabric picked from the "Fabric POs" table is tied to its PO line
      (and to its TP when TPs were entered), so a TP is never given to two
      jobs.
@@ -585,8 +590,8 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   inventory rules that still name the dry clean status (a newer rule
   already refuses it, so nothing can be saved with it), and an old
   summary view nothing uses that still has a dry clean count, and the
-  old 8-box version of the jobwork receive save (renamed and switched
-  off on 16 Dec).
+  old 8-box and 9-box versions of the jobwork receive save (renamed and
+  switched off on 16 and 18 Dec).
 - **Home: "Needs attention" (9 Dec). Two things to decide.**
   Home now shows overdue payments, Flow steps stuck, purchase orders
   late and job work late. Dry clean and pending handovers are gone from

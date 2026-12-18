@@ -102,9 +102,13 @@ export interface JobworkEntry {
   note: string | null;
   /** The jobworker's challan / invoice number on a receipt (16 Dec 2026), else null. */
   challan_no: string | null;
+  /** On a receipt of an embroidery job: what came back of each sub-component (18 Dec 2026); [] otherwise. */
+  subs?: JobworkEntrySub[];
   created_by: string | null;
   created_at: string;
 }
+/** One sub-component on a receipt, named and counted as on the job. */
+export interface JobworkEntrySub { name: string; unit: string; qty: number }
 
 // --- jobwork_entry_lines (5 cols) ---
 export interface JobworkEntryLine {
