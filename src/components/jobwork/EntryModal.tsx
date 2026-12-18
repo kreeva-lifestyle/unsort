@@ -5,8 +5,10 @@
 // it is the hand-over itself (a job with no materials has nothing else to
 // enter). RECEIVE: pieces OK / rejected and leftover material returned — one
 // box for a material, spread over its rows, and the jobworker's challan /
-// invoice number (owner, 16 Dec 2026). The server re-checks every limit
-// under a lock.
+// invoice number (owner, 16 Dec 2026). On an embroidery job a receipt also
+// takes what came back of each sub-component, beside what was given to make,
+// and every receipt says how much material and how many pieces were given
+// (owner, 18 Dec 2026). The server re-checks every limit under a lock.
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
@@ -17,6 +19,8 @@ import { useBackClose } from '../../hooks/useBackClose';
 import DateInput from '../ui/DateInput';
 import { addEntry } from './jobworkApi';
 import JwChallanSeen from './JwChallanSeen';
+import ReceiveSubs from './ReceiveSubs';
+import { subsBack, subsToMake, subKey, subUnitWord } from './jobworkSubsBack';
 import { today, qty, qu, unitShort, validQty, materialBalances, groupBalances, rowsWord, rejectedHeld, totalByUnit, n, type JobDetail, type MaterialGroup } from './jobworkModel';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -44,6 +48,9 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   const [rework, setRework] = useState('');
   const [note, setNote] = useState('');
   const [challan, setChallan] = useState('');
+  // Embroidery: what comes back of each sub-component now, by name.
+  const subRows = kind === 'in' ? subsToMake(detail.subcomponents ?? []) : [], back = subsBack(detail.entries);
+  const [sq, setSq] = useState<Record<string, string>>({});
   // Send out opens with every listed quantity that has not gone yet filled in: 16 TPs are confirmed, not retyped.
   // Not while rejected pieces are with us: this sheet may be opened only to send those back, and held-back fabric must not go with them.
   const [q, setQ] = useState<Record<string, string>>(() => kind === 'out' && held === 0 ? Object.fromEntries(rows.filter(r => r.items[0].m.qty != null && need(r)).map(r => [r.key, String(need(r))])) : {});
@@ -69,11 +76,21 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
     if (rows.some(r => !Number.isFinite(typed(r)) || typed(r) < 0)) return setError('Quantities cannot be negative');
     const over = kind === 'in' ? rows.find(r => typed(r) > out(r) + 1e-9) : undefined;
     if (over) return setError(`Only ${qty(out(over))} ${unitShort(over.unit)} ${over.name} was sent and not yet returned`);
+    const subs: { name: string; qty: number }[] = [];
+    for (const r of subRows) {
+      const v = (sq[subKey(r.name)] ?? '').trim(), x = Number(v), left = r3(r.qty - (back[subKey(r.name)] ?? 0)), w = subUnitWord(r.unit);
+      if (!v) continue;
+      if (!Number.isFinite(x) || x < 0) return setError('Quantities cannot be negative');
+      if (r.unit !== 'Meter' && !Number.isInteger(x)) return setError(`${r.name} is counted in whole ${w === 'heads' ? 'heads' : 'pieces'}`);
+      if (Math.round(x * 100) / 100 !== x) return setError(`${r.name}: at most 2 decimals`);
+      if (x > left + 1e-9) return setError(left > 0 ? `Only ${qty(left)} ${w} of ${r.name} still to come` : `All ${qty(r.qty)} ${w} of ${r.name} already came back`);
+      if (x > 0) subs.push({ name: r.name, qty: x });
+    }
     const lines = rows.flatMap(r => spread(r, typed(r)));
-    const empty = lines.every(l => !l.qty) && nums.every(x => !x);
-    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()} received or material returned` : 'Enter what was sent');
+    const empty = lines.every(l => !l.qty) && nums.every(x => !x) && !subs.length;
+    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()}${subRows.length ? ', sub-components' : ''} or material that came back` : 'Enter what was sent');
     setSaving(true);
-    const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines, challan: kind === 'in' ? challan : '' });
+    const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines, challan: kind === 'in' ? challan : '', subs });
     setSaving(false);
     if (err) { setError(friendlyError(err)); return; }
     addToast(kind === 'in' ? `Received on JW #${job.jw_number}` : empty ? `JW #${job.jw_number} handed over to ${job.vendor_name}` : `Sent out on JW #${job.jw_number}`, 'success');
@@ -109,11 +126,12 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
           </div>
           {kind === 'in' && <JwChallanSeen vendor={job.vendor_name} no={challan} />}
           {kind === 'in' && (<>
-            <div style={{ fontSize: 11, color: T.tx2 }}><b style={{ color: T.tx }}>{qu(job.pcs_remaining, u)}</b> of {qu(job.pieces, u)} still with the jobworker</div>
+            <div style={{ fontSize: 11, color: T.tx2 }}>Given to make <b style={{ color: T.tx }}>{qu(job.pieces, u)}</b> · <b style={{ color: T.tx }}>{qu(job.pcs_remaining, u)}</b> still with the jobworker</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div><label style={S.fLabel}>{word} OK</label>{numInput(ok, setOk, `${word} OK`)}</div>
               <div><label style={S.fLabel}>{word} rejected</label>{numInput(rej, setRej, `${word} rejected`)}</div>
             </div>
+            <ReceiveSubs rows={subRows} back={back} value={sq} onChange={v => { setSq(v); setError(''); }} onEnter={submit} />
           </>)}
           {kind === 'out' && held > 0 && (
             <div><label style={S.fLabel}>Rejected {word.toLowerCase()} sent back for rework <span style={{ color: T.tx3, textTransform: 'none', letterSpacing: 0 }}>({qu(held, u)} with us)</span></label>{numInput(rework, setRework, `Rework ${word.toLowerCase()}`)}</div>
@@ -132,8 +150,8 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
                 return (
                   <div key={r.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 120px', gap: 10, alignItems: 'center', marginBottom: 8 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} <span style={{ fontWeight: 400, color: T.tx3, fontSize: 11 }}>{r.unit}{r.rows > 1 ? ` · ${rowsWord(r.rows, r.unit)}` : ''}</span></div>
-                      <button type="button" disabled={kind === 'out' ? !nd : back <= 0}
+                      <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} <span style={{ fontWeight: 400, color: T.tx3, fontSize: 11 }}>{kind === 'in' ? `${qty(r.sent)} ${u} given` : r.unit}{r.rows > 1 ? ` · ${rowsWord(r.rows, r.unit)}` : ''}</span></div>
+                      <button type="button" className="touch44" disabled={kind === 'out' ? !nd : back <= 0}
                         onClick={() => setQ(x => ({ ...x, [r.key]: String(kind === 'out' ? r3(nd ?? 0) : back) }))}
                         style={{ background: 'none', border: 'none', padding: '4px 0', fontSize: 10, color: T.ac2, cursor: 'pointer', fontFamily: T.sans }}>{hint}</button>
                     </div>
@@ -149,7 +167,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
               )}
             </div>
           )}
-          <div><label style={S.fLabel}>Note</label><input value={note} onChange={e => setNote(e.target.value)} placeholder={kind === 'in' ? 'e.g. 2 pcs thread pulls' : 'e.g. challan no., sent by'} style={{ ...S.fInput, width: '100%' }} /></div>
+          <div><label style={S.fLabel}>Note</label><input value={note} onChange={e => setNote(e.target.value)} placeholder={kind === 'in' ? 'e.g. 2 pcs thread pulls' : 'e.g. challan no., sent by'} style={{ ...S.fInput, width: '100%', height: 44 }} /></div>
           {error && <div style={S.errorBox}>{error}</div>}
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>

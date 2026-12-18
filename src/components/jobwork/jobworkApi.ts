@@ -9,7 +9,7 @@ import { today, type EntryWithLines, type JobDetail, type JobActivityRow } from 
 
 export const SUMMARY_COLS = 'id, jw_number, vendor_id, vendor_name, vendor_phone, job_type, sku, component, costing_product_id, pieces, qty_unit, rate, job_date, expected_date, status, notes, close_reason, created_at, updated_at, pcs_ok, pcs_rejected, pcs_rework, pcs_remaining, out_count, last_entry_date, bill, paid, due, last_pay_date, po_id, po_number, is_urgent, urgent_reason, urgent_by, urgent_at';
 const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, removed, created_at, updated_at, po_item_id, po_receipt_id, po_tp_no';
-const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, challan_no, created_by, created_at, jobwork_entry_lines(material_id, qty)';
+const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, challan_no, subs, created_by, created_at, jobwork_entry_lines(material_id, qty)';
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 
 /** Two tabs. Open = still running, or closed with money still owed; it leaves Open only when nothing is owed. Completed = closed
@@ -150,10 +150,11 @@ export async function saveJob(id: string | null, d: JobDraft, materials: Materia
 
 export async function addEntry(orderId: string, kind: JobworkEntryKind, e: {
   date: string; ok: number; rejected: number; rework: number; note: string; lines: { material_id: string; qty: number }[]; challan?: string;
+  /** Receive on an embroidery job: what came back of each sub-component. */ subs?: { name: string; qty: number }[];
 }) {
   const { error } = await supabase.rpc('add_jobwork_entry', {
     p_order_id: orderId, p_kind: kind, p_date: e.date || null, p_pcs_ok: e.ok, p_pcs_rejected: e.rejected,
-    p_pcs_rework: e.rework, p_note: e.note, p_lines: e.lines.filter(l => l.qty > 0), p_challan_no: e.challan?.trim() || null,
+    p_pcs_rework: e.rework, p_note: e.note, p_lines: e.lines.filter(l => l.qty > 0), p_challan_no: e.challan?.trim() || null, p_subs: e.subs ?? [],
   });
   return { error };
 }
