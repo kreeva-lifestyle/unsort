@@ -71,8 +71,11 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
     || l.includes('this step cannot have more done') || l.includes('the cards cannot say more is done')) return msg;
   // Jobwork: fabric of a PO line beyond what arrived (save_jobwork_order) — the sentence names the fabric, the PO, the jobs holding it and what is left.
   if (l.includes('is already on other jobs') || l.includes(' came on po #') || l.includes('has arrived on po #')) return msg;
-  // Jobwork: an embroidery receipt beyond what was given to make (add_jobwork_entry) — the sentence names the sub-component and the numbers.
-  if (l.includes(' still to come — ') || l.includes(' already came back')) return msg;
+  // Jobwork: an embroidery receipt beyond what was given to make (add_jobwork_entry), an edit below what came back
+  // (save_jobwork_order), and an entry whose delete would leave impossible numbers (jobwork_entry_delete_check) —
+  // each sentence names the thing, the numbers and what to do first.
+  if (l.includes(' still to come — ') || l.includes(' already came back') || l.includes('this receipt cannot be deleted')
+    || l.includes('this send-out cannot be deleted')) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 
