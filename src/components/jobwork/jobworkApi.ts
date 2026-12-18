@@ -8,7 +8,7 @@ import type { CostingComponent } from '../minis/costing/costingModel';
 import { today, type EntryWithLines, type JobDetail, type JobActivityRow } from './jobworkModel';
 
 export const SUMMARY_COLS = 'id, jw_number, vendor_id, vendor_name, vendor_phone, job_type, sku, component, costing_product_id, pieces, qty_unit, rate, job_date, expected_date, status, notes, close_reason, created_at, updated_at, pcs_ok, pcs_rejected, pcs_rework, pcs_remaining, out_count, last_entry_date, bill, paid, due, last_pay_date, po_id, po_number, is_urgent, urgent_reason, urgent_by, urgent_at';
-const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, removed, created_at, updated_at, po_item_id';
+const MATERIAL_COLS = 'id, order_id, name, unit, qty, per_piece, sort_order, removed, created_at, updated_at, po_item_id, po_receipt_id, po_tp_no';
 const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_rework, note, challan_no, created_by, created_at, jobwork_entry_lines(material_id, qty)';
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 

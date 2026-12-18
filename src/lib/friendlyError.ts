@@ -69,8 +69,8 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   // Flow's guards on starting / finishing a pipeline and on a QC receipt say it themselves, with the names and numbers.
   if (l.includes('the pipeline cannot ') || l.includes('qc cannot take') || l.includes('this step cannot be marked done') || l.includes('a purchase order is where a pipeline starts')
     || l.includes('this step cannot have more done') || l.includes('the cards cannot say more is done')) return msg;
-  // Jobwork: fabric of a PO line that other jobs already hold (save_jobwork_order) — the sentence names the fabric, the PO and what is left.
-  if (l.includes('is already on other jobs')) return msg;
+  // Jobwork: fabric of a PO line beyond what arrived (save_jobwork_order) — the sentence names the fabric, the PO, the jobs holding it and what is left.
+  if (l.includes('is already on other jobs') || l.includes(' came on po #') || l.includes('has arrived on po #')) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 
