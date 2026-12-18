@@ -10,7 +10,8 @@ import type { JobDetail } from './jobworkModel';
 import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
 import { drawLogo } from '../../lib/brandLogo';
 import { Doc, C, W, PAD, SANS } from './jobworkDoc';
-import { subTable } from './jobworkImageSubs';
+import { subTable, itemLines } from './jobworkImageSubs';
+import { subsBack, subsText, subKey } from './jobworkSubsBack';
 
 export { Doc, C, W, PAD } from './jobworkDoc';
 
@@ -101,7 +102,11 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
       const e = r.entry, m = linesText(e.jobwork_entry_lines, d.materials, r.kind === 'out'), u = d.job.qty_unit;
       const q = (v: number) => (u === 'm' ? qu(v, u) : qty(v));
       if (r.kind === 'out') t = e.pcs_rework ? `Sent back ${qu(e.pcs_rework, u)} for rework${m ? ` ${m}` : ''}` : m ? `Sent ${m}` : 'Handed over';
-      else t = [e.pcs_ok ? `Received ${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : '', m ? `returned ${m}` : ''].filter(Boolean).join(', ') + (e.challan_no ? ` · challan ${e.challan_no}` : '');
+      else {
+        // An embroidery receipt also names the sub-components that came back (18 Dec 2026).
+        const pcs = [e.pcs_ok ? `Received ${q(e.pcs_ok)} OK` : '', e.pcs_rejected ? `${q(e.pcs_rejected)} rejected` : ''].filter(Boolean), s = subsText(e.subs);
+        t = [...pcs, s && (pcs.length ? s : `Received ${s}`), m ? `returned ${m}` : ''].filter(Boolean).join(', ') + (e.challan_no ? ` · challan ${e.challan_no}` : '');
+      }
       if (e.note) t += ` — ${e.note}`;
     }
     doc.text(t, PAD + 110, 12, 400, r.kind === 'in' ? C.green : r.kind === 'pay' ? C.amber : C.ink, 'left', W - 2 * PAD - 110);
@@ -125,7 +130,10 @@ export function renderVendorStatement(vendor: string, list: JobDetail[], money: 
     doc.text(`${qty(j.pcs_remaining)} of ${qu(j.pieces, j.qty_unit)} pending`, W - PAD, 13, 700, j.pcs_remaining ? C.amber : C.green, 'right');
     doc.y += 18; doc.text(`${j.job_type}${j.component ? ' · ' + j.component.toUpperCase() : ''} · given ${shortDate(j.job_date)}${j.expected_date ? ' · due ' + shortDate(j.expected_date) : ''} · ${qty(j.pcs_ok)} OK, ${qty(j.pcs_rejected - j.pcs_rework)} rejected${j.last_entry_date ? ' · last movement ' + shortDate(j.last_entry_date) : ''}`, x, 11, 400, C.mid, 'left', W - PAD - x);
     if (j.is_urgent) { doc.y += 16; doc.text(`URGENT${j.urgent_by ? ' — needed by ' + shortDate(j.urgent_by) : ''}`, x, 11, 800, C.red); }
-    if (d.subcomponents?.length) { doc.y += 17; doc.text('Sub-components: ' + d.subcomponents.map(r => `${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}${money && r.price ? ` @ ${inr(n(r.price))}` : ''}${r.note ? ` (${r.note})` : ''}`).join(' · '), x, 11, 400, C.mid, 'left', W - PAD - x); }
+    const back = subsBack(d.entries ?? []), got = (name: string) => back[subKey(name)] ?? 0;
+    // Every sub-component in full, over as many lines as it takes (one line used to cut the list short).
+    if (d.subcomponents?.length) itemLines(d.subcomponents.map((r, k) => `${k ? '' : 'Sub-components: '}${r.name} ${qty(n(r.qty))} ${unitShort(r.unit)}${got(r.name) > 0 ? `, ${qty(got(r.name))} back` : ''}${money && r.price ? ` @ ${inr(n(r.price))}` : ''}${r.note ? ` (${r.note})` : ''}`), photo ? 96 : 104)
+      .forEach((line, k) => { doc.y += k ? 15 : 17; doc.text(line, x, 11, 400, C.mid, 'left', W - PAD - x); });
     const held = groupBalances(materialBalances(d, j.pcs_ok, j.pieces)).filter(b => Math.abs(b.held) > 1e-9);
     if (held.length) { doc.y += 17; doc.text('With them: ' + held.map(b => `${qty(b.held)} ${unitShort(b.unit)} ${b.name}`).join(' · '), x, 11, 600, C.ink, 'left', W - PAD - x); }
     if (money) { doc.y += 17; doc.text(`Bill ${inr(j.bill)} · Paid ${inr(j.paid)} · Due ${inr(j.due)}`, x, 11, 400, C.mid); }
