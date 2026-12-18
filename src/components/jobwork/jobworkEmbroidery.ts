@@ -103,8 +103,9 @@ export const useFabricLines = (sku: string, on: boolean) => useLookup(sku, on, r
 /** What earlier embroidery jobs listed; null while typing or loading. */
 export const useEmbroideryMemory = (sku: string, on: boolean) => useLookup(sku, on, readMemory);
 
-/** The job as it is saved: sub-components only on an embroidery job, blank rows left out — or why it cannot be saved. */
+/** The job as it is saved: sub-components only on an embroidery job, blank rows left out — or why it cannot be saved.
+ *  An embroidery job names no component (owner, 18 Dec 2026: "component sent is not required"): its sub-components say what is worked on. */
 export function forSave(d: JobDraft, embroidery: boolean): { d: JobDraft; error: string } {
   const error = embroidery ? subsError(d.subcomponents) : '';
-  return { d: { ...d, subcomponents: embroidery ? subsToSave(d.subcomponents) : [] }, error };
+  return { d: { ...d, component: embroidery ? '' : d.component, subcomponents: embroidery ? subsToSave(d.subcomponents) : [] }, error };
 }

@@ -129,7 +129,7 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
         slices={!onDrafts && tabOf(filter) === 'open' ? FILTERS.filter(f => boss || f.id !== 'unpaid').map(f => f.id) : []}
         vendor={vendor} vendors={vendors} onVendor={v => { setVendor(v); setPage(0); }} jobType={jobType} jobTypes={jobTypes} onJobType={t => { setJobType(t); setPage(0); }}
         // Pays one jobworker's balances together — works only with one jobworker picked in Filters.
-        bulkPay={boss && tabOf(filter) === 'open' ? <BulkPayButton vendor={vendor} version={version} onPaid={changed} addToast={addToast} /> : undefined} drafts={onDrafts} />
+        bulkPay={boss && tabOf(filter) === 'open' ? <BulkPayButton vendor={vendor} version={version} onPaid={changed} addToast={addToast} /> : undefined} drafts={onDrafts} phone={phone} />
 
       {onDrafts ? <JobDrafts search={search} version={draftVer} onOpen={setDraft} addToast={addToast} />
         : rows === null ? <div style={{ padding: 40, textAlign: 'center', fontSize: 12, color: T.tx3 }}>Loading jobs…</div>
@@ -146,7 +146,7 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
         </>)}
 
       {!onDrafts && count > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+        <div className="jw-pager" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" disabled={page === 0} onClick={() => setPage(p => p - 1)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 32, opacity: page === 0 ? 0.3 : 1 }}>Prev</button>
           <span style={{ fontSize: 10, color: T.tx3 }}>{page + 1} / {pages}</span>
           <button type="button" disabled={page + 1 >= pages} onClick={() => setPage(p => p + 1)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 32, opacity: page + 1 >= pages ? 0.3 : 1 }}>Next</button>

@@ -640,6 +640,31 @@ body.modal-open .fab { display: none !important; }
   .jw-list { padding-bottom: 72px; }
   .jw-filters > button { min-height: 44px !important; }
   .jw-share-btn { min-height: 44px !important; }
+  /* Jobwork on a phone (owner, 18 Dec 2026: "optimise JW form and search … in mobile view"). The list:
+     the panels fold (JobStats), the search shares its row with Filters, the quick slices take the next
+     row, and every box and pager button is a 44 px target. */
+  .jw-viz.jw-viz-closed { display: none !important; }
+  .jw-toolbar { padding: 8px 10px !important; gap: 8px !important; }
+  .jw-toolbar > div:first-child { flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important; }
+  .jw-toolbar input, .jw-filter-panel select { min-height: 44px !important; }
+  .jw-toolbar > .jw-filters { flex-basis: 100% !important; }
+  .jw-pager button, .jw-pager select { min-height: 44px !important; }
+  .jw-pager button { min-width: 64px; font-size: 12px !important; }
+  /* The job form: the title and the save buttons stay in view while the sheet scrolls, every box is a
+     44 px target, and each embroidery sub-component sits in its own card. */
+  .jw-form .jw-form-body { overflow: visible !important; } /* the sheet scrolls, so the save bar sticks to it */
+  .jw-form .jw-form-head { position: sticky; top: 0; z-index: 4; background: oklch(0.12 0.02 265); }
+  .jw-form .jw-form-head > button { min-width: 44px; min-height: 44px; }
+  /* The bar carries the home-indicator gap itself, so nothing shows through under it. */
+  .modal-inner.jw-form { padding-bottom: 0 !important; }
+  .jw-form .jw-form-foot { position: sticky; bottom: 0; z-index: 4; margin: 0 -18px -18px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px)); background: oklch(0.12 0.02 265); border-top: 1px solid oklch(1 0 0 / .08); }
+  .jw-form .jw-form-foot { flex-wrap: nowrap !important; } /* one row, so the bar stays short */
+  .jw-form .jw-form-foot > button { padding-left: 10px !important; padding-right: 10px !important; white-space: nowrap; }
+  .jw-form .jw-form-foot > button:last-of-type { flex: 1 1 auto !important; }
+  .jw-form input:not([type="checkbox"]):not([type="radio"]), .jw-form select { min-height: 44px !important; }
+  .jw-form .jw-add { min-height: 44px !important; font-size: 12px !important; padding: 8px 14px !important; }
+  .jw-form .jw-sub-row > button, .jw-form .jw-mat-row > button { min-height: 44px !important; }
+  .jw-form .jw-sub-card { padding: 8px; border: 1px solid oklch(1 0 0 / .06); border-radius: 10px; background: oklch(1 0 0 / .02); }
 }
 
 /* Jobwork on desktop: summary tiles, a table instead of cards, and the job
@@ -657,6 +682,8 @@ body.modal-open .fab { display: none !important; }
   .jw-side { display: none; }
   .jw-actions-inline { display: flex !important; margin-top: 12px; }
   .jw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* Three tiles (staff see no To pay): the third takes the whole row instead of leaving a gap. */
+  .jw-stats > :nth-child(3):last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 768px) {
   .jw-viz { grid-template-columns: minmax(0, 1fr) !important; }
@@ -674,7 +701,6 @@ body.modal-open .fab { display: none !important; }
 @media (max-width: 768px) {
   .jw-table { display: none !important; }
   .jw-cards { display: block; }
-  .jw-toolbar > div:first-child { max-width: none !important; flex-basis: 100% !important; }
 }
 
 /* ─── Motion vocabulary (Motion Lab 01): five durations, four curves. The

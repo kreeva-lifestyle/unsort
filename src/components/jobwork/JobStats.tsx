@@ -3,9 +3,11 @@
 // holds the most, and when it is due back. One read of the summary view
 // (jobworkStats.ts does the sums). A tile filters the list below; a
 // jobworker's bar shows exactly that jobworker's jobs. The last numbers stay
-// on screen while a refresh is in flight, so nothing jumps.
+// on screen while a refresh is in flight, so nothing jumps. On a phone the two
+// panels fold behind one button, so the search and the list start on the first
+// screen (owner, 18 Dec 2026); each phone remembers whether they are open.
 import { useEffect, useState } from 'react';
-import { T } from '../../lib/theme';
+import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import { supabase } from '../../lib/supabase';
 import type { JobFilter } from './jobworkApi';
@@ -16,6 +18,7 @@ import { StatTile, TileLabel, TileHint, TileBig, TileSub, tileCard } from '../ui
 
 const STATE_COLORS: Record<StateKey, string> = { notSent: T.tx3, with: T.bl, part: T.yl, overdue: T.re, done: T.gr };
 const STATE_ORDER: StateKey[] = ['notSent', 'with', 'part', 'overdue', 'done'];
+const CHARTS_KEY = 'jw.charts.open';
 
 export default function JobStats({ boss, version, active, onPick, onVendor, addToast }: {
   boss: boolean;
@@ -40,6 +43,8 @@ export default function JobStats({ boss, version, active, onPick, onVendor, addT
     return () => { live = false; };
   }, [version, addToast]);
   const ready = !!s;
+  const [charts, setCharts] = useState(() => { try { return localStorage.getItem(CHARTS_KEY) === '1'; } catch { return false; } });
+  const toggleCharts = () => setCharts(o => { try { localStorage.setItem(CHARTS_KEY, o ? '0' : '1'); } catch { /* storage off: the choice lasts this visit */ } return !o; });
 
   // Pieces jobs that were handed over: what came back (OK or rejected) of what went.
   const back = s ? s.orderedPcs - s.pending : 0;
@@ -100,7 +105,14 @@ export default function JobStats({ boss, version, active, onPick, onVendor, addT
         <TileSub ready={ready} text={payLine} />
       </>)}
     </div>
-    <div className="jw-viz" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 10, marginBottom: 14, alignItems: 'start' }}>
+    {/* The wrapper carries the phone-only class: the button's own inline display would beat it on a computer. */}
+    <div className="mobile-only" style={{ marginBottom: 10 }}>
+      <button type="button" onClick={toggleCharts} aria-expanded={charts}
+        style={{ ...S.btnGhost, width: '100%', minHeight: 44, justifyContent: 'space-between', gap: 8, color: T.tx2, background: T.glass1, borderColor: T.bd2 }}>
+        <span>Where the stock is · Due back</span><span style={{ color: T.ac2 }}>{charts ? 'Hide' : 'Show'}</span>
+      </button>
+    </div>
+    <div className={`jw-viz${charts ? '' : ' jw-viz-closed'}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 10, marginBottom: 14, alignItems: 'start' }}>
       <div style={tileCard}>
         <TileLabel>Where the stock is</TileLabel>
         <TileHint>Handed over and not yet back, by jobworker. Bars show pieces; tap a name for that jobworker's open jobs</TileHint>

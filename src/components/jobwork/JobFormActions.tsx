@@ -71,7 +71,7 @@ export default function JobFormActions({ mode, draftId, form, busy, setBusy, set
   };
   const off = (mine: boolean): React.CSSProperties => ({ pointerEvents: busy ? 'none' : 'auto', opacity: busy && !mine ? 0.5 : busy ? 0.7 : 1 });
   return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div className="jw-form-foot" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       {mode === 'draft'
         ? <button type="button" onClick={discard} style={{ ...S.btnDanger, minHeight: 44, ...off(busy === 'discard') }}>{busy === 'discard' ? 'Discarding…' : 'Discard draft'}</button>
         : <button type="button" onClick={onCancel} style={{ ...S.btnGhost, minHeight: 44, ...off(false) }}>Cancel</button>}
