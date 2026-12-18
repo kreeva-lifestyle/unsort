@@ -541,8 +541,10 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   7. Receive (18 Dec) takes what came back of each sub-component, never
      more than was given to make. The job page, its timeline and the job
      papers (Share) show it. Say if the "Received on" report should list
-     it too. A sub-component renamed after a receipt starts its count
-     again.
+     it too. Once some of a sub-component came back, an edit cannot
+     rename it, take it off, change its unit or set it below what came
+     back, and the job closes by itself only when every sub-component is
+     back too (18 Dec).
   3. A fabric picked from the "Fabric POs" table is tied to its PO line
      (and to its TP when TPs were entered), so a TP is never given to two
      jobs.
@@ -567,6 +569,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   warns "₹30 more than expected", but only what the ticked bills need is
   recorded and the extra is lost from the Cash Book. Until it refuses,
   tick more bills whenever that yellow line shows. Say when to build it.
+- **iPhone widget "Embroidery out" (18 Dec): add Supabase to its morning
+  task.** The scheduled task "Widget: Embroidery out" was made without the
+  Supabase connector, so its runs cannot read the jobs yet. In Claude →
+  Scheduled → that task, add Supabase under connectors. Until then the
+  widget keeps the numbers of 18 Dec and shows their date.
 - **Jobwork and PO check (16 Dec): what is still open.**
   1. The Jobworker and Type of job filter lists read the newest 2,000
      jobs (72 today). Fine for years; to widen when it gets close.
