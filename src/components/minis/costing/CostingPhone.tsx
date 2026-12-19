@@ -16,15 +16,18 @@ import CostingPhonePricing from './CostingPhonePricing';
 import CostingAttachments from './CostingAttachments';
 import SheetProblems, { jumpTo } from './SheetProblems';
 import { SubPreset } from './SubChips';
+import { changesOf, type StitchHistory } from './stitchHistory';
 
 type Tab = 'components' | 'pricing' | 'notes';
 type Sheet = ReturnType<typeof useCostingSheet>;
 
-export default function CostingPhone({ s, saved, library, topSubs, categories, addToast, jumpRef }: {
+export default function CostingPhone({ s, saved, library, topSubs, categories, addToast, jumpRef, stitch }: {
   s: Sheet; saved: boolean; library: CostingLibrary; topSubs: SubPreset[]; categories: string[];
   addToast: (m: string, t?: string) => void;
   /** Filled with reveal() so the bottom bar's "to fix" sheet can use it. */
   jumpRef: MutableRefObject<((t: string) => void) | undefined>;
+  /** The sheet's stitch rate history (stitchHistory.ts), shown under a component's rate. */
+  stitch: StitchHistory;
 }) {
   const { p } = s;
   const [tab, setTab] = useState<Tab>('components');
@@ -56,6 +59,7 @@ export default function CostingPhone({ s, saved, library, topSubs, categories, a
         <button type="button" onClick={() => setOpenComp(null)} style={{ ...S.btnGhost, minHeight: 44, marginBottom: 10 }}>‹ Components</button>
         {problems}
         <ComponentCard key={openComp} comp={comp} idx={openComp} library={library} topSubs={topSubs} defaultOpen bare
+          stitch={{ changes: changesOf(stitch.all, comp.name), failed: stitch.failed }}
           openRequest={s.errorComps.has(openComp) ? s.errVersion : 0}
           onChange={next => s.patchComp(openComp, next)} onRemove={() => { s.removeComp(openComp); setOpenComp(null); }} />
       </div>

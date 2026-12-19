@@ -803,7 +803,7 @@ export type LinkCheckApprovalInsert = Pick<LinkCheckApproval, 'sku' | 'url'> & {
 // existing `from '../types/database'` import keeps working.
 export * from './purchaseOrders';
 export * from './challanOrders'; export * from './jobwork'; export * from './skuThumbs'; // jobwork: Minis → Jobwork; sku_thumbs: Dropbox thumbnails
-export * from './packtime'; export * from './packcam'; export * from './issueReports'; export * from './buyers'; // PackStation + Pack Cam (packing videos) + Report a problem + Buyer Spider
+export * from './packtime'; export * from './packcam'; export * from './issueReports'; export * from './buyers'; export * from './costing'; // PackStation + Pack Cam (packing videos) + Report a problem + Buyer Spider + costing stitch rate history
 
 // ─── indya_sku_map (8 cols) ─────────────────────────────────────────────
 // Indya Import's saved SKU fixes: the code as Indya sent it → the correct

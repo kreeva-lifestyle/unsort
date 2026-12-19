@@ -14,10 +14,12 @@ import SubChips, { SubPreset } from './SubChips';
 import SuggestInput from '../../ui/SuggestInput';
 import { numericKeyDown } from '../../../lib/numericInput';
 import { cloneSub, templateFor, type ComponentTemplate } from './costingTemplates';
+import StitchRateHistory from './StitchRateHistory';
+import type { StitchChange } from './stitchHistory';
 
 const BAD = '1px solid rgba(239,68,68,.55)';
 
-export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen, openRequest = 0, bare = false, onChange, onRemove }: {
+export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen, openRequest = 0, bare = false, stitch, onChange, onRemove }: {
   comp: CostingComponent;
   idx: number;
   library: CostingLibrary;
@@ -28,6 +30,8 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
   /** Bumped by the editor on every failed Save/document attempt that names a
    *  line in this card, so a tapped problem always finds its row unfolded. */
   openRequest?: number;
+  /** This component's stitch rate history (stitchHistory.ts), shown under the rate. */
+  stitch?: { changes: StitchChange[] | undefined; failed: boolean };
   onChange: (next: CostingComponent) => void;
   onRemove: () => void;
 }) {
@@ -105,6 +109,7 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
               type="number" min="0" step="0.01" inputMode="decimal" placeholder="₹ — optional" style={{ ...S.fInput, width: 132, fontFamily: T.mono }} />
             <span style={{ fontSize: 10, color: T.tx3 }}>shown on the PDF and on embroidery jobs</span>
           </div>
+          {stitch && <StitchRateHistory changes={stitch.changes} failed={stitch.failed} />}
 
           {comp.subs.map((s, i) => {
             const sel = selectedSupplier(s);
