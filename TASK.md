@@ -538,6 +538,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      job, a sub-component shows it only when named like a costing
      component (Blouse, Lehenga); Kali or Sleeve see the list at the top.
      Say if it should be per 1,000 stitches, or matched another way.
+     Since 19 Dec every change of a stitch rate is recorded when the sheet
+     is saved, with date, time and who, and shows under the rate as a
+     graph and a list. The rates of 19 Dec are each history's first entry.
   7. Receive (18 Dec) takes what came back of each sub-component, never
      more than was given to make. The job page, its timeline and the job
      papers (Share) show it. Say if the "Received on" report should list

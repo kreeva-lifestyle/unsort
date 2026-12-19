@@ -26,6 +26,7 @@ import { costingSheetHtml } from './costingSheet';
 import { shareCostingImage } from './costingShare';
 import ConfirmModal, { useConfirm } from '../../ui/ConfirmModal';
 import { useSettingsCategories } from './useSettingsCategories';
+import { useStitchHistory, changesOf } from './stitchHistory';
 
 export default function CostingEditor({ product, saved, library, topSubs, onSaved, onBack, addToast }: {
   product: CostingProduct;
@@ -38,7 +39,9 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
 }) {
   const { ask, modalProps } = useConfirm();
   const { categories } = useSettingsCategories(addToast);
-  const s = useCostingSheet({ product, saved, library, onSaved, addToast, ask });
+  // Stitch rate history: the database records a change when the sheet is saved, so it is read again then.
+  const stitch = useStitchHistory(saved ? product.id : undefined);
+  const s = useCostingSheet({ product, saved, library, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
   const { p } = s;
   // A saved, complete component starts folded (compact overview); anything
   // new or with problems starts open. Computed once at mount.
@@ -55,7 +58,7 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
   const phoneJump = useRef<(t: string) => void>();
   return (
     <div className="cost-editor" style={{ fontFamily: T.sans, color: T.tx }}>
-      {phone && <CostingPhone s={s} saved={saved} library={library} topSubs={topSubs} categories={categories} addToast={addToast} jumpRef={phoneJump} />}
+      {phone && <CostingPhone s={s} saved={saved} library={library} topSubs={topSubs} categories={categories} addToast={addToast} jumpRef={phoneJump} stitch={stitch} />}
       {!phone && <div className="cost-layout">
         <div className="cost-main">
           <CostingHero p={p} uploading={s.uploading} categories={categories}
@@ -66,6 +69,7 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
           {p.components.map((c, i) => (
             <ComponentCard key={i} comp={c} idx={i} library={library} topSubs={topSubs}
               defaultOpen={openDefaults[i] ?? true} openRequest={s.errorComps.has(i) ? s.errVersion : 0}
+              stitch={{ changes: changesOf(stitch.all, c.name), failed: stitch.failed }}
               onChange={next => s.patchComp(i, next)} onRemove={() => s.removeComp(i)} />
           ))}
           <button onClick={s.addComp} style={{ ...S.btnGhost, borderStyle: 'dashed', width: '100%', minHeight: 44 }}>+ Add main component</button>
