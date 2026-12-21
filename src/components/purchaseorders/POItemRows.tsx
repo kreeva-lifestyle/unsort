@@ -7,6 +7,8 @@
 // A code ordered before fills the line from that order, or offers the
 // design's earlier fabrics for one tap (POSkuHistory). Under the rate box:
 // this vendor's last price for the line's fabric, for one tap (POLastRate).
+// Under the items: what Inventory and Spare Parts hold of each design on the
+// order, as on the embroidery job form (owner, 21 Dec 2026).
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { T, S } from '../../lib/theme';
@@ -22,6 +24,7 @@ import { skuKey, type SkuFabric } from './poSkuHistory';
 import { lineFrom, unfill, fillStands, type FillMark } from './poSkuFill';
 import { LastRateOffer } from './POLastRate';
 import { useVendorLastRates, lastRateFor } from './poLastRate';
+import SkuStockPanel from '../jobwork/SkuStockPanel';
 import type { PurchaseOrderType } from '../../types/database';
 
 /** `id` / `received` / `ordered`: an existing line on a revision — it keeps its id, and a cut stops at what arrived on it.
@@ -61,6 +64,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
   const fabric = poType === 'fabric';
   const skuRequired = fabric || poType === 'material';
   const recentNames = useRecentItemNames(poType);
+  const designs = [...new Set(items.map(x => x.sku.trim().toUpperCase()).filter(k => k.length >= 3))];
   const lastRates = useVendorLastRates(vendor, beforePo);
   // A tap on an earlier order's fabric fills the line — and, only while they are still empty, the form's type and
   // vendor (the row tapped showed that vendor's name; never one switched off in Contacts). An order without a contact
@@ -155,6 +159,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
         })}
       </div>
       <button onClick={() => onAdd()} style={{ ...S.btnGhost, ...S.btnSm, marginTop: 8, borderStyle: 'dashed', minHeight: 36 }}>+ Add item</button>
+      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>{designs.map((k, i) => <SkuStockPanel key={i} sku={k} />)}</div>}
     </>
   );
 }

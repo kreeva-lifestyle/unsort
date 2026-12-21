@@ -3,6 +3,7 @@
 // have"). Read once the SKU is typed: the design's pieces in Inventory (inventory_items by
 // serial_number, each with the parts it is missing or has damaged) and its spare parts
 // (inventory_extras by sku). Everyone signed in may read both. partLines() is the per-part summary.
+// The PO form reads it too (SkuStockPanel, 21 Dec 2026).
 import { supabase } from '../../lib/supabase';
 import { logSwallowed } from '../../lib/errorLogger';
 
@@ -27,8 +28,8 @@ export async function readStock(sku: string): Promise<SkuStock> {
     supabase.from('inventory_items').select('status, size, item_components(status, components(name, component_code))').ilike('serial_number', like(sku)).limit(300),
     supabase.from('inventory_extras').select('component_name, size, quantity').ilike('sku', like(sku)).gt('quantity', 0).limit(200),
   ]);
-  if (items.error) logSwallowed('jobwork: inventory of a design', items.error);
-  if (extras.error) logSwallowed('jobwork: spare parts of a design', extras.error);
+  if (items.error) logSwallowed('In stock panel: inventory of a design', items.error);
+  if (extras.error) logSwallowed('In stock panel: spare parts of a design', extras.error);
   const order = new Map<string, string>();   // part → its component code, to list parts in the product's own order
   const pieces = ((items.data ?? []) as unknown as ItemRow[]).map((r): StockPiece => {
     const comps = r.item_components ?? [];
