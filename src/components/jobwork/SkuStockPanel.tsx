@@ -3,7 +3,8 @@
 // inventory details and spare part details … see whats missing and what extra we have"). Read-only.
 // Combined only (owner, 17 Dec: "Show combine data and not individual"): totals per status and per
 // part, no list of single pieces. Sizes are shown beside the counts, so whether a spare fits stays the
-// user's call.
+// user's call. The PO form shows the same panel under its items, one per design on the order (owner,
+// 21 Dec 2026: "while raising new PO show inventory and spare part just like jobwork").
 import type { ReactNode } from 'react';
 import { T, S } from '../../lib/theme';
 import { useLookup } from './jobworkEmbroidery';
@@ -11,8 +12,8 @@ import { readStock, partLines, type PartLine, type StockPiece } from './jobworkS
 
 const STATUS: { id: StockPiece['status']; label: string; color: string }[] = [
   { id: 'unsorted', label: 'Unsorted', color: T.yl }, { id: 'damaged', label: 'Damaged', color: T.re }, { id: 'completed', label: 'Completed', color: T.gr }];
-const th: React.CSSProperties = { ...S.thStyle, padding: '8px 10px', textAlign: 'left' };
-const td: React.CSSProperties = { padding: '8px 10px', fontSize: 12, color: T.tx2, verticalAlign: 'top', borderTop: `1px solid ${T.bd}` };
+const th: React.CSSProperties = { ...S.thStyle, padding: '8px', textAlign: 'left' };
+const td: React.CSSProperties = { padding: '8px', fontSize: 12, color: T.tx2, verticalAlign: 'top', borderTop: `1px solid ${T.bd}` };
 const small: React.CSSProperties = { fontSize: 11, color: T.tx3, marginTop: 2 };
 const num: React.CSSProperties = { fontFamily: T.mono, color: T.tx, fontWeight: 600 };
 
