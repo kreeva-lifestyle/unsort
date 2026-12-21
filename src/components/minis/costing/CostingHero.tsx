@@ -3,11 +3,14 @@
 // The money lives in the rail / phone bar, not here.
 import { T, S } from '../../../lib/theme';
 import { CostingProduct } from './costingModel';
+import LockedCategory from './LockedCategory';
 
-export default function CostingHero({ p, uploading, categories, onSku, onCategory, onFile }: {
+export default function CostingHero({ p, uploading, categories, masterCategory, onSku, onCategory, onFile }: {
   p: CostingProduct;
   uploading: boolean;
   categories: string[];
+  /** The master sheet's category for this SKU, when it matches one in Settings: shown locked. */
+  masterCategory: string | null;
   onSku: (v: string) => void;
   onCategory: (v: string) => void;
   onFile: (f: File | undefined) => void;
@@ -28,13 +31,14 @@ export default function CostingHero({ p, uploading, categories, onSku, onCategor
             placeholder="SKU *" style={{ ...S.fInput, textTransform: 'uppercase', fontFamily: T.mono, fontWeight: 700 }} />
           {/* Category comes from Settings → Categories and is compulsory (the
               Price Projector keys its thresholds by it). A stored value that is
-              no longer in Settings stays selectable so old sheets still open. */}
-          <select id="cost-f-category" value={p.category || ''} onChange={e => onCategory(e.target.value)} aria-label="Category" required
+              no longer in Settings stays selectable so old sheets still open.
+              The master sheet's category locks it. */}
+          {masterCategory ? <LockedCategory value={masterCategory} /> : <select id="cost-f-category" value={p.category || ''} onChange={e => onCategory(e.target.value)} aria-label="Category" required
             style={{ ...S.fInput, cursor: 'pointer', color: p.category ? T.tx : T.tx3 }}>
             <option value="">Category *</option>
             {p.category && !categories.includes(p.category) && <option value={p.category}>{p.category}</option>}
             {categories.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </select>}
         </div>
         <div style={{ fontSize: 10, color: T.tx3, marginTop: 6 }}>{p.components.length} component{p.components.length === 1 ? '' : 's'} · {lines} line{lines === 1 ? '' : 's'}</div>
       </div>
