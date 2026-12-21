@@ -80,9 +80,9 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   // Send out's limits, the material once it went out, and a payment someone recorded meanwhile.
   if (['it cannot be cancelled', 'its receipts cannot be removed', 'cannot be reopened:', 'is left to send', 'already went out',
     'hands over all the material', 'has no quantity on the job', 'it cannot be changed', 'was just recorded on jw #'].some(p => l.includes(p))) return msg;
-  // Contacts (owner, 21 Dec 2026): a used contact keeps everything but its name and phone (contact_lock_used),
-  // and a PO or job names only someone saved in Contacts (contact_link).
-  if (l.includes('only its name and phone can change') || l.includes('is not in contacts — add the')) return msg;
+  // Contacts (owner, 21 Dec 2026): a used contact keeps everything but its name, phone and Active switch
+  // (contact_lock_used), and a PO or job names only someone saved in Contacts (contact_link).
+  if ((l.includes(' is used on ') && l.includes('— only its name')) || l.includes('is not in contacts — add the')) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

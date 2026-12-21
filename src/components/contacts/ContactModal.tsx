@@ -2,9 +2,9 @@
 // supplier, or both — an existing role cannot be removed here (challans and
 // POs reference the record), only added. Saving goes through save_contact
 // (one transaction across both masters). Once a challan, order, PO or job
-// uses the contact, only its name and phone can change (owner, 21 Dec 2026):
-// the other fields lock here and the database refuses them too; a new name or
-// phone is copied onto those records.
+// uses the contact, only its name, phone and (for a supplier) Active switch
+// can change (owner, 21 Dec 2026): the other fields lock here and the
+// database refuses them too; a new name or phone is copied onto those records.
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
@@ -43,12 +43,12 @@ export default function ContactModal({ contact, canEdit, onClose, onSaved, addTo
   useBackClose(true, onClose);
   useEffect(() => { if (error) errRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [error]);
   // A used contact shows its saved values, locked, as the database holds them: the address sits on both
-  // records, so any use locks it; GSTIN, notes and "active" sit on the supplier record alone.
+  // records, so any use locks it; GSTIN and notes sit on the supplier record alone. Active stays changeable.
   const applyUses = (u: ContactUses) => {
     setUses(u);
     if (!contact || !usesText(u)) return;
     const o = formOf(contact), sup = u.pos + u.jobs > 0;
-    setF(prev => ({ ...prev, address: o.address, ...(sup ? { gstin: o.gstin, notes: o.notes, active: o.active } : {}) }));
+    setF(prev => ({ ...prev, address: o.address, ...(sup ? { gstin: o.gstin, notes: o.notes } : {}) }));
   };
   useEffect(() => {
     if (!contact) return;
@@ -59,7 +59,7 @@ export default function ContactModal({ contact, canEdit, onClose, onSaved, addTo
   }, []);
   const usedOn = usesText(uses);
   const locked = !!usedOn;                                  // the address, and Delete
-  const supLocked = !!uses && uses.pos + uses.jobs > 0;     // GSTIN, notes, active
+  const supLocked = !!uses && uses.pos + uses.jobs > 0;     // GSTIN, notes
 
   const set = (p: Partial<ContactForm>) => setF(prev => ({ ...prev, ...p }));
   const lockedCustomer = !!contact?.customerId;
@@ -121,7 +121,7 @@ export default function ContactModal({ contact, canEdit, onClose, onSaved, addTo
             </div>
           </div>
           {locked && <div style={{ marginBottom: 12, padding: '8px 10px', borderRadius: 6, background: T.ac3, border: `1px solid ${T.ac33}`, fontSize: 11, color: T.tx2, lineHeight: 1.5 }}>
-            Used on {usedOn} — {supLocked || !f.asSupplier ? 'only the name and phone can change.' : 'its address stays as it is.'}
+            Used on {usedOn} — {supLocked ? 'only the name, phone and Active switch can change.' : !f.asSupplier ? 'only the name and phone can change.' : 'its address stays as it is.'}
           </div>}
           <div style={{ marginBottom: 12 }}>
             <label style={lbl}>Address</label>
@@ -135,8 +135,8 @@ export default function ContactModal({ contact, canEdit, onClose, onSaved, addTo
               </div>
               <div>
                 <label style={lbl}>Active supplier</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36, ...(supLocked ? lockedField : {}) }}>
-                  <Toggle size="sm" on={f.active} label="Active supplier" onToggle={() => { if (!ro && !supLocked) set({ active: !f.active }); }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36 }}>
+                  <Toggle size="sm" on={f.active} label="Active supplier" onToggle={() => { if (!ro) set({ active: !f.active }); }} />
                   <span style={{ fontSize: 11, color: T.tx3 }}>{f.active ? 'shown in the PO picker' : 'hidden from the PO picker'}</span>
                 </div>
               </div>
