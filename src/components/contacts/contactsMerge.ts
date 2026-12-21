@@ -1,8 +1,12 @@
 // One contact list from two masters (pure — no React, no Supabase, so the
 // harness can drive it). A customer (cash_challan_customers) and a supplier
-// (po_vendors) are the SAME contact when their phones match or their names
-// match ignoring case and spacing; such a contact is one row carrying both
-// ids. Everything else is a customer-only or supplier-only row.
+// (po_vendors) are the SAME contact when their names match ignoring case and
+// spacing; such a contact is one row carrying both ids. Everything else is a
+// customer-only or supplier-only row. A shared phone alone does not join two
+// records (21 Dec 2026): several customers were saved with one jobworker's
+// number, and since a new name now reaches every record of the contact, a
+// save of such a row would have renamed that jobworker's purchase orders and
+// jobs.
 export interface ContactRow {
   key: string;
   name: string;
@@ -21,19 +25,15 @@ export const digits = (s: string | null | undefined) => (s || '').replace(/\D/g,
 const nameKey = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
 export function mergeContacts(customers: CustomerSrc[], vendors: VendorSrc[]): ContactRow[] {
-  const byPhone = new Map<string, VendorSrc>();
   const byName = new Map<string, VendorSrc>();
   for (const v of vendors) {
-    const p = digits(v.phone);
-    if (p.length >= 10 && !byPhone.has(p)) byPhone.set(p, v);
     const n = nameKey(v.name);
     if (n && !byName.has(n)) byName.set(n, v);
   }
   const used = new Set<string>();
   const out: ContactRow[] = [];
   for (const c of customers) {
-    const p = digits(c.phone);
-    const hit = (p.length >= 10 ? byPhone.get(p) : undefined) || byName.get(nameKey(c.name)) || null;
+    const hit = byName.get(nameKey(c.name)) || null;
     const v = hit && !used.has(hit.id) ? hit : null;
     if (v) used.add(v.id);
     out.push({

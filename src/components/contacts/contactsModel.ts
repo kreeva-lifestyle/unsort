@@ -20,11 +20,31 @@ export async function loadContacts(): Promise<ContactRow[]> {
   return mergeContacts(c.data as CustomerSrc[], v.data as VendorSrc[]);
 }
 
-/** save_contact (SECURITY INVOKER): one transaction across both tables.
- *  Issued challans and POs are never touched — they keep their snapshot. */
+/** How many records use the contact (contact_uses). Once any does, only its
+ *  name and phone may change — the database refuses the rest
+ *  (contact_lock_used), and a new name or phone is copied onto its challans,
+ *  orders, POs and open jobs (contact_carry_name). */
+export type ContactUses = { challans: number; orders: number; pos: number; jobs: number };
+export async function loadContactUses(c: ContactRow): Promise<ContactUses> {
+  const { data, error } = await supabase.rpc('contact_uses', { p_customer_id: c.customerId, p_vendor_id: c.vendorId });
+  if (error) throw error;
+  return data as ContactUses;
+}
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** "78 challans and 27 orders" — empty when nothing uses the contact. */
+export function usesText(u: ContactUses | null): string {
+  if (!u) return '';
+  const parts = [u.challans && plural(u.challans, 'challan'), u.orders && plural(u.orders, 'order'),
+    u.pos && plural(u.pos, 'purchase order'), u.jobs && plural(u.jobs, 'job')].filter(Boolean) as string[];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
+}
+
+/** save_contact (SECURITY INVOKER): one transaction across both tables. A
+ *  value sent back as the form showed it keeps each record's own. */
 /** delete_contact (SECURITY INVOKER): removes the customer and/or supplier
  *  record in one transaction, and refuses when any challan, pending order
- *  or PO still points at it — nothing is ever orphaned. */
+ *  or PO still points at it. Jobs are checked on the screen first
+ *  (ContactModal) until the database checks them too. */
 export async function deleteContact(c: ContactRow): Promise<void> {
   const { error } = await supabase.rpc('delete_contact', { p_customer_id: c.customerId, p_vendor_id: c.vendorId });
   if (error) throw error;
