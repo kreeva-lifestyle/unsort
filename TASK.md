@@ -598,7 +598,11 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   already refuses it, so nothing can be saved with it), and an old
   summary view nothing uses that still has a dry clean count, and the
   old 8-box and 9-box versions of the jobwork receive save (renamed and
-  switched off on 16 and 18 Dec).
+  switched off on 16 and 18 Dec). And two Contacts checks (21 Dec): the
+  database itself refusing to remove a jobworker that jobs use (today the
+  Contacts screen refuses it), and a new name also reaching closed jobs
+  (today open jobs only; the jobworker's statement already shows the new
+  name).
 - **Home: "Needs attention" (9 Dec). Two things to decide.**
   Home now shows overdue payments, Flow steps stuck, purchase orders
   late and job work late. Dry clean and pending handovers are gone from
