@@ -17,7 +17,7 @@ import SkuInput from '../ui/SkuInput';
 import SuggestInput from '../ui/SuggestInput';
 import DateInput from '../ui/DateInput';
 import SkuThumb from '../ui/SkuThumb';
-import MaterialRows from './MaterialRows';
+import JobFormMaterials from './JobFormMaterials';
 import { JOB_TYPES, QTY_UNITS, today, inr, unitLabel, validQty, isEmbroidery, type JobDetail } from './jobworkModel';
 import { saveJob, costingFor, type JobDraft, type MaterialDraft, type CostingRef } from './jobworkApi';
 import { rateHints, materialHints, rowsAfterPick, stitchRates } from './jobworkCosting';
@@ -26,7 +26,6 @@ import { createFromDraft, startForm, toDraftForm, rowsToSave } from './jobworkDr
 import { startFromPo, type JobPrefill } from './jobworkFromPo';
 import PoFabricNote from './PoFabricNote';
 import JobEmbroidery from './JobEmbroidery';
-import SkuFabricTable from './SkuFabricTable';
 import { forSave } from './jobworkEmbroidery';
 import JobFormActions, { useLeaveGuard, type Busy } from './JobFormActions';
 import ConfirmModal from '../ui/ConfirmModal';
@@ -60,6 +59,8 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
     form: draftForm, onClose, onDrafts: () => onDrafts?.(), addToast });
   useBackClose(true, guard.back);
   const locked = useMemo(() => new Set(edit?.entries.flatMap(e => e.jobwork_entry_lines.map(l => l.material_id)) ?? []), [edit]);
+  // Once the job went out its material stays as it went (owner, 21 Dec 2026): shown, not edited.
+  const sentOn = useMemo(() => edit?.entries.filter(e => e.kind === 'out').map(e => e.entry_date).sort()[0] ?? null, [edit]);
   const [costing, setCosting] = useState<CostingRef | null>(null);
   // The photo is asked for only once the SKU is real (picked, or an existing job / costing sheet) — never per keystroke.
   const [picked, setPicked] = useState(!!edit || !!draft?.form.sku || !!prefill);
@@ -176,15 +177,8 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           </div>
           {prefill && <PoFabricNote poNumber={prefill.po.number} fabric={prefill.fabric} together={prefill.together} mats={mats} onMats={setMats} handover={handover} onHandover={setHandover} />}
           {emb && <JobEmbroidery sku={d.sku} rows={d.subcomponents} onChange={x => patch({ subcomponents: x })} auto={!edit} stitch={stitchRates(costing?.components)} />}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', marginBottom: 6 }}>
-              <label style={{ ...S.fLabel, marginBottom: 0 }}>Material given</label>
-              <span style={{ fontSize: 10, color: T.tx3 }}>unit · quantity — a row for each TP</span>
-              {missing.length > 0 && (edit || mats.some(m => m.name.trim())) && <button type="button" className="jw-add" onClick={() => setMats([...mats.filter(m => m.name.trim()), ...missing])} style={{ ...chip(false), marginLeft: 'auto' }}>+ {missing.length} from costing</button>}
-            </div>
-            {emb && !prefill && <SkuFabricTable sku={d.sku} mats={mats} onMats={setMats} saved={edit?.materials} jw={j?.jw_number} />}
-            <MaterialRows rows={mats} onChange={setMats} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
-          </div>
+          <JobFormMaterials mats={mats} setMats={setMats} sentOn={sentOn} missing={missing} chip={chip} isEdit={!!edit} fabricTable={emb && !prefill}
+            sku={d.sku} saved={edit?.materials} jw={j?.jw_number} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           {field('Notes', false, <textarea value={d.notes} onChange={e => patch({ notes: e.target.value })} rows={2} placeholder="Design, colour, special instructions…"
             style={{ ...S.fInput, width: '100%', height: 'auto', minHeight: 60, resize: 'vertical', lineHeight: 1.5 }} />)}
           {error && <div style={S.errorBox}>{error}</div>}

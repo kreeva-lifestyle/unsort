@@ -100,15 +100,8 @@ export async function floorFileUrls(person: string, paths: string[]): Promise<Re
   if (!res?.ok) throw new Error(res?.reason || 'flow-files');
   return res.urls ?? {};
 }
-/** A key for one save. The form makes it once when it opens and sends it with every try, so a save that reached the
- *  server while the phone said "not saved" is not written a second time (the server ignores a key it already has). */
-export function newKey(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
+/** A key for one save (src/lib/newKey.ts): the floor forms make it once and send it with every try. */
+export { newKey } from '../../../lib/newKey';
 export const floorCut = async (person: string, step: string, component: string | null, lots: Lot[], date: string, key: string, note = ''): Promise<FloorData> =>
   shape(pass ? await door('cut', { person, step, component, lots, date, key, note })
     : must(await supabase.rpc('flow_floor_cut', { p_person: person, p_step: step, p_component: component, p_lots: lots, p_date: date, p_key: key, p_note: note })));
