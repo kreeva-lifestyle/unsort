@@ -21,9 +21,9 @@ export async function loadContacts(): Promise<ContactRow[]> {
 }
 
 /** How many records use the contact (contact_uses). Once any does, only its
- *  name and phone may change — the database refuses the rest
- *  (contact_lock_used), and a new name or phone is copied onto its challans,
- *  orders, POs and open jobs (contact_carry_name). */
+ *  name, phone and (for a supplier) Active switch may change — the database
+ *  refuses the rest (contact_lock_used), and a new name or phone is copied
+ *  onto its challans, orders, POs and open jobs (contact_carry_name). */
 export type ContactUses = { challans: number; orders: number; pos: number; jobs: number };
 export async function loadContactUses(c: ContactRow): Promise<ContactUses> {
   const { data, error } = await supabase.rpc('contact_uses', { p_customer_id: c.customerId, p_vendor_id: c.vendorId });
