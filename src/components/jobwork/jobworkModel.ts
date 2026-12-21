@@ -110,6 +110,15 @@ export function materialBalances(d: Pick<JobDetail, 'materials' | 'entries'>, pc
 
 /** Rejected pieces we hold that can still go back for rework. */
 export const rejectedHeld = (j: Pick<JobworkSummary, 'pcs_rejected' | 'pcs_rework'>) => Math.max(0, j.pcs_rejected - j.pcs_rework);
+/** Material rows the job lists and has not sent in full (a costing row: pieces × usage) — what Send out still gives. */
+export function leftToSend(d: Pick<JobDetail, 'materials' | 'entries'>, pieces: number): number {
+  const sent = new Map<string, number>();
+  for (const e of d.entries) if (e.kind === 'out') for (const l of e.jobwork_entry_lines) sent.set(l.material_id, (sent.get(l.material_id) ?? 0) + n(l.qty));
+  return d.materials.filter(m => {
+    const listed = m.qty != null ? n(m.qty) : m.per_piece != null ? n(m.per_piece) * pieces : null;
+    return !m.removed && listed != null && listed - (sent.get(m.id) ?? 0) > 0.0005;
+  }).length;
+}
 
 export type TimelineRow =
   | { kind: 'out' | 'in'; date: string; at: string; entry: EntryWithLines }

@@ -159,7 +159,15 @@ export async function addEntry(orderId: string, kind: JobworkEntryKind, e: {
   return { error };
 }
 export const deleteEntry = (id: string) => supabase.from('jobwork_entries').delete().eq('id', id);
-export const addPayment = (p: JobworkPaymentInsert) => supabase.from('jobwork_payments').insert(p);
+/** One payment, saved once (owner, 21 Dec 2026): `key` is made when the Pay box opens, so a Save sent twice adds one
+ *  payment; `seenPaid` is what the box showed as paid, so a payment someone made meanwhile is seen before paying again. */
+export async function addPayment(p: JobworkPaymentInsert, key: string, seenPaid: number) {
+  const { data, error } = await supabase.rpc('add_jobwork_payment', {
+    p_order_id: p.order_id, p_amount: p.amount, p_pay_date: p.pay_date ?? null, p_mode: p.mode,
+    p_reference: p.reference ?? null, p_note: p.note ?? null, p_key: key, p_seen_paid: seenPaid,
+  });
+  return { already: !!(data as { already?: boolean } | null)?.already, error };
+}
 export const deletePayment = (id: string) => supabase.from('jobwork_payments').delete().eq('id', id);
 export const setStatus = (id: string, status: 'open' | 'closed' | 'cancelled', reason = '') =>
   supabase.rpc('set_jobwork_status', { p_order_id: id, p_status: status, p_reason: reason });

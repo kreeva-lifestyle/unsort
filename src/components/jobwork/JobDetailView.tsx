@@ -22,7 +22,7 @@ import { jobImage, vendorImage, type ShareImage } from './jobworkShare';
 import JobSharePreview from './JobSharePreview';
 import { SubList } from './SubComponentRows';
 import { subsBack } from './jobworkSubsBack';
-import { materialBalances, rejectedHeld, inr, per, type JobDetail, type TimelineRow, type JobActivityRow } from './jobworkModel';
+import { materialBalances, rejectedHeld, leftToSend, inr, per, type JobDetail, type TimelineRow, type JobActivityRow } from './jobworkModel';
 import UrgentSheet from '../ui/UrgentSheet';
 
 type Sheet = null | 'out' | 'in' | 'pay' | 'close' | 'edit' | 'share' | 'more' | 'urgent';
@@ -69,8 +69,9 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
   const done = () => { setSheet(null); reload(); onChanged(); };
   if (!d) return <div style={{ padding: 40, textAlign: 'center', fontSize: 12, color: T.tx3 }}>Loading job…</div>;
   const { job } = d, open = job.status === 'open';
-  // Send out has something to record: the hand-over, material, or rework.
-  const canSend = open && (job.out_count === 0 || d.materials.some(m => !m.removed) || rejectedHeld(job) > 0);
+  // Send out (owner, 21 Dec 2026, "Lock the material"): shown while the job has something to hand over — the hand-over
+  // itself, or material it lists that has not gone — and after that only as "Send for rework" while rejected pieces wait.
+  const sendLabel = !open ? null : job.out_count === 0 || leftToSend(d, job.pieces) > 0 ? 'Send out' : rejectedHeld(job) > 0 ? 'Send for rework' : null;
 
   // Build the statement, then show it full screen (Close · Print · Share) before it goes anywhere.
   const share = async (what: 'job' | 'vendor', money: boolean) => {
@@ -106,7 +107,7 @@ export default function JobDetailView({ id, onBack, onChanged, addToast }: {
   const actions = (cls: string) => (
     <div className={cls} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       {act('Receive', () => setSheet('in'), true, !open)}
-      {act('Send out', () => setSheet('out'), false, !canSend)}
+      {act(sendLabel ?? 'Send out', () => setSheet('out'), false, !sendLabel)}
       {act('Pay', () => setSheet('pay'), false, !boss || job.status === 'cancelled')}
       {act(busy === 'Preparing…' ? 'Preparing…' : 'Share', () => setSheet('share'))}
       {act('⋯ More', () => setSheet('more'))}

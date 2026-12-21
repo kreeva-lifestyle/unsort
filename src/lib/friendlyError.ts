@@ -76,6 +76,10 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   // each sentence names the thing, the numbers and what to do first.
   if (l.includes(' still to come — ') || l.includes(' already came back') || l.includes('this receipt cannot be deleted')
     || l.includes('this send-out cannot be deleted')) return msg;
+  // Jobwork and PO locks (owner, 21 Dec 2026): a PO a job uses or goods came on, a reopen whose fabric is taken,
+  // Send out's limits, the material once it went out, and a payment someone recorded meanwhile.
+  if (['it cannot be cancelled', 'its receipts cannot be removed', 'cannot be reopened:', 'is left to send', 'already went out',
+    'hands over all the material', 'has no quantity on the job', 'it cannot be changed', 'was just recorded on jw #'].some(p => l.includes(p))) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

@@ -24,8 +24,10 @@ const TEXT: Record<Step, { idle: string; busy: string; done: string }> = {
   reopen: { idle: 'Reopen', busy: 'Reopening…', done: 'Purchase order reopened' },
 };
 
-export default function POStageActions({ po: livePo, items: liveItems, canManage, onChanged, waitLanded, busy: sheetBusy, holding, setBusy: setSheetBusy, onReceive, onCloseRemaining, onCancel, addToast }: {
+export default function POStageActions({ po: livePo, items: liveItems, canManage, usedByJobs, onChanged, waitLanded, busy: sheetBusy, holding, setBusy: setSheetBusy, onReceive, onCloseRemaining, onCancel, addToast }: {
   po: PurchaseOrder; items: PurchaseOrderItem[]; canManage: boolean;
+  /** A job (not cancelled) is linked to this PO. */
+  usedByJobs: boolean;
   /** Re-reads the order. */
   onChanged: () => void | Promise<void>;
   /** Resolves once the rail shows the order's new stage. */
@@ -64,7 +66,8 @@ export default function POStageActions({ po: livePo, items: liveItems, canManage
   const canReceive = open;
   const canClose = open && canManage && items.some(it => pendingOf(it) > 0);
   const canReopen = po.status === 'closed' && canManage;
-  const canCancel = !['completed', 'cancelled'].includes(po.status) && canManage;
+  // Owner, 21 Dec 2026: a PO goods came on, or a job uses, is never cancelled (Close remaining ends the rest).
+  const canCancel = !['completed', 'cancelled'].includes(po.status) && canManage && !usedByJobs && !items.some(it => Number(it.received_qty) > 0);
   if (!canApprove && !canSend && !canReceive && !canClose && !canReopen && !canCancel) return null;
 
   const got = receivedOf(items);

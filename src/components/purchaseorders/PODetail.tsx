@@ -91,13 +91,11 @@ export default function PODetail({ po: livePo, items: liveItems, receipts: liveR
   const removeReceipt = async (r: PurchaseOrderReceipt) => {
     if (busy) return;
     const item = items.find(it => it.id === r.po_item_id);
-    // A receipt whose TPs an open job lists stays: removing it would free those TPs for a second job.
-    if (r.tps?.length) {
-      const { data: used, error: ue } = await supabase.from('jobwork_materials').select('jobwork_orders!inner(jw_number, status)').eq('po_receipt_id', r.id).eq('removed', false).neq('jobwork_orders.status', 'cancelled');
-      if (ue) { addToast(friendlyError(ue), 'error'); return; }
-      const jobs = [...new Set(((used ?? []) as unknown as { jobwork_orders: { jw_number: number } | { jw_number: number }[] }[]).map(u => (Array.isArray(u.jobwork_orders) ? u.jobwork_orders[0] : u.jobwork_orders)?.jw_number).filter(Boolean))];
-      if (jobs.length) { addToast(`This receipt's TPs are on ${jobs.map(j => `JW #${j}`).join(', ')} — take them off the job first, then remove the receipt.`, 'error'); return; }
-    }
+    // Once a job uses this PO, what came on it stays (owner, 21 Dec 2026): the database refuses it; the sheet says so first.
+    const { data: used, error: ue } = await supabase.rpc('po_jobs', { p_po_id: po.id });
+    if (ue) { addToast(friendlyError(ue), 'error'); return; }
+    const jobs = ((used ?? []) as { jw_number: number }[]).map(u => u.jw_number).sort((a, b) => a - b);
+    if (jobs.length) { addToast(`PO #${po.po_number} is used by ${jobs.map(j => `JW #${j}`).join(', ')} — its receipts cannot be removed`, 'error'); return; }
     const ok = await ask({ title: 'Remove this receipt?', message: `This removes the entry of +${Number(r.received_qty)}${item ? ` for ${item.item_name}` : ''}. The received total will be reduced — you can receive the correct amount again.`, confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true });
     if (!ok) return;
     setBusy('r' + r.id);
@@ -143,7 +141,7 @@ export default function PODetail({ po: livePo, items: liveItems, receipts: liveR
             {/* The hero: title, status pill, the pipeline rail (the light travels when the order moves on), the latest event and who. */}
             <PORailCard po={livePo} items={liveItems} shown={shown} audit={audit} names={names} statusColors={statusColors} onLanded={() => { land(); landRef.current?.(); }} />
             {po.is_urgent && po.urgent_reason && <div style={{ fontSize: 12, color: T.tx2, marginBottom: 12 }}><b style={{ color: T.re }}>Urgent:</b> {po.urgent_reason}</div>}
-            <POStageActions po={po} items={items} canManage={canManage} onChanged={onChanged} waitLanded={waitLanded} busy={busy} holding={holding} setBusy={setBusy} onReceive={onReceive} onCloseRemaining={() => setClosing(true)} onCancel={() => setCancelPo(true)} addToast={addToast} />
+            <POStageActions po={po} items={items} canManage={canManage} usedByJobs={!!jw.jobs?.some(j => j.status !== 'cancelled')} onChanged={onChanged} waitLanded={waitLanded} busy={busy} holding={holding} setBusy={setBusy} onReceive={onReceive} onCloseRemaining={() => setClosing(true)} onCancel={() => setCancelPo(true)} addToast={addToast} />
             {rev && <POReviseNotice key={rev.id} po={po} items={items} rev={rev} onDone={() => { void onChanged(); }} addToast={addToast} />}
             <POHeaderInfo po={po} costingSku={costingSku} names={names} jobs={jw.jobs} />
 

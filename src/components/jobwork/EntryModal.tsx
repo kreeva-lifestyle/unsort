@@ -1,9 +1,9 @@
-// Record one movement on a job. SEND OUT: material quantities given — each
-// row comes filled with what the job lists for it and has not gone yet (a
-// row per TP), with the total under them — and any
-// rejected pieces going back for rework; the first send-out may be empty —
-// it is the hand-over itself (a job with no materials has nothing else to
-// enter). RECEIVE: pieces OK / rejected and leftover material returned — one
+// Record one movement on a job. SEND OUT (owner, 21 Dec 2026, "Lock the
+// material"): everything the job lists and has not gone yet goes in one go, as
+// listed (a row per TP, the total under them) — nothing is typed — with any
+// rejected pieces going back for rework; with no material left to give it only
+// sends rejected pieces back for rework; the first send-out of a job with no
+// materials is the hand-over itself. RECEIVE: pieces OK / rejected and leftover material returned — one
 // box for a material, spread over its rows, and the jobworker's challan /
 // invoice number (owner, 16 Dec 2026). On an embroidery job a receipt also
 // takes what came back of each sub-component, beside what was given to make,
@@ -20,6 +20,7 @@ import DateInput from '../ui/DateInput';
 import { addEntry } from './jobworkApi';
 import JwChallanSeen from './JwChallanSeen';
 import ReceiveSubs from './ReceiveSubs';
+import SendOutList from './SendOutList';
 import { subsBack, subsToMake, subKey, subUnitWord } from './jobworkSubsBack';
 import { today, qty, qu, unitShort, validQty, materialBalances, groupBalances, rowsWord, rejectedHeld, totalByUnit, n, type JobDetail, type MaterialGroup } from './jobworkModel';
 
@@ -51,9 +52,10 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   // Embroidery: what comes back of each sub-component now, by name.
   const subRows = kind === 'in' ? subsToMake(detail.subcomponents ?? []) : [], back = subsBack(detail.entries);
   const [sq, setSq] = useState<Record<string, string>>({});
-  // Send out opens with every listed quantity that has not gone yet filled in: 16 TPs are confirmed, not retyped.
-  // Not while rejected pieces are with us: this sheet may be opened only to send those back, and held-back fabric must not go with them.
-  const [q, setQ] = useState<Record<string, string>>(() => kind === 'out' && held === 0 ? Object.fromEntries(rows.filter(r => r.items[0].m.qty != null && need(r)).map(r => [r.key, String(need(r))])) : {});
+  // Receive: what comes back of a material, typed once for it.
+  const [q, setQ] = useState<Record<string, string>>({});
+  // Send out: every row with something still to go, at what is left of it.
+  const toGo = kind === 'out' ? rows.map(r => ({ r, nd: r3(need(r) ?? 0) })).filter(x => x.nd > 0) : [];
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -61,9 +63,9 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   // First send-out: saving it with nothing filled records the hand-over date.
   const firstOut = kind === 'out' && job.out_count === 0;
   const u = job.qty_unit, word = u === 'm' ? 'Meters' : 'Pieces';
-  const handOverOnly = firstOut && rows.length === 0 && held === 0;
+  const handOverOnly = firstOut && toGo.length === 0 && held === 0;
+  const reworkOnly = kind === 'out' && !firstOut && toGo.length === 0;
   const typed = (r: MaterialGroup) => Number(q[r.key] || 0);
-  const sending = rows.filter(r => typed(r) > 0).length;
   // A return is taken off the material's rows in turn, each up to what it still has out.
   const spread = (r: MaterialGroup, total: number) => { let left = total; return r.items.map(b => { const cap = Math.max(0, b.sent - b.returned), take = kind === 'out' ? left : Math.min(left, cap); left -= take; return { material_id: b.m.id, qty: kind === 'out' ? take : Math.min(cap, r3(take)) }; }); };
   const submit = async () => {
@@ -86,14 +88,14 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
       if (x > left + 1e-9) return setError(left > 0 ? `Only ${qty(left)} ${w} of ${r.name} still to come` : `All ${qty(r.qty)} ${w} of ${r.name} already came back`);
       if (x > 0) subs.push({ name: r.name, qty: x });
     }
-    const lines = rows.flatMap(r => spread(r, typed(r)));
+    const lines = kind === 'out' ? toGo.map(x => ({ material_id: x.r.key, qty: x.nd })) : rows.flatMap(r => spread(r, typed(r)));
     const empty = lines.every(l => !l.qty) && nums.every(x => !x) && !subs.length;
-    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()}${subRows.length ? ', sub-components' : ''} or material that came back` : 'Enter what was sent');
+    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()}${subRows.length ? ', sub-components' : ''} or material that came back` : `Enter the rejected ${word.toLowerCase()} going back for rework`);
     setSaving(true);
     const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines, challan: kind === 'in' ? challan : '', subs });
     setSaving(false);
     if (err) { setError(friendlyError(err)); return; }
-    addToast(kind === 'in' ? `Received on JW #${job.jw_number}` : empty ? `JW #${job.jw_number} handed over to ${job.vendor_name}` : `Sent out on JW #${job.jw_number}`, 'success');
+    addToast(kind === 'in' ? `Received on JW #${job.jw_number}` : empty ? `JW #${job.jw_number} handed over to ${job.vendor_name}` : reworkOnly ? `${qu(nums[2], u)} sent back for rework on JW #${job.jw_number}` : `Sent out on JW #${job.jw_number}`, 'success');
     onSaved();
   };
 
@@ -106,7 +108,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
       <div className="modal-inner" style={{ ...S.modalBox, width: 460 }} onClick={e => e.stopPropagation()}>
         <div style={S.modalHead}>
           <div style={{ minWidth: 0 }}>
-            <div style={S.modalTitle}>{kind === 'in' ? 'Receive' : 'Send out'}</div>
+            <div style={S.modalTitle}>{kind === 'in' ? 'Receive' : reworkOnly ? 'Send for rework' : 'Send out'}</div>
             <div style={{ fontSize: 10, color: T.tx3, marginTop: 2 }}>JW #{job.jw_number} · {job.sku} · {job.vendor_name}</div>
           </div>
           <button type="button" onClick={onClose} style={S.modalClose} aria-label="Close">&#215;</button>
@@ -116,7 +118,9 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
             <div style={{ fontSize: 11, color: T.tx2, lineHeight: 1.55, background: T.glass1, border: `1px solid ${T.bd}`, borderRadius: T.rSm, padding: '8px 10px' }}>
               {handOverOnly
                 ? <>Records the day the work went to <b style={{ color: T.tx }}>{job.vendor_name}</b> — the job then shows <b style={{ color: T.tx }}>With jobworker</b>. To also track fabric, lining or thread given, add materials under ⋯ More → Edit job.</>
-                : <>Use this whenever something goes to <b style={{ color: T.tx }}>{job.vendor_name}</b>: material for the job{held > 0 ? `, or rejected ${word.toLowerCase()} going back for rework` : ''}.{firstOut ? ' Saved empty, it just records the hand-over date.' : ''} Each send-out is dated on the timeline and the shared statement.</>}
+                : reworkOnly
+                  ? <>Rejected {word.toLowerCase()} going back to <b style={{ color: T.tx }}>{job.vendor_name}</b> for rework. The material went with the job and is not sent again.</>
+                  : <>Everything the job lists goes to <b style={{ color: T.tx }}>{job.vendor_name}</b> now, as listed — the quantities can't be changed here.{firstOut ? ' To change them, close this and use ⋯ More → Edit job first.' : ''} After this the job's material can't be changed.</>}
             </div>
           )}
           <div className={kind === 'in' ? 'two-col' : undefined} style={kind === 'in' ? { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } : undefined}>
@@ -136,23 +140,22 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
           {kind === 'out' && held > 0 && (
             <div><label style={S.fLabel}>Rejected {word.toLowerCase()} sent back for rework <span style={{ color: T.tx3, textTransform: 'none', letterSpacing: 0 }}>({qu(held, u)} with us)</span></label>{numInput(rework, setRework, `Rework ${word.toLowerCase()}`)}</div>
           )}
-          {rows.length > 0 && (
+          {kind === 'out' && toGo.length > 0 && <SendOutList rows={toGo.map(x => ({ key: x.r.key, name: x.r.name, unit: x.r.unit, qty: x.nd, tp: x.r.items[0].m.po_tp_no }))} />}
+          {kind === 'in' && rows.length > 0 && (
             <div>
-              <label style={S.fLabel}>{kind === 'in' ? 'Material returned (leftover)' : 'Material given'}</label>
+              <label style={S.fLabel}>Material returned (leftover)</label>
               {rows.map(r => {
-                const nd = kind === 'out' ? need(r) : null, u = unitShort(r.unit), costed = r.items.every(b => b.m.per_piece != null);
+                const u = unitShort(r.unit), costed = r.items.every(b => b.m.per_piece != null);
                 // Receive: the tap fills the expected leftover (sent − returned −
                 // used by OK pieces) when a usage/pc is known, else what is unreturned.
                 const back = r3(costed ? Math.max(0, r.held) : out(r));
-                const hint = kind === 'in' ? (costed ? `leftover expected ${qty(back)} ${u}` : `${qty(back)} ${u} not returned`)
-                  : r.items[0].m.qty != null ? (nd ? `to give ${qty(nd)} ${u}` : `all ${qty(r.sent)} ${u} given`)
-                  : nd != null ? `needs ${qty(nd)} ${u} more` : `sent so far ${qty(r.sent)} ${u}`;
+                const hint = costed ? `leftover expected ${qty(back)} ${u}` : `${qty(back)} ${u} not returned`;
                 return (
                   <div key={r.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 120px', gap: 10, alignItems: 'center', marginBottom: 8 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} <span style={{ fontWeight: 400, color: T.tx3, fontSize: 11 }}>{kind === 'in' ? `${qty(r.sent)} ${u} given` : r.unit}{r.rows > 1 ? ` · ${rowsWord(r.rows, r.unit)}` : ''}</span></div>
-                      <button type="button" className="touch44" disabled={kind === 'out' ? !nd : back <= 0}
-                        onClick={() => setQ(x => ({ ...x, [r.key]: String(kind === 'out' ? r3(nd ?? 0) : back) }))}
+                      <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name} <span style={{ fontWeight: 400, color: T.tx3, fontSize: 11 }}>{`${qty(r.sent)} ${u} given`}{r.rows > 1 ? ` · ${rowsWord(r.rows, r.unit)}` : ''}</span></div>
+                      <button type="button" className="touch44" disabled={back <= 0}
+                        onClick={() => setQ(x => ({ ...x, [r.key]: String(back) }))}
                         style={{ background: 'none', border: 'none', padding: '4px 0', fontSize: 10, color: T.ac2, cursor: 'pointer', fontFamily: T.sans }}>{hint}</button>
                     </div>
                     {numInput(q[r.key] ?? '', v => setQ(x => ({ ...x, [r.key]: v })), `${r.name} quantity`)}
@@ -161,7 +164,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
               })}
               {rows.length > 1 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: `1px solid ${T.bd}`, paddingTop: 8, fontSize: 12, color: T.tx3 }}>
-                  <span>Total{kind === 'in' ? ' returned' : sending > 1 ? ` of ${sending} rows` : ''}</span>
+                  <span>Total returned</span>
                   <b style={{ fontFamily: T.mono, fontSize: 14, color: T.tx }}>{totalByUnit(rows.map(r => ({ unit: r.unit, qty: typed(r) }))) || '0'}</b>
                 </div>
               )}
@@ -172,7 +175,7 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
             <button type="button" onClick={submit} style={{ ...S.btnPrimary, flex: 1, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>
-              {saving ? 'Saving…' : kind === 'in' ? 'Save receipt' : handOverOnly ? 'Mark handed over' : 'Save send-out'}
+              {saving ? 'Saving…' : kind === 'in' ? 'Save receipt' : handOverOnly ? 'Mark handed over' : reworkOnly ? 'Send for rework' : 'Send out all'}
             </button>
           </div>
         </div>

@@ -582,10 +582,7 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      jobs (72 today). Fine for years; to widen when it gets close.
   2. The jobworker statement (Share → all open jobs) loads each job one
      by one, slow past about 50 jobs. To speed up when it gets close.
-  3. Removing a PO receipt whose TPs are on a job: the screen refuses
-     it. The database refusing it too needs your approval at the
-     screen, in the same visit as the leftovers below.
-  4. Fabric from a PO: a job that is still open keeps the full amount it
+  3. Fabric from a PO: a job that is still open keeps the full amount it
      lists, even if less went out. If a job will not need all of it,
      lower the amount on that job so the rest can go to another job.
 - **Flow: old database leftovers to remove.** Three unused save functions
@@ -642,8 +639,9 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   be for admin only, and in which parts. Nothing was changed here.
 - **Jobwork JW #67: 1 m short of what you said.** It went out on 5 Dec as
   17 TPs, 1,591.5 m in all; you said the lot is 1,592.50 m. The first TP is
-  saved as 82 (your screenshot showed 83). If 83 is right: ⋯ More → Edit
-  job, change it, save, then Send out the 1 m it shows as still to give.
+  saved as 82 (your screenshot showed 83). Since 21 Dec a job's material
+  can't be changed once it went out, so Edit job no longer fixes it. If 83
+  is right, say so and Claude corrects that one row in the database.
 - **Purchase plan: 0.01 too much on some lines.** For 5.2 m a piece × 48
   pieces the plan says 249.61 m, not 249.6 (a rounding slip; it is never
   too little). About 1 line in 8 has it, and a PO raised from the plan

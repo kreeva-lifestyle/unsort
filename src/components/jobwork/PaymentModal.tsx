@@ -1,12 +1,15 @@
 // Record a payment to the jobworker against one job (admin/manager — RLS
 // enforces it). The amount starts at what is due; paying ahead of receipt
-// is allowed and shows as an advance.
+// is allowed and shows as an advance. Saved once (owner, 21 Dec 2026): the box
+// makes a key when it opens, so a Save sent twice adds one payment, and a payment
+// someone made since it opened is shown before paying again.
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import { numericKeyDown } from '../../lib/numericInput';
 import { useModalLock } from '../../hooks/useModalLock';
+import { newKey } from '../../lib/newKey';
 import { useBackClose } from '../../hooks/useBackClose';
 import DateInput from '../ui/DateInput';
 import { JOBWORK_PAY_MODES, type JobworkPayMode, type JobworkSummary } from '../../types/database';
@@ -29,16 +32,21 @@ export default function PaymentModal({ job, onClose, onSaved, addToast }: {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [key] = useState(newKey);
 
   const submit = async () => {
     if (saving) return;
     const a = Number(amount);
     if (!(a > 0)) return setError('Enter an amount above 0');
     setSaving(true);
-    const { error: err } = await addPayment({ order_id: job.id, amount: Math.round(a * 100) / 100, pay_date: date || today(), mode, reference: reference.trim() || null, note: note.trim() || null });
+    const { already, error: err } = await addPayment({ order_id: job.id, amount: Math.round(a * 100) / 100, pay_date: date || today(), mode, reference: reference.trim() || null, note: note.trim() || null }, key, n(job.paid));
     setSaving(false);
-    if (err) { setError(friendlyError(err)); return; }
-    addToast(`${inr(a)} recorded on JW #${job.jw_number}`, 'success');
+    if (err) {
+      // Paid by someone else since this box opened: show the new balance instead of paying on top of it.
+      if (/was just recorded on JW #/i.test(err.message ?? '')) { addToast(friendlyError(err), 'error'); onSaved(); return; }
+      setError(friendlyError(err)); return;
+    }
+    addToast(already ? `${inr(a)} was already recorded on JW #${job.jw_number}` : `${inr(a)} recorded on JW #${job.jw_number}`, 'success');
     onSaved();
   };
 
