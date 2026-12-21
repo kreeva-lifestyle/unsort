@@ -41,7 +41,7 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
   const { categories } = useSettingsCategories(addToast);
   // Stitch rate history: the database records a change when the sheet is saved, so it is read again then.
   const stitch = useStitchHistory(saved ? product.id : undefined);
-  const s = useCostingSheet({ product, saved, library, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
+  const s = useCostingSheet({ product, saved, library, categories, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
   const { p } = s;
   // A saved, complete component starts folded (compact overview); anything
   // new or with problems starts open. Computed once at mount.
@@ -61,7 +61,7 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
       {phone && <CostingPhone s={s} saved={saved} library={library} topSubs={topSubs} categories={categories} addToast={addToast} jumpRef={phoneJump} stitch={stitch} />}
       {!phone && <div className="cost-layout">
         <div className="cost-main">
-          <CostingHero p={p} uploading={s.uploading} categories={categories}
+          <CostingHero p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory}
             onSku={v => s.patch({ sku: v })} onCategory={v => s.patch({ category: v })} onFile={s.uploadImage} />
 
           <div style={{ height: 14 }} />

@@ -9,11 +9,14 @@ import { useModalLock } from '../../../hooks/useModalLock';
 import { useBackClose } from '../../../hooks/useBackClose';
 import { CostingProduct } from './costingModel';
 import { thumbUrl } from './costingThumbs';
+import LockedCategory from './LockedCategory';
 
 interface Props {
   p: CostingProduct;
   uploading: boolean;
   categories: string[];
+  /** The master sheet's category for this SKU, when it matches one in Settings: shown locked. */
+  masterCategory: string | null;
   problems: { sku: boolean; category: boolean };
   open: boolean;
   onOpen: () => void;
@@ -23,7 +26,7 @@ interface Props {
   onFile: (f: File | undefined) => void;
 }
 
-export default function CostingPhoneHeader({ p, uploading, categories, problems, open, onOpen, onClose, onSku, onCategory, onFile }: Props) {
+export default function CostingPhoneHeader({ p, uploading, categories, masterCategory, problems, open, onOpen, onClose, onSku, onCategory, onFile }: Props) {
   const lines = p.components.reduce((t, c) => t + c.subs.length, 0);
   const sku = p.sku.trim().toUpperCase();
   return (<>
@@ -41,11 +44,11 @@ export default function CostingPhoneHeader({ p, uploading, categories, problems,
       </div>
       <span aria-hidden style={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.ac2, fontSize: 16, flexShrink: 0 }}>✎</span>
     </div>
-    {open && <EditSheet p={p} uploading={uploading} categories={categories} onClose={onClose} onSku={onSku} onCategory={onCategory} onFile={onFile} />}
+    {open && <EditSheet p={p} uploading={uploading} categories={categories} masterCategory={masterCategory} onClose={onClose} onSku={onSku} onCategory={onCategory} onFile={onFile} />}
   </>);
 }
 
-function EditSheet({ p, uploading, categories, onClose, onSku, onCategory, onFile }: Pick<Props, 'p' | 'uploading' | 'categories' | 'onClose' | 'onSku' | 'onCategory' | 'onFile'>) {
+function EditSheet({ p, uploading, categories, masterCategory, onClose, onSku, onCategory, onFile }: Pick<Props, 'p' | 'uploading' | 'categories' | 'masterCategory' | 'onClose' | 'onSku' | 'onCategory' | 'onFile'>) {
   useModalLock();
   useBackClose(true, onClose);
   return createPortal(
@@ -69,12 +72,12 @@ function EditSheet({ p, uploading, categories, onClose, onSku, onCategory, onFil
           </div>
           <div>
             <label style={S.fLabel}>Category <span style={{ color: T.re }}>*</span></label>
-            <select id="cost-f-category" value={p.category || ''} onChange={e => onCategory(e.target.value)} aria-label="Category" required
+            {masterCategory ? <LockedCategory value={masterCategory} height={44} /> : <select id="cost-f-category" value={p.category || ''} onChange={e => onCategory(e.target.value)} aria-label="Category" required
               style={{ ...S.fInput, height: 44, cursor: 'pointer', color: p.category ? T.tx : T.tx3 }}>
               <option value="">Pick a category</option>
               {p.category && !categories.includes(p.category) && <option value={p.category}>{p.category}</option>}
               {categories.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </select>}
           </div>
           <button type="button" onClick={onClose} style={{ ...S.btnPrimary, minHeight: 44, marginTop: 4 }}>Done</button>
         </div>

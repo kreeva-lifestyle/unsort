@@ -18,16 +18,19 @@ import {
 import { canonicalizeNames } from './costingNames';
 import { uploadProductPhoto } from './costingThumbs';
 import { untouched, nameOnly, missingFromMaster, componentFor } from './masterIncludes';
+import { matchMasterCategory } from './masterCategory';
 import { sameComponent } from '../../../lib/componentNames';
 import { withDefault, saveDefaultSupplier } from './supplierDefault';
 
 export type DocKind = 'sheet' | 'plan' | 'raise';
 type Ask = (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
 
-export function useCostingSheet({ product, saved, library, onSaved, addToast, ask }: {
+export function useCostingSheet({ product, saved, library, categories, onSaved, addToast, ask }: {
   product: CostingProduct;
   saved: boolean;
   library: CostingLibrary;
+  /** Settings → Categories, for matching the master sheet's category. */
+  categories: string[];
   onSaved: (p: CostingProduct) => void;
   addToast: (m: string, t?: string) => void;
   ask: Ask;
@@ -50,6 +53,10 @@ export function useCostingSheet({ product, saved, library, onSaved, addToast, as
   const masterHit = resolveSku(index, p.sku)?.product ?? null;
   const masterPrice = masterHit && masterHit.price_exc_gst != null && Number(masterHit.price_exc_gst) > 0 ? Number(masterHit.price_exc_gst) : null;
   useEffect(() => { if (masterPrice && num(p.selling_price ?? '') !== masterPrice) setP(prev => ({ ...prev, selling_price: masterPrice })); }, [masterPrice, p.selling_price]);
+  // Same for the master sheet's CATEGORY when it names one of Settings →
+  // Categories: it fills the box and locks it (owner, 21 Dec 2026).
+  const masterCategory = matchMasterCategory(masterHit?.category, categories);
+  useEffect(() => { if (masterCategory && p.category !== masterCategory) setP(prev => ({ ...prev, category: masterCategory })); }, [masterCategory, p.category]);
   // The master sheet's pieces for the SKU (owner: component = INCLUDES). A new
   // sheet nobody has typed on takes them as its main components, spelled as
   // the library spells them, and keeps taking them while the SKU is still
@@ -174,7 +181,7 @@ export function useCostingSheet({ product, saved, library, onSaved, addToast, as
   };
 
   return {
-    p, patch, errors, errVersion, errorComps, saving, deleting, uploading, pieces, setPieces, pcs, total, masterPrice,
+    p, patch, errors, errVersion, errorComps, saving, deleting, uploading, pieces, setPieces, pcs, total, masterPrice, masterCategory,
     doc, closeDoc: () => setDoc(null), save, openDoc, deleteCosting, uploadImage, patchComp, addComp, removeComp,
     masterComps, missingComps, addMasterComp, pickSupplier,
   };

@@ -72,7 +72,7 @@ export default function CostingPhone({ s, saved, library, topSubs, categories, a
   );
   return (
     <div>
-      <CostingPhoneHeader p={p} uploading={s.uploading} categories={categories} problems={{ sku: skuBad, category: catBad }}
+      <CostingPhoneHeader p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory} problems={{ sku: skuBad, category: catBad }}
         open={headerOpen} onOpen={() => setHeaderOpen(true)} onClose={() => setHeaderOpen(false)}
         onSku={v => s.patch({ sku: v })} onCategory={v => s.patch({ category: v })} onFile={s.uploadImage} />
       <div className="cost-ph-tabs" style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5, background: T.bg, borderBottom: `1px solid ${T.bd}`, margin: '10px 0 12px' }}>
