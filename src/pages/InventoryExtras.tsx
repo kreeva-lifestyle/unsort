@@ -12,20 +12,20 @@ import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../hooks/useNotifications';
 import ExtrasTable from '../components/inventory/ExtrasTable';
 import ExtrasCards from '../components/inventory/ExtrasCards';
+import AddSparePart from '../components/inventory/AddSparePart';
 import { SkeletonRows } from '../components/ui/Skeleton';
 import Empty from '../components/ui/Empty';
 import SuggestInput from '../components/ui/SuggestInput';
 import type {
   Product,
-  ProductComponent,
   InventoryItem,
   ItemComponent,
   InventoryExtra,
 } from '../types/database';
 
 const EXTRAS_LIMIT = 1000;
-const SIZES = ['N/A', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Semi-Stitched'];
-import { isDupatta, isLehenga, isBottomType, isBlouse, mfrFromSku } from '../lib/garmentHelpers';
+import { SIZES } from '../components/inventory/spareFromSku';
+import { isDupatta, isLehenga, isBottomType, isBlouse } from '../lib/garmentHelpers';
 import { exportName, docTitle, fileDate } from '../lib/exportName';
 import { useModalLock } from '../hooks/useModalLock';
 import { escHtml, csvCell } from '../lib/escape';
@@ -42,7 +42,6 @@ export default function InventoryExtras() {
   const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<{ id: string; name: string }[]>([]);
   const [search, setSearch] = useState('');
-  const skuTimer = useRef<ReturnType<typeof setTimeout>>();
   const [catFilter, setCatFilter] = useState('all');
   const [compFilter, setCompFilter] = useState('all');
   const [matchFilter, setMatchFilter] = useState('all');
@@ -54,23 +53,8 @@ export default function InventoryExtras() {
   const [error, setError] = useState('');
   const [editingExtra, setEditingExtra] = useState<InventoryExtra | null>(null);
   const [editForm, setEditForm] = useState({ sku: '', size: '', location: '', manufacturer: '', notes: '' });
-  // Add form
-  const resetAddForm = () => { setFProductId(''); setFComponentId(''); setFSku(''); setFSize(''); setFLocation(''); setFManufacturer(''); setFQty('1'); setFNotes(''); };
-  // Every way out of the Add sheet (×, Cancel, back gesture) clears
-  // the half-typed form so the next open starts clean.
-  const closeAdd = () => { setShowAdd(false); setError(''); resetAddForm(); };
-  const [fProductId, setFProductId] = useState('');
-  const [fComponentId, setFComponentId] = useState('');
-  const [fSku, setFSku] = useState('');
-  const [fSkuSuggestions, setFSkuSuggestions] = useState<string[]>([]);
-  const [showSkuDrop, setShowSkuDrop] = useState(false);
-  const [fSize, setFSize] = useState('');
-  const [fLocation, setFLocation] = useState('');
-  const [fManufacturer, setFManufacturer] = useState('');
+  // Manufacturer suggestions, for the Add and Edit forms.
   const [mfrOptions, setMfrOptions] = useState<string[]>([]);
-  const [fQty, setFQty] = useState('1');
-  const [fNotes, setFNotes] = useState('');
-  const [fComps, setFComps] = useState<ProductComponent[]>([]);
   // Adjust qty
   const [adjustExtra, setAdjustExtra] = useState<InventoryExtra | null>(null);
   const [adjustMode, setAdjustMode] = useState<'add' | 'remove'>('add');
@@ -84,14 +68,11 @@ export default function InventoryExtras() {
   const [completeItem, setCompleteItem] = useState<{ extra: InventoryExtra; item: InventoryItemMatch } | null>(null);
 
   useModalLock(showAdd || !!adjustExtra || !!matchExtra || !!completeItem || !!editingExtra || !!exportHtml);
-  useBackClose(showAdd, closeAdd);
   useBackClose(!!editingExtra, () => setEditingExtra(null));
   useBackClose(!!adjustExtra, () => setAdjustExtra(null));
   useBackClose(!!matchExtra, () => setMatchExtra(null));
   useBackClose(!!completeItem, () => setCompleteItem(null));
   useBackClose(!!exportHtml, () => setExportHtml(null));
-
-  useEffect(() => () => { if (skuTimer.current) clearTimeout(skuTimer.current); }, []);
 
   const fetchExtras = useCallback(async () => {
     try {
@@ -147,29 +128,6 @@ export default function InventoryExtras() {
     return () => { supabase.removeChannel(ch); };
   }, [fetchExtras, debouncedFetchExtras]);
 
-  // SKU autocomplete
-  const searchSkus = useCallback(async (q: string) => {
-    if (q.length < 2) { setFSkuSuggestions([]); return; }
-    const { data } = await supabase.from('inventory_items').select('serial_number').ilike('serial_number', `%${q.replace(/[%_]/g, '\\$&')}%`).limit(10);
-    const unique = [...new Set((data || []).map((r) => r.serial_number).filter((s): s is string => !!s))];
-    setFSkuSuggestions(unique);
-    setShowSkuDrop(unique.length > 0);
-  }, []);
-
-  // Load components when product selected in Add form
-  useEffect(() => {
-    if (!fProductId) { setFComps([]); return; }
-    supabase.from('components').select('id, name, product_id, component_code, description, is_critical, created_at').eq('product_id', fProductId).order('name').then(({ data, error }) => { if (error) addToast('Failed to load components — ' + friendlyError(error), 'error'); setFComps(data || []); });
-  }, [fProductId]);
-
-  // Auto-set size for dupatta components
-  useEffect(() => {
-    if (!fComponentId) return;
-    const comp = fComps.find(c => c.id === fComponentId);
-    if (comp && isDupatta(comp.name)) setFSize('N/A');
-    else if (fSize === 'N/A') setFSize('');
-  }, [fComponentId, fComps, fSize]);
-
   const loadMatches = async (ex: InventoryExtra) => {
     let q = supabase.from('inventory_items').select('id, batch_number, serial_number, size, location, status')
       .eq('status', 'unsorted').eq('serial_number', ex.sku).eq('product_id', ex.product_id);
@@ -214,66 +172,6 @@ export default function InventoryExtras() {
     if (err) { setSaving(false); setError(friendlyError(err)); return; }
     setSaving(false); setError('');
     setEditingExtra(null); addToast('Spare part updated', 'success'); fetchExtras();
-  };
-
-  const addExtra = async () => {
-    if (saving) return;
-    setError('');
-    if (!canEdit) { addToast('You do not have permission to add spare parts', 'error'); return; }
-    if (!fProductId || !fComponentId || !fSku.trim() || !fSize || !fLocation || !fManufacturer.trim()) { setError('All mandatory fields (*) are required'); return; }
-    const comp = fComps.find(c => c.id === fComponentId);
-    const compIsDupatta = comp && isDupatta(comp.name);
-    const compIsLehenga = comp && isLehenga(comp.name);
-    const compIsBottom = comp && isBottomType(comp.name);
-    if (compIsDupatta && fSize !== 'N/A') { setError('Dupatta must have size "N/A"'); return; }
-    if (!compIsDupatta && fSize === 'N/A') { setError('N/A is only allowed for Dupatta/Orhni/Chunni/Stole'); return; }
-    const compIsBlouse = comp && isBlouse(comp.name);
-    if (fSize === 'Semi-Stitched' && !compIsLehenga && !compIsBlouse) { setError('Semi-Stitched is only allowed for Lehenga or Blouse'); return; }
-    if (compIsBottom && (fSize === 'N/A' || fSize === 'Semi-Stitched')) { setError('Bottom/Pant requires a specific size (not N/A or Semi-Stitched)'); return; }
-    const qty = parseInt(fQty) || 0;
-    if (qty < 1) { setError('Initial quantity must be at least 1 (cannot be zero)'); return; }
-    setSaving(true);
-    const prod = products.find(p => p.id === fProductId);
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data, error: err } = await supabase.from('inventory_extras').insert({
-      product_id: fProductId, product_name: prod?.name || '', component_id: fComponentId,
-      component_name: comp?.name || '', sku: fSku.trim(), size: fSize, location: fLocation,
-      manufacturer: fManufacturer.trim(), quantity: qty, notes: fNotes.trim() || null, created_by: user?.id,
-    }).select().maybeSingle();
-    if (err || !data) {
-      if (err?.code === '23505') {
-        // Same part exists. Out-of-stock rows are kept in the DB but hidden
-        // from the list (history + revert need them), so an invisible qty-0
-        // row would otherwise be an inescapable "already exists" trap.
-        // Restock it instead — to the user it looks like the part came back.
-        const { data: existing } = await supabase.from('inventory_extras')
-          .select('id, quantity').eq('product_id', fProductId).eq('component_id', fComponentId)
-          .eq('sku', fSku.trim()).eq('size', fSize).maybeSingle();
-        if (existing && existing.quantity === 0) {
-          const { data: upd, error: upErr } = await supabase.from('inventory_extras')
-            .update({ quantity: qty, location: fLocation, manufacturer: fManufacturer.trim(), notes: fNotes.trim() || null, updated_at: new Date().toISOString() })
-            .eq('id', existing.id).eq('quantity', 0).select().maybeSingle();
-          if (upErr || !upd) { setError(upErr ? friendlyError(upErr) : 'Restock failed — try again'); setSaving(false); return; }
-          const { error: rhErr } = await supabase.from('inventory_extras_history').insert({
-            extra_id: existing.id, action: 'added', quantity_change: qty, quantity_after: qty, reason: 'Restocked', user_id: user?.id,
-          });
-          if (rhErr) addToast('Restocked, but the history log failed — ' + friendlyError(rhErr), 'error');
-          setSaving(false); setShowAdd(false); addToast('Spare part restocked — back in the list', 'success');
-          resetAddForm(); fetchExtras(); return;
-        }
-        setError('This exact part (category+component+SKU+size) already exists — use its Add button to increase quantity');
-      }
-      else setError(err ? friendlyError(err) : 'Save failed');
-      setSaving(false); return;
-    }
-    // History entry
-    const { error: histErr } = await supabase.from('inventory_extras_history').insert({
-      extra_id: data.id, action: 'created', quantity_change: qty, quantity_after: qty, user_id: user?.id,
-    });
-    if (histErr) addToast('Added, but the history log failed — ' + friendlyError(histErr), 'error');
-    setSaving(false); setShowAdd(false); addToast('Spare part added', 'success');
-    resetAddForm();
-    fetchExtras();
   };
 
   const adjustQuantity = async () => {
@@ -443,72 +341,9 @@ export default function InventoryExtras() {
         </div>
       </div>}
 
-      {/* Add Spare Part Modal */}
-      {showAdd && createPortal(<div style={overlay}>
-        <div className="modal-inner" style={modal} onClick={e => e.stopPropagation()}>
-          <div style={{ padding: '13px 18px', borderBottom: `1px solid ${T.bd}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: T.tx }}>Add Spare Part</span><button type="button" onClick={closeAdd} style={S.modalClose} aria-label="Close">&#215;</button>
-          </div>
-          <form onSubmit={e => { e.preventDefault(); addExtra(); }} style={{ padding: 16 }}>
-            <div style={{ marginBottom: 10 }}>
-              <label style={label}>Category * <span style={{ fontWeight: 400, textTransform: 'none' as const, letterSpacing: 0, fontSize: 9, color: T.tx3 }}>Select product category</span></label>
-              <select value={fProductId} onChange={e => { setFProductId(e.target.value); setFComponentId(''); }} style={input}>
-                <option value="">Select category...</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ''}</option>)}
-              </select>
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={label}>Component *</label>
-              <select value={fComponentId} onChange={e => setFComponentId(e.target.value)} style={input} disabled={!fProductId}>
-                <option value="">Select component...</option>
-                {fComps.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div className="inv-extra-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <div style={{ position: 'relative' }}>
-                <label style={label}>SKU *</label>
-                <input value={fSku} onChange={e => { const v = e.target.value; setFSku(v); const autoMfr = mfrFromSku(v); if (autoMfr && (!fManufacturer || mfrFromSku(fSku) === fManufacturer)) setFManufacturer(autoMfr); clearTimeout(skuTimer.current); skuTimer.current = setTimeout(() => searchSkus(v), 300); }} onFocus={() => { if (fSkuSuggestions.length > 0) setShowSkuDrop(true); }} onBlur={() => setTimeout(() => setShowSkuDrop(false), 150)} placeholder="e.g. SW-1234" style={{ ...input, fontFamily: T.mono }} autoComplete="off" />
-                {showSkuDrop && fSkuSuggestions.length > 0 && <div style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: 4, background: T.s2, border: `1px solid ${T.bd2}`, borderRadius: 6, maxHeight: 140, overflowY: 'auto', zIndex: 10, boxShadow: '0 8px 20px rgba(0,0,0,.3)' }}>
-                  {fSkuSuggestions.map(s => <div key={s} onMouseDown={() => { setFSku(s); const autoMfr = mfrFromSku(s); if (autoMfr && (!fManufacturer || mfrFromSku(fSku) === fManufacturer)) setFManufacturer(autoMfr); setShowSkuDrop(false); }} style={{ padding: '7px 12px', cursor: 'pointer', fontSize: 12, fontFamily: T.mono, color: T.ac2, borderBottom: `1px solid ${T.bd}` }} onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.04)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>{s}</div>)}
-                </div>}
-              </div>
-              <div>
-                <label style={label}>Size {(() => { const c = fComps.find(x => x.id === fComponentId); return c && isDupatta(c.name) ? '(N/A for Dupatta)' : '*'; })()}</label>
-                <select value={fSize} onChange={e => setFSize(e.target.value)} style={input} disabled={!!fComponentId && isDupatta(fComps.find(c => c.id === fComponentId)?.name || '')}>
-                  <option value="">Select size...</option>
-                  {SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={label}>Location *</label>
-              <select value={fLocation} onChange={e => setFLocation(e.target.value)} style={input}>
-                <option value="">Select location</option>
-                {locations.map(l => <option key={l.id} value={l.name}>{l.name}</option>)}
-              </select>
-            </div>
-            <div style={{ marginBottom: 10 }}>
-              <label style={label}>Manufacturer *</label>
-              <SuggestInput value={fManufacturer} onChange={setFManufacturer} options={mfrOptions} placeholder="Type or select manufacturer..." style={input} />
-            </div>
-            <div className="inv-extra-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div>
-                <label style={label}>Initial Quantity *</label>
-                <input type="number" min="1" step="1" value={fQty} onKeyDown={e => numericKeyDown(e)} onChange={e => setFQty(e.target.value)} placeholder="1" style={input} />
-              </div>
-              <div>
-                <label style={label}>Notes</label>
-                <input value={fNotes} onChange={e => setFNotes(e.target.value)} placeholder="Optional" style={input} />
-              </div>
-            </div>
-            {error && <div style={{ color: T.re, fontSize: 11, marginBottom: 8 }}>{error}</div>}
-            <div style={{ padding: '14px 0 0', borderTop: `1px solid ${T.bd}`, display: 'flex', justifyContent: 'flex-end', gap: 9 }}>
-              <button type="button" onClick={closeAdd} style={btnGhost}>Cancel</button>
-              <button type="submit" style={{ ...btn, opacity: saving ? 0.5 : 1, pointerEvents: saving ? 'none' : 'auto' }}>{saving ? 'Saving...' : 'Add'}</button>
-            </div>
-          </form>
-        </div>
-      </div>, document.body)}
+      {/* Add Spare Part: its own form (AddSparePart), where the SKU fills the category and size. */}
+      {showAdd && <AddSparePart products={products} locations={locations} mfrOptions={mfrOptions}
+        onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); fetchExtras(); }} addToast={addToast} />}
 
       {/* Adjust Quantity Modal */}
       {adjustExtra && createPortal(<div style={overlay}>
