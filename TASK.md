@@ -572,11 +572,14 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   warns "₹30 more than expected", but only what the ticked bills need is
   recorded and the extra is lost from the Cash Book. Until it refuses,
   tick more bills whenever that yellow line shows. Say when to build it.
-- **iPhone widget "Embroidery out" (18 Dec): add Supabase to its morning
-  task.** The scheduled task "Widget: Embroidery out" was made without the
-  Supabase connector, so its runs cannot read the jobs yet. In Claude →
-  Scheduled → that task, add Supabase under connectors. Until then the
-  widget keeps the numbers of 18 Dec and shows their date.
+- **iPhone widget "Embroidery out": add Supabase to its morning task.**
+  The scheduled task "Widget: Embroidery out" has no connector, so every
+  morning run stops without reading the jobs (checked 26 Dec: each run
+  ends in 10 seconds). A task made again by Claude gets no connector
+  either, so only you can add it: open
+  claude.ai/code/routines/trig_01VSreVpgQpwDAB9n6LYivmD and add Supabase
+  under connectors. Claude put fresh numbers on the widget by hand on
+  26 Dec; until the connector is added they stay at that day.
 - **Jobwork and PO check (16 Dec): what is still open.**
   1. The Jobworker and Type of job filter lists read the newest 2,000
      jobs (72 today). Fine for years; to widen when it gets close.
