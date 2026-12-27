@@ -13,7 +13,7 @@ import { fmtQty, unitOf } from './poStats';
 import { shortDate } from './POHeaderInfo';
 import { STATUS_DOT } from './poSections';
 import type { PurchaseOrder, PurchaseOrderItem } from '../../types/database';
-import { Cap, RateBox, RateNote } from './POReceiveRate';
+import { Cap, RateBox, RateNote, needsRate } from './POReceiveRate';
 
 export type Line = Pick<PurchaseOrderItem, 'id' | 'item_name' | 'fabric_code' | 'sku' | 'component' | 'unit' | 'quantity' | 'received_qty' | 'rate' | 'cancelled_at' | 'sort_order'>;
 export type OpenPo = Pick<PurchaseOrder, 'id' | 'po_number' | 'po_date' | 'status' | 'vendor_id' | 'vendor_name'> & { purchase_order_items: Line[] };
@@ -94,13 +94,14 @@ export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onT
                   <div style={{ fontSize: 10, color: T.tx3, fontFamily: T.mono, marginTop: 2 }}>Ordered {fmtQty(n(l.quantity))} {unitOf(l.unit)} · Received {fmtQty(n(l.received_qty))} · <span style={{ color: left(l) > 0 ? T.yl : T.gr }}>Remaining {fmtQty(left(l))}</span></div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginLeft: 'auto' }}>
-                  <RateBox label={itemLabel(l)} unit={l.unit} current={l.rate} value={rate[l.id] ?? ''} canManage={canManage} onChange={v => onRate(l.id, v)} onEnter={onEnter} />
+                  <RateBox label={itemLabel(l)} unit={l.unit} current={l.rate} value={rate[l.id] ?? ''} canManage={canManage} onChange={v => onRate(l.id, v)} onEnter={onEnter}
+                    missing={needsRate(parseFloat(qty[l.id] || '') || 0, rate[l.id], l.rate)} />
                   <Cap text="Arrived now">
                     <input value={qty[l.id] ?? ''} onChange={e => onQty(l.id, e.target.value)} onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') onEnter(); }}
                       inputMode="decimal" placeholder="0" aria-label={`Received now — ${itemLabel(l)}`} style={{ ...S.fInput, width: 84, fontFamily: T.mono, textAlign: 'right' }} />
                   </Cap>
                 </div>
-                <RateNote unit={l.unit} quantity={n(l.quantity)} current={l.rate} value={rate[l.id]} />
+                <RateNote unit={l.unit} quantity={n(l.quantity)} current={l.rate} value={rate[l.id]} needed={needsRate(parseFloat(qty[l.id] || '') || 0, rate[l.id], l.rate)} />
               </div>
             ))}
           </div>

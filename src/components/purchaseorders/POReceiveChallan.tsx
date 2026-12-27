@@ -24,7 +24,7 @@ import { fileDate } from '../../lib/exportName';
 import POChallanVendors, { OPEN, type ChallanVendor } from './POChallanVendors';
 import POChallanOrders, { ChallanTotal, CHALLAN_COLS, n, left, live, type OpenPo } from './POChallanOrders';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
-import { rateChange, rateError, rateText, sameRate } from './POReceiveRate';
+import { rateChange, rateError, rateText, sameRate, needsRate, NEEDS_RATE } from './POReceiveRate';
 import { itemLabel } from './poItemLabel';
 
 /** What was typed in a PO's receive sheet before "Receive them together": it carries over
@@ -113,6 +113,8 @@ export default function POReceiveChallan({ vendor: given, poId, init, canManage,
     if (!no) { setError('Enter the challan number'); return; }
     const wrong = picked.flatMap(live).find(l => rateError(rate[l.id]));
     if (wrong) { setError(`${itemLabel(wrong)}: ${rateError(rate[wrong.id])}`); return; }
+    const unpriced = lines.find(x => needsRate(x.q, rate[x.l.id], x.l.rate));
+    if (unpriced) { setError(`PO #${unpriced.po.po_number} · ${itemLabel(unpriced.l)}: ${NEEDS_RATE}`); return; }
     if (!orders) { setError('Tick the orders on this challan and enter what arrived'); return; }
     // A rate goes with a receipt (the server refuses it too): nothing arriving on that order would drop it.
     const dry = lines.find(x => !lines.some(y => y.po.id === x.po.id && y.q > 0));

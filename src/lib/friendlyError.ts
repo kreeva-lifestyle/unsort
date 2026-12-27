@@ -57,7 +57,9 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
     // Owner's rules of 27 Nov 2026 (po_check_vendor, cancel_po, the component on a fabric line).
     'is not in contacts', 'has no phone number', 'say why the order', 'say what it is for',
     // A rate entered or corrected while receiving (receive_po_items, receive_po_challan — 4 Dec 2026).
-    'already has a rate', 'rate is too large', 'a rate was typed', 'rate cannot be negative'].some(p => l.includes(p))) return msg;
+    'already has a rate', 'rate is too large', 'a rate was typed', 'rate cannot be negative',
+    // Nothing is received without a rate (receive_po_items — owner, 27 Dec 2026).
+    'enter its rate to receive it'].some(p => l.includes(p))) return msg;
   // Cash-challan guards raise human guidance (which bill, what to do first)
   // under code 23514 — show it verbatim rather than the generic text below.
   if (['sealed period', 'nothing was saved', 'same customer', 'void that return first', 'credit left', 'unpay it first', 'first, then void',
