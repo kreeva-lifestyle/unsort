@@ -30,6 +30,7 @@ import ConfirmModal, { useConfirm } from '../../ui/ConfirmModal';
 import { useSettingsCategories } from './useSettingsCategories';
 import { useStitchHistory, changesOf } from './stitchHistory';
 import KindAsk from './KindAsk';
+import { rateClashes } from './costingClash';
 
 export default function CostingEditor({ product, saved, library, topSubs, others, onOpenOther, onSaved, onBack, addToast }: {
   product: CostingProduct;
@@ -49,6 +50,7 @@ export default function CostingEditor({ product, saved, library, topSubs, others
   const stitch = useStitchHistory(saved ? product.id : undefined);
   const s = useCostingSheet({ product, saved, library, categories, others, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
   const { p } = s;
+  const clashes = rateClashes(p.components); // same supplier, fabric and code at two prices: a warning on those lines
   // Opening the sheet that already has this SKU leaves this one: what was typed here is asked about first.
   const openTaken = async () => {
     if (!s.taken) return;
@@ -82,7 +84,7 @@ export default function CostingEditor({ product, saved, library, topSubs, others
           {p.components.map((c, i) => (
             <ComponentCard key={i} comp={c} idx={i} library={library} topSubs={topSubs}
               defaultOpen={openDefaults[i] ?? true} openRequest={s.errorComps.has(i) ? s.errVersion : 0}
-              stitch={{ changes: changesOf(stitch.all, c.name), failed: stitch.failed }}
+              stitch={{ changes: changesOf(stitch.all, c.name), failed: stitch.failed }} clashes={clashes}
               onChange={next => s.patchComp(i, next)} onRemove={() => s.removeComp(i)} />
           ))}
           <button onClick={s.addComp} style={{ ...S.btnGhost, borderStyle: 'dashed', width: '100%', minHeight: 44 }}>+ Add main component</button>

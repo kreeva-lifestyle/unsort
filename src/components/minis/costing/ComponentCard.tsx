@@ -2,6 +2,8 @@
 // header shows name + total and folds the body away; expanded, each sub is
 // a READABLE row (name, supplier · code, cheaper-supplier nudge, qty × rate,
 // cost) that opens the LineSheet editor on tap — no grid of open inputs.
+// A line whose supplier, fabric and code carry another price elsewhere on the
+// sheet says so in yellow (costingClash — owner, 27 Dec 2026), here and in its sheet.
 // Same data shapes as before; only the screens changed.
 import { useState, useEffect } from 'react';
 import { T, S } from '../../../lib/theme';
@@ -17,10 +19,11 @@ import { numericKeyDown } from '../../../lib/numericInput';
 import { cloneSub, templateFor, type ComponentTemplate } from './costingTemplates';
 import StitchRateHistory from './StitchRateHistory';
 import type { StitchChange } from './stitchHistory';
+import type { RateClashes } from './costingClash';
 
 const BAD = '1px solid rgba(239,68,68,.55)';
 
-export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen, openRequest = 0, bare = false, stitch, onChange, onRemove }: {
+export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen, openRequest = 0, bare = false, stitch, clashes, onChange, onRemove }: {
   comp: CostingComponent;
   idx: number;
   library: CostingLibrary;
@@ -33,6 +36,8 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
   openRequest?: number;
   /** This component's stitch rate history (stitchHistory.ts), shown under the rate. */
   stitch?: { changes: StitchChange[] | undefined; failed: boolean };
+  /** The sheet's same-supplier-same-fabric price differences (costingClash), keyed `${idx}.${line}`. */
+  clashes?: RateClashes;
   onChange: (next: CostingComponent) => void;
   onRemove: () => void;
 }) {
@@ -130,6 +135,7 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
                     {sel?.name.trim() ? <>{sel.name}{sel.materialCode.trim() ? <> · <span style={{ fontFamily: T.mono, color: T.tx2 }}>{sel.materialCode}</span></> : null}</> : <span style={{ color: touched && bad.supplier ? T.re : T.tx3 }}>{touched ? 'no supplier' : 'material · qty · supplier · rate'}</span>}
                   </div>
                   {alt && <div style={{ fontSize: 9, color: T.yl, marginTop: 2 }}>▼ {alt.name} {money(alt.saving)} cheaper</div>}
+                  {clashes?.get(`${idx}.${i}`) && <div style={{ fontSize: 10, color: T.yl, marginTop: 2, whiteSpace: 'normal', lineHeight: 1.35 }}>Different price: {clashes.get(`${idx}.${i}`)}</div>}
                 </div>
                 <div style={{ marginLeft: 'auto', textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ fontSize: 10, color: T.tx2, fontFamily: T.mono }}>{num(s.qty) || 0} {s.unit || '?'} × {money(num(sel?.rate))}</div>
@@ -149,7 +155,7 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
       )}
 
       {lineFor !== null && comp.subs[lineFor] && (
-        <LineSheet key={lineFor} sub={comp.subs[lineFor]} compName={comp.name} library={library}
+        <LineSheet key={lineFor} sub={comp.subs[lineFor]} compName={comp.name} library={library} clash={clashes?.get(`${idx}.${lineFor}`)}
           onChange={next => patchSub(lineFor, next)}
           onRemove={() => removeSub(lineFor)}
           onNext={() => { setLineFor(null); addLine(); }}

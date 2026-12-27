@@ -17,6 +17,7 @@ import CostingAttachments from './CostingAttachments';
 import SheetProblems, { jumpTo } from './SheetProblems';
 import { SubPreset } from './SubChips';
 import { changesOf, type StitchHistory } from './stitchHistory';
+import { rateClashes } from './costingClash';
 
 type Tab = 'components' | 'pricing' | 'notes';
 type Sheet = ReturnType<typeof useCostingSheet>;
@@ -61,7 +62,7 @@ export default function CostingPhone({ s, saved, library, topSubs, categories, a
         <button type="button" onClick={() => setOpenComp(null)} style={{ ...S.btnGhost, minHeight: 44, marginBottom: 10 }}>‹ Components</button>
         {problems}
         <ComponentCard key={openComp} comp={comp} idx={openComp} library={library} topSubs={topSubs} defaultOpen bare
-          stitch={{ changes: changesOf(stitch.all, comp.name), failed: stitch.failed }}
+          stitch={{ changes: changesOf(stitch.all, comp.name), failed: stitch.failed }} clashes={rateClashes(p.components)}
           openRequest={s.errorComps.has(openComp) ? s.errVersion : 0}
           onChange={next => s.patchComp(openComp, next)} onRemove={() => { s.removeComp(openComp); setOpenComp(null); }} />
       </div>
