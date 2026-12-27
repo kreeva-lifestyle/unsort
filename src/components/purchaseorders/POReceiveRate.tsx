@@ -13,6 +13,7 @@
 import { T, S, alpha } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { fmtQty, unitOf } from './poStats';
+import type { RatePoint } from './poRateHistory';
 
 type Rate = number | null | undefined;
 const MAX = 99999999.99;
@@ -90,4 +91,18 @@ export function RateNote({ unit, quantity, current, value, needed = false }: { u
   return current == null
     ? <div style={{ flex: '1 0 100%', fontSize: 11, color: T.tx3 }}>Rate {rupees(to)} will be saved on the order · {worth}</div>
     : <div style={{ flex: '1 0 100%', fontSize: 11, color: T.yl }}>Order rate {rupees(Number(current))} → {rupees(to)} · {worth}</div>;
+}
+
+/** Receive a challan, a line with no rate on its order: the newest earlier rate and a one-tap "Use ₹…" (owner, 27 Dec 2026). */
+export function UseLastRate({ p, unit, typed, onUse }: { p: RatePoint | undefined; unit: string | null | undefined; typed: string | undefined; onUse: (v: string) => void }) {
+  if (!p) return null;
+  return (
+    <div style={{ flex: '1 0 100%', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 8px', fontSize: 11, color: T.tx3 }}>
+      <span>Last rate {rupees(p.rate)}/{unitOf(unit)} · PO #{p.po_number} · {p.same_vendor ? 'this vendor' : p.vendor_name}</span>
+      {typedNo(typed) !== p.rate && (
+        <button type="button" className="touch44" onClick={() => onUse(String(p.rate))} aria-label={`Use the last rate, ${rupees(p.rate)} per ${unitOf(unit)}`}
+          style={{ ...S.btnGhost, ...S.btnSm, fontSize: 11, marginLeft: 'auto' }}>Use {rupees(p.rate)}</button>
+      )}
+    </div>
+  );
 }

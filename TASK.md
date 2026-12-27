@@ -624,7 +624,8 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   the database still sends for screens left open on the old version.
 - **Purchase orders: the last-3-rates graph is on "Receive" only.** It
   shows under each line when you receive one order. "Receive a challan"
-  (several orders at once) does not show it yet. Say if it should.
+  (several orders at once) shows only the last rate with its "Use ₹…"
+  button (27 Dec), not the graph. Say if it should.
 - **"Couldn't load this page" on an iPhone: fixed again (17 Dec), not yet
   seen working on a real iPhone.** On 16 Dec an iPhone opened Jobwork 51
   seconds after an update went live; the new version's files were not
@@ -684,10 +685,10 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   material order (your call, 27 Dec), the last price of that SKU's item
   from any vendor. In the order's pop-up, a line with no rate or another
   rate shows the last price.
-  1. Only orders that carry a price count. Few older orders do, so it
-     shows rarely until rates are typed in.
-  2. The Receive box shows the graph of earlier rates, but no one-tap
-     "Use last price". Say if it should have one.
+  Only orders that carry a price count. Few older orders do, so it
+  shows rarely until rates are typed in. Since 27 Dec both receive sheets
+  offer the newest earlier rate in one tap ("Use ₹…") on a line with no
+  rate.
 - **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
   cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
   off for now: stickers and labels (too small), the vendor catalogs and rate

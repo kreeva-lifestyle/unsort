@@ -170,7 +170,7 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
                   <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} needed={unrated(it)} />
                   {po.po_type === 'fabric' && <POTpEntry label={itemLabel(it)} unit={it.unit} remaining={rem} tps={tps[it.id]} onChange={v => setLineTps(it.id, v)} />}
                   <PORateTrend points={past.byItem?.[it.id] ?? (past.byItem ? [] : undefined)} failed={past.failed} unit={it.unit} material={po.po_type === 'material'}
-                    now={rateError(rate[it.id]) ? null : num(rate[it.id] ?? '') || (liveRate[it.id] ?? null)} />
+                    now={rateError(rate[it.id]) ? null : num(rate[it.id] ?? '') || (liveRate[it.id] ?? null)} onUse={liveRate[it.id] == null ? v => setRate(m => ({ ...m, [it.id]: String(v) })) : undefined} />
                 </div>
               );
             })}

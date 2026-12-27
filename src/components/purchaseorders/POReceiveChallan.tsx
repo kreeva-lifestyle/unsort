@@ -25,6 +25,7 @@ import POChallanVendors, { OPEN, type ChallanVendor } from './POChallanVendors';
 import POChallanOrders, { ChallanTotal, CHALLAN_COLS, n, left, live, type OpenPo } from './POChallanOrders';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
 import { rateChange, rateError, rateText, sameRate, needsRate, NEEDS_RATE } from './POReceiveRate';
+import { useRateHistories } from './poRateHistory';
 import { itemLabel } from './poItemLabel';
 
 /** What was typed in a PO's receive sheet before "Receive them together": it carries over
@@ -103,6 +104,7 @@ export default function POReceiveChallan({ vendor: given, poId, init, canManage,
   };
   // A line goes along when something arrived on it, or its rate was entered / corrected.
   const picked = (pos ?? []).filter(po => ticked.has(po.id));
+  const lastRates = useRateHistories(picked.map(po => po.id));
   const lines = picked.flatMap(po => live(po).map(l => ({ l, po, q: parseFloat(qty[l.id] || '') || 0, r: rateChange(rate[l.id], l.rate) }))).filter(x => x.q > 0 || x.r !== undefined);
   const orders = new Set(lines.filter(x => x.q > 0).map(x => x.po.id)).size;
 
@@ -171,7 +173,7 @@ export default function POReceiveChallan({ vendor: given, poId, init, canManage,
                 ? <div style={{ textAlign: 'center', padding: '14px 0' }}><button type="button" onClick={() => { setError(''); setReload(r => r + 1); }} style={{ ...S.btnGhost, minHeight: 44 }}>Try again</button></div>
                 : <div style={{ fontSize: 12, color: T.tx3, padding: '20px 0', textAlign: 'center' }}>Loading…</div>)}
               {pos?.length === 0 && <div style={{ fontSize: 12, color: T.tx3, padding: '20px 0', textAlign: 'center' }}>{vendor.name} has nothing still to come.</div>}
-              {pos && <POChallanOrders pos={pos} ticked={ticked} qty={qty} rate={rate} canManage={canManage} onTick={tick} onQty={(id, v) => setQty(m => ({ ...m, [id]: v }))}
+              {pos && <POChallanOrders pos={pos} ticked={ticked} qty={qty} rate={rate} canManage={canManage} last={lastRates} onTick={tick} onQty={(id, v) => setQty(m => ({ ...m, [id]: v }))}
                 onRate={(id, v) => setRate(m => ({ ...m, [id]: v }))} onEnter={submit} />}
             </>
           )}
