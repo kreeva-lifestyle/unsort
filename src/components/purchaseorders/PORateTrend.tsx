@@ -4,8 +4,9 @@
 // (owner, 9 Dec 2026). One series: the line and dots are the earlier orders,
 // oldest on the left; every point carries its rate, date and order number, so
 // nothing has to be read off an axis. A material line's earlier rates are
-// its design's item, from any vendor (owner, 27 Dec 2026), and say so.
-import { T } from '../../lib/theme';
+// its design's item, from any vendor (owner, 27 Dec 2026), and say so. With
+// onUse (a line with no rate yet) the newest rate goes in the box in one tap.
+import { T, S } from '../../lib/theme';
 import { unitOf } from './poStats';
 import type { RatePoint } from './poRateHistory';
 
@@ -14,7 +15,7 @@ const rupees = (v: number) => '₹' + v.toLocaleString('en-IN', { maximumFractio
 const day = (d: string | null) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const note: React.CSSProperties = { flex: '1 0 100%', fontSize: 11, color: T.tx3 };
 
-export default function PORateTrend({ points, failed, now, unit, material = false }: {
+export default function PORateTrend({ points, failed, now, unit, material = false, onUse }: {
   /** Newest first; undefined while they load. */
   points: RatePoint[] | undefined;
   failed: boolean;
@@ -23,6 +24,8 @@ export default function PORateTrend({ points, failed, now, unit, material = fals
   unit: string | null | undefined;
   /** A material line: the rates are this SKU's item, from any vendor. */
   material?: boolean;
+  /** The line has no rate on the order: "Use ₹…" fills its box with the newest rate. */
+  onUse?: (rate: number) => void;
 }) {
   if (failed) return <div style={note}>Earlier rates of this {material ? 'item' : 'fabric'} could not be loaded.</div>;
   if (!points) return null;
@@ -37,8 +40,12 @@ export default function PORateTrend({ points, failed, now, unit, material = fals
   const said = `${past.map(p => `${rupees(p.rate)} on ${day(p.po_date)}, PO #${p.po_number}`).join('; ')}${now != null && now > 0 ? `; now ${rupees(now)}` : ''}`;
   return (
     <div style={{ flex: '1 0 100%', minWidth: 0 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0 10px', fontSize: 11, color: T.tx3 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 10px', fontSize: 11, color: T.tx3 }}>
         <span>Last {points.length === 1 ? 'rate' : `${points.length} rates`} · {material ? 'this SKU' : last.same_vendor ? 'this vendor' : 'other vendors'}</span>
+        {onUse && (now == null || now !== last.rate) && (
+          <button type="button" className="touch44" onClick={() => onUse(last.rate)} aria-label={`Use the last rate, ${rupees(last.rate)} per ${u}`}
+            style={{ ...S.btnGhost, ...S.btnSm, fontSize: 11, marginLeft: 'auto' }}>Use {rupees(last.rate)}</button>
+        )}
         {diff != null && <span style={{ color: pct >= 10 ? T.yl : T.tx2 }}>{diff === 0 ? 'Now the same as the last rate' : `Now ${rupees(Math.abs(diff))} ${diff > 0 ? 'above' : 'below'} the last rate (${pct.toFixed(pct < 10 ? 1 : 0)}%)`}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Earlier rates per ${u}: ${said}`} style={{ display: 'block', width: '100%', maxWidth: W, height: 'auto', marginTop: 2 }}>

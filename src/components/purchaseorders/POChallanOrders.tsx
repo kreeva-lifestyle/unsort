@@ -13,7 +13,8 @@ import { fmtQty, unitOf } from './poStats';
 import { shortDate } from './POHeaderInfo';
 import { STATUS_DOT } from './poSections';
 import type { PurchaseOrder, PurchaseOrderItem } from '../../types/database';
-import { Cap, RateBox, RateNote, needsRate } from './POReceiveRate';
+import { Cap, RateBox, RateNote, needsRate, UseLastRate } from './POReceiveRate';
+import type { RatePoint } from './poRateHistory';
 
 export type Line = Pick<PurchaseOrderItem, 'id' | 'item_name' | 'fabric_code' | 'sku' | 'component' | 'unit' | 'quantity' | 'received_qty' | 'rate' | 'cancelled_at' | 'sort_order'>;
 export type OpenPo = Pick<PurchaseOrder, 'id' | 'po_number' | 'po_date' | 'status' | 'vendor_id' | 'vendor_name'> & { purchase_order_items: Line[] };
@@ -43,7 +44,7 @@ export function ChallanTotal({ lines }: { lines: { l: Line; po: OpenPo; q: numbe
   );
 }
 
-export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onTick, onQty, onRate, onEnter }: {
+export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onTick, onQty, onRate, onEnter, last = {} }: {
   pos: OpenPo[];
   ticked: Set<string>;
   /** What arrived now, typed per line id. */
@@ -55,6 +56,8 @@ export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onT
   onTick: (po: OpenPo) => void;
   onQty: (lineId: string, v: string) => void;
   onRate: (lineId: string, v: string) => void;
+  /** Each line's earlier rates, newest first: a line with no rate offers "Use ₹…". */
+  last?: Record<string, RatePoint[]>;
   /** Enter in a quantity box confirms the receipt. */
   onEnter: () => void;
 }) {
@@ -102,6 +105,7 @@ export default function POChallanOrders({ pos, ticked, qty, rate, canManage, onT
                   </Cap>
                 </div>
                 <RateNote unit={l.unit} quantity={n(l.quantity)} current={l.rate} value={rate[l.id]} needed={needsRate(parseFloat(qty[l.id] || '') || 0, rate[l.id], l.rate)} />
+                {l.rate == null && <UseLastRate p={last[l.id]?.[0]} unit={l.unit} typed={rate[l.id]} onUse={v => onRate(l.id, v)} />}
               </div>
             ))}
           </div>
