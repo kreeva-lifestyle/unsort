@@ -11,7 +11,7 @@ export default function POFormHead({ editing, amend, duplicate, prefill, vendorN
   vendorName: string; poType: PurchaseOrderType | '';
   onClose: () => void;
 }) {
-  const title = amend && editing ? `Revise PO #${editing.po_number} → Rev ${editing.revision + 1}` : editing ? `Edit PO #${editing.po_number}` : duplicate ? 'Duplicate Purchase Order' : prefill ? 'New PO from costing' : 'New Purchase Order';
+  const title = amend && editing ? `Revise PO #${editing.po_number} → Rev ${editing.revision + 1}` : editing ? `Edit PO #${editing.po_number}` : duplicate ? 'Duplicate Purchase Order' : prefill ? 'New PO from Costing Module' : 'New Purchase Order';
   const sub = amend && editing ? [vendorName, PO_STATUS_LABELS[editing.status]].filter(Boolean).join(' · ') : editing ? 'Draft' : `${poType ? `${PO_TYPE_LABELS[poType]} · ` : ''}not saved yet`;
   return (
     <div style={{ ...S.modalHead, position: 'relative', gap: 8 }}>

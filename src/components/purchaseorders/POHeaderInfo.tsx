@@ -45,7 +45,7 @@ export default function POHeaderInfo({ po, costingSku, names, jobs }: {
       {po.payment_terms && <Info label="Payment terms" value={po.payment_terms} />}
       {po.for_pieces != null && po.for_pieces > 0 && <Info label="For pieces" value={<span style={{ fontFamily: T.mono }}>{po.for_pieces} pcs</span>} />}
       {po.lump_sum && <Info label="Pricing" value="Lump sum" />}
-      {costingSku && <Info label="From costing" value={<span style={{ fontFamily: T.mono }}>{costingSku}</span>} />}
+      {costingSku && <Info label="From Costing Module" value={<span style={{ fontFamily: T.mono }}>{costingSku}</span>} />}
       {!!jobs?.length && <Info label="Jobwork" value={<span style={{ fontFamily: T.mono }}>{jobs.map(j => `JW #${j.jw_number}${j.status === 'cancelled' ? ' (cancelled)' : ''}`).join(' · ')}</span>} />}
       {(po.created_by || po.created_at) && <Info label="Raised by" value={<Who names={names} id={po.created_by} at={po.created_at} />} />}
       {po.approved_at && <Info label="Approved by" value={<Who names={names} id={po.approved_by} at={po.approved_at} />} />}

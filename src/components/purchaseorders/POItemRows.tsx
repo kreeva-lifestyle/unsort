@@ -13,7 +13,10 @@
 // order, as on the embroidery job form (owner, 21 Dec 2026).
 // Each card is drawn by POItemCard (the phone design, 27 Dec 2026); the
 // design's costing-sheet offer sits in its first card, under the SKU.
-import { useState, useEffect } from 'react';
+// Design touches (owner, 27 Dec 2026, "Build those 4 design touches"): each
+// "In stock" panel is one line that opens on a tap, and a lump-sum order's
+// finished lines fold into a short list once scrolled past (POItemsShort).
+import { useState, useEffect, useRef, type RefObject } from 'react';
 import { supabase } from '../../lib/supabase';
 import { T } from '../../lib/theme';
 import { logSwallowed } from '../../lib/errorLogger';
@@ -28,8 +31,10 @@ import { useVendorLastRates, lastRateFor, useSkuLastRates, lastRateForItem } fro
 import SkuStockPanel from '../jobwork/SkuStockPanel';
 import POCostingFill from './POCostingFill';
 import POItemCard from './POItemCard';
+import POItemsShort from './POItemsShort';
+import { useFoldWhenPast } from './usePoFold';
 import { card } from './poFormStyle';
-import type { RowProblems } from './poProblems';
+import { rowProblems, type RowProblems } from './poProblems';
 import type { PurchaseOrderType } from '../../types/database';
 
 /** `id` / `received` / `ordered`: an existing line on a revision — it keeps its id, and a cut stops at what arrived on it.
@@ -44,8 +49,10 @@ export const blankItem = (): FormItem => ({ uid: `line${++uidSeq}`, sku: '', ite
 
 type Vendor = { id: string | null; name: string; phone: string };
 
-export default function POItemRows({ items, poType, forPieces, lumpSum, amend, tried, problems, vendor, beforePo, onVendor, onType, onChange, onRemove, onAdd }: {
+export default function POItemRows({ items, poType, forPieces, lumpSum, amend, tried, problems, vendor, beforePo, onVendor, onType, onChange, onRemove, onAdd, scrollRoot, startFolded }: {
   items: FormItem[];
+  /** The form's scroll box, and whether finished lump-sum lines start folded (an order opened, copied or raised). */
+  scrollRoot: RefObject<HTMLDivElement | null>; startFolded: boolean;
   poType: PurchaseOrderType | '';
   forPieces: string;
   /** Priced as a whole: no piece count, so last time's quantity is offered as it was. */
@@ -109,11 +116,18 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
     return () => { alive = false; };
   }, [fabric, codes]);
 
+  // A lump-sum order's lines, once every one a save would take is finished, fold into a short list (never on a revision).
+  const lines = items.filter(it => touchedRow(it, fabric));
+  const done = lumpSum && !amend && !!poType && lines.length > 0 && items.every(it => Object.keys(rowProblems(it, poType, amend)).length === 0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const fold = useFoldWhenPast(wrapRef, scrollRoot, done, startFolded);
   // The design's costing-sheet offer goes in the first card of that design (same key as the list above).
   const firstOf = new Map<string, number>();
   items.forEach((x, i) => { const k = x.sku.trim().toUpperCase(); if (k.length >= 3 && !firstOf.has(k)) firstOf.set(k, i); });
   return (
     <>
+      <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {fold.folded ? <POItemsShort lines={lines} onEdit={fold.open} /> : <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {items.map((it, i) => {
           const k = it.sku.trim().toUpperCase();
@@ -134,7 +148,9 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
         })}
       </div>
       <button type="button" onClick={() => onAdd()} style={{ minHeight: 48, borderRadius: 12, border: `1px dashed ${T.ac55}`, background: 'transparent', color: T.ac2, fontFamily: T.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>+ Add item</button>
-      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{designs.map((k, i) => <div key={i} style={{ ...card, padding: 14, gap: 0 }}><SkuStockPanel sku={k} /></div>)}</div>}
+      </>}
+      </div>
+      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{designs.map((k, i) => <div key={i} style={{ ...card, padding: '6px 14px', gap: 0 }}><SkuStockPanel sku={k} foldable /></div>)}</div>}
     </>
   );
 }

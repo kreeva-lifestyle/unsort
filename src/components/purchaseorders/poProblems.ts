@@ -6,6 +6,8 @@
 // mark never disagrees with what Save says.
 import { num, touchedRow, partOptional, type POFormState } from './poFormSave';
 import { cleanComponent } from './POComponentField';
+import type { FormItem } from './POItemRows';
+import type { PurchaseOrderType } from '../../types/database';
 
 export interface RowProblems { name?: string; sku?: string; code?: string; part?: string; qty?: string; rate?: string }
 export interface FormProblems {
@@ -20,24 +22,29 @@ export interface FormProblems {
   count: number;
 }
 
+/** What a save would refuse on one item card; nothing for a line not typed into, or while no type is picked
+ *  (the fabric code and "Fabric is for" hang on it: poPayload stops there too). Also tells the lump-sum item
+ *  list whether every line is finished (POItemRows). */
+export function rowProblems(it: FormItem, poType: PurchaseOrderType | '', keepIds: boolean): RowProblems {
+  const fabric = poType === 'fabric';
+  const skuRequired = poType === 'fabric' || poType === 'material';
+  const r: RowProblems = {};
+  if (!poType || !touchedRow(it, fabric)) return r;
+  if (!it.item_name.trim()) r.name = 'Item name is required';
+  if (skuRequired && !it.sku.trim()) r.sku = 'SKU is required for Fabric / Material items';
+  if (fabric && !it.fabric_code.trim()) r.code = 'Fabric code is required for fabric items';
+  if (fabric && !cleanComponent(it.component) && !partOptional(it, keepIds)) r.part = 'Choose what this fabric is for — lehenga, blouse, dupatta…';
+  if (num(it.quantity) <= 0) r.qty = 'Quantity must be greater than 0';
+  else if (it.received && num(it.quantity) < it.received && num(it.quantity) < (it.ordered ?? Infinity)) r.qty = `${it.received} already arrived — the quantity cannot go below that`;
+  if (it.rate && num(it.rate) < 0) r.rate = 'Rate cannot be negative';
+  return r;
+}
+
 export function formProblems(f: POFormState, subtotal: number, keepIds: boolean): FormProblems {
   const fabric = f.poType === 'fabric';
-  const skuRequired = f.poType === 'fabric' || f.poType === 'material';
   const vendor = !f.vendor.name.trim() || (!keepIds && (!f.vendor.id || f.vendor.phone.replace(/\D/g, '').length < 10));
   const type = !f.poType;
-  // Without a type the lines cannot be judged (the fabric code and "Fabric is for" hang on it): poPayload stops there too.
-  const rows: RowProblems[] = f.items.map(it => {
-    const r: RowProblems = {};
-    if (type || !touchedRow(it, fabric)) return r;
-    if (!it.item_name.trim()) r.name = 'Item name is required';
-    if (skuRequired && !it.sku.trim()) r.sku = 'SKU is required for Fabric / Material items';
-    if (fabric && !it.fabric_code.trim()) r.code = 'Fabric code is required for fabric items';
-    if (fabric && !cleanComponent(it.component) && !partOptional(it, keepIds)) r.part = 'Choose what this fabric is for — lehenga, blouse, dupatta…';
-    if (num(it.quantity) <= 0) r.qty = 'Quantity must be greater than 0';
-    else if (it.received && num(it.quantity) < it.received && num(it.quantity) < (it.ordered ?? Infinity)) r.qty = `${it.received} already arrived — the quantity cannot go below that`;
-    if (it.rate && num(it.rate) < 0) r.rate = 'Rate cannot be negative';
-    return r;
-  });
+  const rows: RowProblems[] = f.items.map(it => rowProblems(it, f.poType, keepIds));
   const noItems = !type && !f.items.some(it => touchedRow(it, fabric));
   const discount = f.discountType === 'percentage' && num(f.discountValue) > 100 ? 'Discount cannot exceed 100%'
     : f.discountType === 'flat' && num(f.discountValue) > subtotal ? 'Discount cannot exceed the subtotal' : '';

@@ -31,3 +31,5 @@ export const openRow: CSSProperties = { display: 'flex', alignItems: 'center', j
 export const openWord: CSSProperties = { color: T.ac2, fontWeight: 600, fontSize: 13, flexShrink: 0 };
 
 export const money = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+/** A round outlined button beside a card's content ("Change", "Edit"), as on the phone design. */
+export const chip: CSSProperties = { minHeight: 44, padding: '0 16px', borderRadius: 999, border: `1px solid ${alpha(T.tx, 0.16)}`, background: 'transparent', color: T.tx, fontFamily: T.sans, fontSize: 14, fontWeight: 500, cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' };

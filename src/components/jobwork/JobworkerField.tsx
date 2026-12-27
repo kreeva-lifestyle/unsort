@@ -2,7 +2,8 @@
 // last 5 jobworkers given work as one-tap chips under it (owner's ask) —
 // newest first, a typed name resolved to the vendor master (recent_jobworkers).
 // A tap fills the jobworker as picking it from the suggestions does; the one
-// picked is lit. A pick (chip, suggestion or quick-add — never a keystroke)
+// picked is lit. A pick (chip or suggestion — never a keystroke; jobworkers are
+// added only on the Contacts page, owner 27 Dec 2026)
 // also looks up the jobworker's last job and hands its type to the form.
 import { useEffect, useRef, useState } from 'react';
 import { T, S } from '../../lib/theme';

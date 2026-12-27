@@ -652,7 +652,7 @@ export default function CashChallan({ active }: { active?: boolean } = {}) {
     try {
     const { data: { user } } = await supabase.auth.getUser();
 
-    // Upsert customer (match by name+phone so same name + different phone = different customer)
+    // The customer: the one picked, or the saved one with this name and phone (same name + different phone = a different customer).
     let custId = selectedCustomerId;
     const trimmedPhone = customerPhone.trim() || null;
     if (!custId) {
@@ -661,20 +661,9 @@ export default function CashChallan({ active }: { active?: boolean } = {}) {
       if (trimmedPhone) q = q.eq('phone', trimmedPhone); else q = q.is('phone', null);
       const { data: existing, error: exErr } = await q.maybeSingle();
       if (exErr) { setFormError('Could not look up the customer — ' + friendlyError(exErr)); return; }
-      if (existing) {
-        custId = existing.id;
-      } else {
-        const { data: newCust, error: insErr } = await supabase.from('cash_challan_customers').insert({ name: trimmed, phone: trimmedPhone }).select('id').single();
-        if (insErr && insErr.code === '23505') {
-          let rq = supabase.from('cash_challan_customers').select('id').ilike('name', trimmed);
-          if (trimmedPhone) rq = rq.eq('phone', trimmedPhone); else rq = rq.is('phone', null);
-          const { data: raceCust, error: raceErr } = await rq.maybeSingle();
-          if (raceErr) { setFormError('Could not look up the customer — ' + friendlyError(raceErr)); return; }
-          custId = raceCust?.id || null;
-        } else {
-          custId = newCust?.id || null;
-        }
-      }
+      // Customers are added only on the Contacts page (owner, 27 Dec 2026: "User cant add contact from cash challan/Po/JW").
+      if (!existing) { setFormError(`${trimmed}${trimmedPhone ? ` (${trimmedPhone})` : ''} is not in Contacts — pick the customer from the list, or add them on the Contacts page first.`); return; }
+      custId = existing.id;
     } else if (trimmedPhone) {
       await supabase.from('cash_challan_customers').update({ phone: trimmedPhone }).eq('id', custId).then(({ error: e }) => { if (e) addToast('Phone save failed — ' + friendlyError(e), 'error'); });
     }

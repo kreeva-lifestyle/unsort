@@ -6,6 +6,9 @@
 // marked so. With no vendor, or one the sheet does not buy from, it says who
 // the sheet buys from. Quantities are left for the user when the order has
 // more than one design, since its piece count is for all of them together.
+// The same cloth for two parts is one offer with both parts (costingSuggest);
+// when the sheet's rates for them differ, the offer names the others to check.
+// On screen it is the "Costing Module" (owner, 27 Dec 2026: "Rename from costing sheet to Costing Module").
 import { useEffect, useState } from 'react';
 import { T, S, alpha } from '../../lib/theme';
 import { fmtQty } from './poStats';
@@ -44,12 +47,12 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
   if (!offers.length) {
     const from = costingSuppliers(sheet, poType);
     if (!from.length) return null;
-    return <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>Costing sheet {sheet.sku} buys {poType || 'these'} from {from.join(', ')}{vendor.name.trim() ? ` — not from ${vendor.name.trim()}` : ''}.</div>;
+    return <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5 }}>Costing Module: {sheet.sku} buys {poType || 'these'} from {from.join(', ')}{vendor.name.trim() ? ` — not from ${vendor.name.trim()}` : ''}.</div>;
   }
   return (
     <div style={{ border: `1px solid ${alpha(T.ac, 0.25)}`, background: alpha(T.ac, 0.05), borderRadius: T.rLg, padding: '10px 12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: T.tx, minWidth: 0 }}>From costing sheet {sheet.sku} · {vendor.name.trim()}</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: T.tx, minWidth: 0 }}>From Costing Module · {sheet.sku} · {vendor.name.trim()}</div>
         {open.length > 1 && <button type="button" onClick={() => add(open)} style={{ ...S.btnGhost, minHeight: 44, fontSize: 13 }}>Add all {open.length}</button>}
       </div>
       {pcs === 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>{designs > 1 ? 'This order has more than one design — enter each quantity yourself.' : 'Enter "For how many pcs" to get the quantities.'}</div>}
@@ -62,9 +65,10 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
               <div style={{ fontSize: 11, color: T.tx3, marginTop: 2, fontFamily: T.mono }}>
                 {o.component && <span style={{ fontFamily: T.sans }}>for {o.component} · </span>}{fmtQty(o.perPc)} {o.unit}/pc{q !== null ? ` × ${pcs} = ${fmtQty(q.qty)} ${o.unit}${q.extra > 0 ? ` (+${fmtQty(q.extra)} buffer)` : ''}` : ''}{o.rate > 0 ? ` @ ₹${fmtQty(o.rate)}` : ''}
               </div>
+              {o.otherRates && <div style={{ fontSize: 11, color: T.yl, marginTop: 2, lineHeight: 1.4 }}>Costing Module also has {o.otherRates} — check the rate</div>}
             </div>
             {done ? <span style={{ fontSize: 11, color: T.gr, whiteSpace: 'nowrap' }}>On the order</span>
-              : <button type="button" onClick={() => add([o])} aria-label={`Add ${o.name} from the costing sheet`} style={{ ...S.btnPrimary, minHeight: 44, fontSize: 13, whiteSpace: 'nowrap' }}>Add</button>}
+              : <button type="button" onClick={() => add([o])} aria-label={`Add ${o.name} from the Costing Module`} style={{ ...S.btnPrimary, minHeight: 44, fontSize: 13, whiteSpace: 'nowrap' }}>Add</button>}
           </div>
         );
       })}

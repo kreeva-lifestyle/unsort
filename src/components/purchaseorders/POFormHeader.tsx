@@ -5,17 +5,27 @@
 // 27 Dec 2026: "not needed as of now").
 // On a revision the vendor, type and PO date are shown but locked — they stay
 // as raised. A save refused for the vendor (not in Contacts, or no phone) says
-// so right at the vendor box and opens "Add new vendor" there. Split out of
+// so right at the vendor box; contacts are added only on the Contacts page
+// (owner, 27 Dec 2026). Split out of
 // POForm so that file stays under the 200-line limit; the form owns the state.
 // "For how many pcs" is one count for all the order's designs together
 // (owner, 30 Nov 2026); with more than one design the box says so.
-import { useEffect, useId, useRef } from 'react';
+// Design touches (owner, 27 Dec 2026, "Build those 4 design touches"): a vendor
+// picked from Contacts shows as a card with Change (Keep puts it back); the
+// type, once known with the vendor, is one line with Change ("minimalize UI
+// noise"); and
+// once vendor and order are complete and scrolled past, both fold into one
+// line with Edit (usePoFold). A revision never folds.
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import VendorPicker from './VendorPicker';
 import TopVendorChips from './TopVendorChips';
+import POVendorCard from './POVendorCard';
 import DateInput from '../ui/DateInput';
-import { card, secTitle, lbl, lblBad, bad, badText, meta, seg } from './poFormStyle';
+import { useFoldWhenPast } from './usePoFold';
+import { shortDate } from './POHeaderInfo';
+import { card, secTitle, lbl, lblBad, bad, badText, meta, seg, chip } from './poFormStyle';
 import { PO_TYPES, PO_TYPE_LABELS } from '../../types/database';
 import type { PurchaseOrderType } from '../../types/database';
 
@@ -23,12 +33,13 @@ type Vendor = { id: string | null; name: string; phone: string };
 const tick = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>;
 export const lockIcon = <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="Locked" role="img"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
 
-export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, addSignal, poType, onType, poDate, onPoDate, expectedDate, onExpected, forPieces, onPieces, lumpSum, onLumpSum, typeMissing, piecesProblem, designs, addToast }: {
+export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, poType, onType, poDate, onPoDate, expectedDate, onExpected, forPieces, onPieces, lumpSum, onLumpSum, typeMissing, piecesProblem, designs, addToast, scrollRoot, startFolded }: {
   amend: boolean; editing: boolean;
+  /** The form's scroll box (the fold watches it), and whether an already complete head starts folded (an order opened, copied or raised). */
+  scrollRoot: RefObject<HTMLDivElement | null>; startFolded: boolean;
   vendor: Vendor; onPickVendor: (v: Vendor) => void;
-  /** Why the last save was refused for the vendor ('' when it was not); how often that happened (the box scrolls into view);
-   *  and how often for a typed name with no contact (the picker opens "Add new vendor"). */
-  vendorError: string; vendorTry: number; addSignal: number;
+  /** Why the last save was refused for the vendor ('' when it was not), and how often that happened (the box scrolls into view). */
+  vendorError: string; vendorTry: number;
   poType: PurchaseOrderType | ''; onType: (t: PurchaseOrderType | '') => void;
   poDate: string; onPoDate: (v: string) => void;
   expectedDate: string; onExpected: (v: string) => void;
@@ -45,28 +56,67 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
   const vendorRef = useRef<HTMLElement>(null);
   useEffect(() => { if (vendorTry) vendorRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [vendorTry]);
   const id = useId();
+  // The vendor before Change: "Keep" puts it back until another one is picked.
+  const [before, setBefore] = useState<Vendor | null>(null);
+  // The type's two buttons, opened again with Change once the type is known.
+  const [typeOpen, setTypeOpen] = useState(false);
+  // Complete = nothing here that a save would refuse: a contact with a phone, a type, a piece count or Lump sum.
+  const pcs = Number(forPieces);
+  const complete = !amend && !!vendor.id && vendor.phone.replace(/\D/g, '').length >= 10 && !vendorError && !!poType && (lumpSum || (Number.isInteger(pcs) && pcs > 0));
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const fold = useFoldWhenPast(wrapRef, scrollRoot, complete, startFolded);
+  // Edit takes the cursor to the first button of the opened cards (Change), never into a box (no keyboard pops up).
+  const focusOpened = useRef(false);
+  useEffect(() => {
+    if (fold.folded || !focusOpened.current) return;
+    focusOpened.current = false;
+    wrapRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+  }, [fold.folded]);
+  if (fold.folded) return (
+    <div ref={wrapRef}>
+      <button type="button" aria-expanded={false} onClick={() => { focusOpened.current = true; fold.open(); }}
+        style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12, padding: '10px 8px 10px 14px', width: '100%', textAlign: 'left', color: T.tx, fontFamily: T.sans, cursor: 'pointer' }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vendor.name} · {poType ? PO_TYPE_LABELS[poType] : ''}</span>
+          <span style={{ display: 'block', fontSize: 13, color: T.tx2, marginTop: 2 }}>{[lumpSum ? 'Lump sum' : `For ${pcs} pcs`, [shortDate(poDate), shortDate(expectedDate)].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span style={chip}>Edit</span>
+      </button>
+    </div>
+  );
   return (
-    <>
+    <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <section ref={vendorRef} style={card}>
         <h3 style={secTitle}>Vendor{amend ? '' : ' *'}</h3>
         {/* Above the box: the picker's list opens below it. */}
         {vendorError && <div role="alert" style={{ fontSize: 12, color: T.re, lineHeight: 1.45 }}>{vendorError}</div>}
-        {amend
-          ? <div style={{ ...S.fInput, height: 'auto', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, color: T.tx2 }}><b style={{ color: T.tx, flex: 1, minWidth: 0 }}>{vendor.name}</b>{vendor.phone && <span style={{ fontFamily: T.mono, fontSize: 12, color: T.tx2 }}>{vendor.phone}</span>}<span style={{ color: T.tx2, display: 'inline-flex' }}>{lockIcon}</span></div>
-          : <VendorPicker value={vendor.name} phone={vendor.phone} onPick={onPickVendor} addToast={addToast} addSignal={addSignal} />}
+        {amend ? <POVendorCard name={vendor.name} phone={vendor.phone} lock={lockIcon} />
+          : vendor.id ? <POVendorCard name={vendor.name} phone={vendor.phone} onChange={() => { setBefore(vendor); onPickVendor({ id: null, name: '', phone: '' }); }} />
+          : <VendorPicker value={vendor.name} phone={vendor.phone} onPick={onPickVendor} addToast={addToast} />}
         {!editing && !vendor.name.trim() && <TopVendorChips onPick={onPickVendor} />}
+        {!amend && !vendor.id && before?.id && <button type="button" onClick={() => { onPickVendor(before); setBefore(null); }}
+          style={{ alignSelf: 'flex-start', minHeight: 44, padding: '0 4px', border: 'none', background: 'none', color: T.ac2, fontFamily: T.sans, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Keep {before.name}</button>}
       </section>
 
       <section style={card}>
         <h3 style={secTitle}>Order</h3>
         <div>
           <span id={`${id}-type`} style={typeMissing ? lblBad : lbl}>Type *</span>
-          <div role="radiogroup" aria-labelledby={`${id}-type`} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            {PO_TYPES.map(t => (
-              <button key={t} type="button" role="radio" aria-checked={poType === t} disabled={amend} onClick={() => { if (t !== poType) onType(t); }}
-                style={{ ...seg(poType === t, amend), ...(typeMissing ? bad : {}) }}>{poType === t && tick}{PO_TYPE_LABELS[t]}{amend && poType === t && <span style={{ display: 'inline-flex', marginLeft: 2 }}>{lockIcon}</span>}</button>
-            ))}
-          </div>
+          {/* Known once the vendor is picked (their last order fills it): one line, with Change — less to read (owner, 27 Dec 2026). */}
+          {poType && !typeOpen && (amend || !!vendor.id) ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44 }}>
+              <span style={{ flex: 1, minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15, fontWeight: 600, color: T.tx }}>{tick}{PO_TYPE_LABELS[poType]}</span>
+              {amend ? <span style={{ color: T.tx2, display: 'inline-flex' }}>{lockIcon}</span>
+                : <button type="button" onClick={() => setTypeOpen(true)} aria-label="Change type" style={chip}>Change</button>}
+            </div>
+          ) : (
+            <div role="radiogroup" aria-labelledby={`${id}-type`} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {PO_TYPES.map(t => (
+                <button key={t} type="button" role="radio" aria-checked={poType === t} onClick={() => { if (t !== poType) onType(t); setTypeOpen(false); }}
+                  style={{ ...seg(poType === t), ...(typeMissing ? bad : {}) }}>{poType === t && tick}{PO_TYPE_LABELS[t]}</button>
+              ))}
+            </div>
+          )}
           {typeMissing && <p style={badText}>Select a PO type — Fabric or Material</p>}
           {!poType && !typeMissing && <p style={{ ...meta, margin: '6px 0 0' }}>Fabric asks for a fabric code and what it is for. Material asks for the item.</p>}
         </div>
@@ -96,6 +146,6 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

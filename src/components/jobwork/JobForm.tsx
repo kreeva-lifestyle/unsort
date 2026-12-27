@@ -1,5 +1,5 @@
-// New / edit job. Jobworker comes from the Purchase Orders vendor master
-// (quick-add included); picking the SKU looks up its costing sheet, whose
+// New / edit job. Jobworker comes from Contacts (the vendor master; added only
+// on the Contacts page, owner 27 Dec 2026); picking the SKU looks up its costing sheet, whose
 // components become chips — choosing one offers its outside-work rate
 // (JOBWORK ₹523…) and lists its fabric lines. Several components can be lit.
 // A new job can be saved as a draft and finished later (jobworkDrafts.ts).
