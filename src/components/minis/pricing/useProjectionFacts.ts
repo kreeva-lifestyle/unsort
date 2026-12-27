@@ -13,7 +13,6 @@ export function useProjectionFacts(p: PricedProduct, pr: Projection, config: Pri
   const facts = useMemo(() => ({
     sku: p.sku, category: p.category || null,
     fabric: pr.breakdown.fabric, fabricMeters: pr.breakdown.fabricMeters, material: pr.breakdown.material,
-    stitching: pr.breakdown.stitching.filter(l => l.enabled).map(l => ({ head: l.head.name, basis: l.head.basis, rate: l.rate, cost: l.cost })),
     maintenancePct: pr.breakdown.maintenancePct, maintenance: pr.breakdown.maintenance, costPerPc: pr.breakdown.costPerPc,
     profit: pr.profit, targetPriceExGst: pr.target.exc, gstPct: pr.target.gstPct,
     sellingPrice: pr.price, priceSource: pr.priceSource, profitAmount: pr.profitAmount, marginPct: pr.marginPct,

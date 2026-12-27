@@ -1,16 +1,21 @@
 // The editor's top card: product photo (tap to add or replace), SKU and
 // category side by side on desktop, one column on the phone (.two-col).
-// The money lives in the rail / phone bar, not here.
+// The money lives in the rail / phone bar, not here. Under the SKU: another
+// sheet already has it (CostingDupNote).
 import { T, S } from '../../../lib/theme';
 import { CostingProduct } from './costingModel';
 import LockedCategory from './LockedCategory';
+import CostingDupNote from './CostingDupNote';
 
-export default function CostingHero({ p, uploading, categories, masterCategory, onSku, onCategory, onFile }: {
+export default function CostingHero({ p, uploading, categories, masterCategory, taken, onOpenTaken, onSku, onCategory, onFile }: {
   p: CostingProduct;
   uploading: boolean;
   categories: string[];
   /** The master sheet's category for this SKU, when it matches one in Settings: shown locked. */
   masterCategory: string | null;
+  /** Another saved sheet with this SKU, and how to open it. */
+  taken: { sku: string } | null;
+  onOpenTaken: () => void;
   onSku: (v: string) => void;
   onCategory: (v: string) => void;
   onFile: (f: File | undefined) => void;
@@ -40,6 +45,7 @@ export default function CostingHero({ p, uploading, categories, masterCategory, 
             {categories.map(c => <option key={c} value={c}>{c}</option>)}
           </select>}
         </div>
+        <CostingDupNote taken={taken} onOpen={onOpenTaken} />
         <div style={{ fontSize: 10, color: T.tx3, marginTop: 6 }}>{p.components.length} component{p.components.length === 1 ? '' : 's'} · {lines} line{lines === 1 ? '' : 's'}</div>
       </div>
     </div>

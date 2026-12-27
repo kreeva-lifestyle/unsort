@@ -4,7 +4,7 @@ import { CostingComponent, cheaperAlt, num, money } from '../costing/costingMode
 import type { PricingConfig } from './pricingConfig';
 import { PricedProduct, Projection, GST_BOUNDARY, gstPct, subRate, targetPrice } from './pricingModel';
 
-export interface Suggestion { kind: 'supplier' | 'driver' | 'fabric' | 'price' | 'stitching' | 'maintenance' | 'gst'; title: string; detail: string; savingPerPc?: number }
+export interface Suggestion { kind: 'supplier' | 'driver' | 'fabric' | 'price' | 'maintenance' | 'gst'; title: string; detail: string; savingPerPc?: number }
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const pct = (x: number) => `${x.toFixed(1)}%`;
 
@@ -28,7 +28,6 @@ export function suggestions(p: PricedProduct, _cfg: PricingConfig, pr: Projectio
   if (cost > 0) {
     const lines: { name: string; cost: number }[] = [];
     for (const c of p.components) for (const s of c.subs) { const v = r2(num(s.qty) * subRate(s)); if (v > 0) lines.push({ name: `${s.name} (${c.name})`, cost: v }); }
-    for (const l of b.stitching) if (l.cost > 0) lines.push({ name: `${l.head.name} (stitching)`, cost: l.cost });
     if (b.maintenance > 0) lines.push({ name: `Maintenance ${b.maintenancePct}%`, cost: b.maintenance });
     const top = lines.sort((a, z) => z.cost - a.cost).slice(0, 3);
     if (top.length) out.push({ kind: 'driver', title: 'Where the cost goes', detail: top.map(l => `${l.name}: ${money(l.cost)} (${pct(l.cost / cost * 100)})`).join(' · ') + '. A 10% saving on the largest line is worth ' + money(r2(top[0].cost * 0.1)) + ' per piece.' });
@@ -60,18 +59,13 @@ export function suggestions(p: PricedProduct, _cfg: PricingConfig, pr: Projectio
     out.push({ kind: 'price', title: 'Target price', detail: `${money(pr.target.exc)} ex GST (${money(pr.target.inc)} inc ${pr.target.gstPct}%) gives ${pr.profit.fixed > 0 ? money(pr.profit.fixed) + ' + ' : ''}${pr.profit.pct}% profit on ${money(cost)} cost.` });
   }
 
-  // 5. Heavy stitching heads.
-  for (const l of b.stitching) if (cost > 0 && l.cost / cost > 0.25) {
-    out.push({ kind: 'stitching', title: `${l.head.name} is ${pct(l.cost / cost * 100)} of cost`, detail: `A 10% better rate saves ${money(r2(l.cost * 0.1))} per piece; check the head's rate in Settings → Pricing or override it for this product.`, savingPerPc: r2(l.cost * 0.1) });
-  }
-
-  // 6. Maintenance sensitivity.
+  // 5. Maintenance sensitivity.
   if (b.maintenancePct > 0) {
     const perPoint = r2(b.maintenance / b.maintenancePct);
-    out.push({ kind: 'maintenance', title: `Maintenance ${b.maintenancePct}% = ${money(b.maintenance)}`, detail: `Each 1 point of maintenance is ${money(perPoint)} per piece (applied to fabric, material and stitching).`, savingPerPc: perPoint });
+    out.push({ kind: 'maintenance', title: `Maintenance ${b.maintenancePct}% = ${money(b.maintenance)}`, detail: `Each 1 point of maintenance is ${money(perPoint)} per piece (applied to fabric and material).`, savingPerPc: perPoint });
   }
 
-  // 7. GST boundary: a price just above ₹2,500 pays 18% instead of 5%.
+  // 6. GST boundary: a price just above ₹2,500 pays 18% instead of 5%.
   const exc = pr.price ?? pr.target.exc;
   if (exc > GST_BOUNDARY && exc <= GST_BOUNDARY * 1.05) {
     out.push({ kind: 'gst', title: `Just over the ₹${GST_BOUNDARY.toLocaleString('en-IN')} GST line`, detail: `${money(exc)} attracts 18% GST (${money(r2(exc * 1.18))} to the buyer). At ${money(GST_BOUNDARY)} it is 5% (${money(r2(GST_BOUNDARY * 1.05))}) with ${pct(marginAt(GST_BOUNDARY, cost))} margin${pr.profit.pct ? ` versus the ${pr.profit.pct}% target price of ${money(targetPrice(cost, pr.profit))}` : ''}.` });

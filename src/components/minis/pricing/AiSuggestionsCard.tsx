@@ -76,7 +76,7 @@ export default function AiSuggestionsCard({ productId, hash, facts, evidence, de
         {batch === null && !busy && (
           <div style={{ fontSize: 11, color: T.tx2, lineHeight: 1.6 }}>
             {canGenerate
-              ? 'No AI insights yet. Generate reads only the evidence above — purchase orders, the sheet, the stitching heads and the peer sheets — and writes up what the numbers show, each insight citing the evidence it came from. No negotiation or bundling advice. Insights are saved with this product; generating again replaces them.'
+              ? 'No AI insights yet. Generate reads only the evidence above — purchase orders, the sheet and the peer sheets — and writes up what the numbers show, each insight citing the evidence it came from. No negotiation or bundling advice. Insights are saved with this product; generating again replaces them.'
               : 'There is no evidence to reason over yet, so Generate stays off — add the data listed above and it switches on.'}
           </div>
         )}

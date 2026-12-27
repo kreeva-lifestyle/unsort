@@ -69,11 +69,6 @@ export default function PriceProjector({ addToast, navigateTo, onHome }: { addTo
 
   return (
     <div style={{ fontFamily: T.sans, color: T.tx }}>
-      {config.stitching.length === 0 && (
-        <div style={{ fontSize: 11, color: T.yl, background: 'oklch(0.78 0.18 75 / .08)', border: '1px solid oklch(0.78 0.18 75 / .25)', borderRadius: 8, padding: '8px 12px', marginBottom: 10 }}>
-          No stitching heads configured — cost/pc is materials only. {navigateTo ? <button type="button" onClick={() => navigateTo('settings')} style={{ background: 'none', border: 'none', color: T.ac2, cursor: 'pointer', font: 'inherit', textDecoration: 'underline', padding: 0 }}>Open Settings → Pricing</button> : 'Add them in Settings → Pricing.'}
-        </div>
-      )}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         {backArrow}
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search SKU or category…" style={{ ...S.fInput, flex: 1, minWidth: 160 }} />

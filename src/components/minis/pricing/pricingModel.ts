@@ -1,19 +1,20 @@
 // Price Projector arithmetic — pure, no React, no Supabase, harness-tested.
 //
-// cost/pc = fabric + material + stitching + maintenance
+// cost/pc = fabric + material + maintenance
 //   fabric / material  : the costing sheet's own lines (sheetCost split by
-//                        unit — Meter/Yard lines are fabric, the rest material)
-//   stitching          : the Settings cost heads (per piece / per fabric
-//                        meter / % of material), each overridable per product
-//   maintenance        : the sheet's maintenance % on the WHOLE cost —
-//                        fabric + material + stitching (owner's rule)
+//                        unit — Meter/Yard lines are fabric, the rest
+//                        material, which includes the sheet's own labour
+//                        lines: cutting, stitching, thread, ironing, packing)
+//   maintenance        : the sheet's maintenance % on the whole make —
+//                        fabric + material (owner's rule)
+// The Settings stitching heads that used to be added on top are gone (owner,
+// 27 Dec 2026): they counted the sheet's own labour lines a second time.
 // target price (ex GST) = (cost + fixed profit) / (1 − profit% / 100)
 // margin% = (price − cost) / price   ← margin on price, as the costing hero shows
 import { CostingProduct, CostingSub, num, subCost, selectedSupplier } from '../costing/costingModel';
-import type { PricingConfig, StitchHead, Threshold } from './pricingConfig';
+import type { PricingConfig, Threshold } from './pricingConfig';
 
 export interface ProductPricing {
-  stitching?: Record<string, { enabled?: boolean; qty?: number | null; rate?: number | null }>;
   profit?: { pct?: number | null; fixed?: number | null };
   thresholds?: { minMarginPct?: number | null; maxCost?: number | null };
 }
@@ -24,33 +25,21 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export const isFabricSub = (s: CostingSub) => (s.unit || '').trim().toLowerCase() in FABRIC_UNITS;
 const metersOf = (s: CostingSub) => num(s.qty) * (FABRIC_UNITS[(s.unit || '').trim().toLowerCase()] ?? 0);
 
-export interface StitchLine { head: StitchHead; enabled: boolean; qty: number; rate: number; cost: number }
 export interface CostBreakdown {
   fabric: number; material: number; fabricMeters: number;
-  stitching: StitchLine[]; stitchingTotal: number;
   maintenancePct: number; maintenance: number;
   costPerPc: number;
 }
 
-export function costBreakdown(p: PricedProduct, cfg: PricingConfig): CostBreakdown {
+export function costBreakdown(p: PricedProduct): CostBreakdown {
   const subs = p.components.flatMap(c => c.subs);
   const fabric = r2(subs.filter(isFabricSub).reduce((t, s) => t + subCost(s), 0));
   const material = r2(subs.filter(s => !isFabricSub(s)).reduce((t, s) => t + subCost(s), 0));
   const fabricMeters = r2(subs.filter(isFabricSub).reduce((t, s) => t + metersOf(s), 0));
-  const overrides = p.pricing?.stitching || {};
-  const stitching: StitchLine[] = cfg.stitching.filter(h => h.active).map(h => {
-    const o = overrides[h.id] || {};
-    const enabled = o.enabled !== false;
-    const rate = o.rate === null || o.rate === undefined ? h.rate : num(o.rate);
-    const qty = h.basis === 'per_pc' ? (o.qty === null || o.qty === undefined ? 1 : num(o.qty)) : h.basis === 'per_meter' ? fabricMeters : 1;
-    const cost = !enabled ? 0 : r2(h.basis === 'pct_of_material' ? (fabric + material) * rate / 100 : rate * qty);
-    return { head: h, enabled, qty, rate, cost };
-  });
-  const stitchingTotal = r2(stitching.reduce((t, l) => t + l.cost, 0));
   const maintenancePct = num(p.maintenance_pct);
-  // Maintenance is a share of the whole make — fabric, material AND stitching.
-  const maintenance = r2((fabric + material + stitchingTotal) * maintenancePct / 100);
-  return { fabric, material, fabricMeters, stitching, stitchingTotal, maintenancePct, maintenance, costPerPc: r2(fabric + material + stitchingTotal + maintenance) };
+  // Maintenance is a share of the whole make — fabric and material (the sheet's labour lines are material).
+  const maintenance = r2((fabric + material) * maintenancePct / 100);
+  return { fabric, material, fabricMeters, maintenancePct, maintenance, costPerPc: r2(fabric + material + maintenance) };
 }
 
 /** Indian GST slab for garments (owner's rule, same as the rate card):
@@ -85,7 +74,7 @@ export interface Projection {
 }
 
 export function project(p: PricedProduct, cfg: PricingConfig, catalogPriceExc?: number | null): Projection {
-  const breakdown = costBreakdown(p, cfg);
+  const breakdown = costBreakdown(p);
   const profit = { pct: num(p.pricing?.profit?.pct ?? cfg.defaults.profit.pct), fixed: num(p.pricing?.profit?.fixed ?? cfg.defaults.profit.fixed) };
   const exc = targetPrice(breakdown.costPerPc, profit);
   // The master sheet's PRICE EXC GST is the final selling price whenever it

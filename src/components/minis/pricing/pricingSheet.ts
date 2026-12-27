@@ -9,7 +9,6 @@ import { logoHtml } from '../../../lib/brandLogo';
 export function pricingSheetHtml(p: PricedProduct, pr: Projection, sugs: Suggestion[]): string {
   const b = pr.breakdown;
   const row = (k: string, v: string, cls = '') => `<tr class="${cls}"><td>${esc(k)}</td><td class="r">${esc(v)}</td></tr>`;
-  const stitching = b.stitching.filter(l => l.enabled).map(l => row(`${l.head.name} (stitching)`, money(l.cost))).join('');
   const status = pr.status === 'ok' ? 'Within threshold' : pr.status === 'below_margin' ? 'Below minimum margin' : pr.status === 'over_cost' ? 'Over maximum cost' : 'No selling price';
   const date = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Price projection ${escHtml(p.sku)}</title>
@@ -18,7 +17,6 @@ export function pricingSheetHtml(p: PricedProduct, pr: Projection, sugs: Suggest
 <table><tbody>
 ${row('Fabric' + (b.fabricMeters ? ` (${b.fabricMeters} m)` : ''), money(b.fabric))}
 ${row('Material', money(b.material))}
-${stitching}
 ${row(`Maintenance ${b.maintenancePct}% on the whole make`, money(b.maintenance))}
 ${row('Cost per piece', money(b.costPerPc), 'total')}
 </tbody></table>

@@ -1,6 +1,6 @@
 // Profit defaults (the projector prefills these per product). Saved as
 // app_settings.pricing_defaults. Maintenance always applies to the whole
-// make (fabric + material + stitching), so there is nothing to choose here.
+// make (fabric + material), so there is nothing to choose here.
 import { useState } from 'react';
 import { T, S } from '../../../lib/theme';
 import { friendlyError } from '../../../lib/friendlyError';
@@ -29,7 +29,7 @@ export default function PricingDefaults({ defaults, addToast, onSaved }: { defau
   return (
     <div style={card}>
       <div style={{ fontSize: 13, fontWeight: 700, color: T.tx }}>Profit defaults</div>
-      <div style={{ fontSize: 11, color: T.tx3, marginBottom: 10 }}>Target price = (cost + fixed profit) ÷ (1 − profit %). Both can be used together; a product can change them. Maintenance % (from the costing sheet) applies to fabric + material + stitching.</div>
+      <div style={{ fontSize: 11, color: T.tx3, marginBottom: 10 }}>Target price = (cost + fixed profit) ÷ (1 − profit %). Both can be used together; a product can change them. Maintenance % (from the costing sheet) applies to fabric + material (the sheet's labour lines included).</div>
       <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <div><label style={S.fLabel}>Profit %</label><input type="number" min="0" max="99" step="0.5" inputMode="decimal" value={pct} onKeyDown={e => numericKeyDown(e)} onChange={e => setPct(e.target.value)} placeholder="0" style={{ ...S.fInput, fontFamily: T.mono, textAlign: 'right' as const }} /></div>
         <div><label style={S.fLabel}>Fixed profit ₹/pc</label><input type="number" min="0" step="1" inputMode="decimal" value={fixed} onKeyDown={e => numericKeyDown(e)} onChange={e => setFixed(e.target.value)} placeholder="0" style={{ ...S.fInput, fontFamily: T.mono, textAlign: 'right' as const }} /></div>

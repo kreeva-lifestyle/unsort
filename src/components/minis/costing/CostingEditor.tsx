@@ -5,7 +5,9 @@
 // fixed bottom bar on the phone. State and every gated action live in
 // useCostingSheet; this file is layout. On a phone (useIsPhone) the body is
 // CostingPhone — header, tabs, full-screen component pages — under the same
-// bottom bar; the desktop two-column layout is untouched.
+// bottom bar; the desktop two-column layout is untouched. A SKU another
+// sheet has is said under the SKU box at once, with a tap to open that sheet
+// (costingDupes, owner 27 Dec 2026).
 import { useState, useRef } from 'react';
 import { T, S } from '../../../lib/theme';
 import { CostingProduct, CostingLibrary, subProblems, num } from './costingModel';
@@ -28,8 +30,11 @@ import ConfirmModal, { useConfirm } from '../../ui/ConfirmModal';
 import { useSettingsCategories } from './useSettingsCategories';
 import { useStitchHistory, changesOf } from './stitchHistory';
 
-export default function CostingEditor({ product, saved, library, topSubs, onSaved, onBack, addToast }: {
+export default function CostingEditor({ product, saved, library, topSubs, others, onOpenOther, onSaved, onBack, addToast }: {
   product: CostingProduct;
+  /** Every saved sheet (for the one-costing-per-design check), and how to open one of them instead. */
+  others: Pick<CostingProduct, 'id' | 'sku'>[];
+  onOpenOther: (id: string) => void;
   saved: boolean;
   library: CostingLibrary;
   topSubs: SubPreset[];
@@ -41,8 +46,15 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
   const { categories } = useSettingsCategories(addToast);
   // Stitch rate history: the database records a change when the sheet is saved, so it is read again then.
   const stitch = useStitchHistory(saved ? product.id : undefined);
-  const s = useCostingSheet({ product, saved, library, categories, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
+  const s = useCostingSheet({ product, saved, library, categories, others, onSaved: next => { onSaved(next); stitch.reload(); }, addToast, ask });
   const { p } = s;
+  // Opening the sheet that already has this SKU leaves this one: what was typed here is asked about first.
+  const openTaken = async () => {
+    if (!s.taken) return;
+    const typed = p.components.some(c => c.subs.some(x => x.name.trim())) || !!p.notes?.trim();
+    if (typed && !(await ask({ title: `Open ${s.taken.sku}?`, message: 'What you typed on this sheet is not saved and will be lost.', confirmLabel: `Open ${s.taken.sku}` }))) return;
+    onOpenOther(s.taken.id);
+  };
   // A saved, complete component starts folded (compact overview); anything
   // new or with problems starts open. Computed once at mount.
   const [openDefaults] = useState<boolean[]>(() => product.components.map(c =>
@@ -58,10 +70,10 @@ export default function CostingEditor({ product, saved, library, topSubs, onSave
   const phoneJump = useRef<(t: string) => void>();
   return (
     <div className="cost-editor" style={{ fontFamily: T.sans, color: T.tx }}>
-      {phone && <CostingPhone s={s} saved={saved} library={library} topSubs={topSubs} categories={categories} addToast={addToast} jumpRef={phoneJump} stitch={stitch} />}
+      {phone && <CostingPhone s={s} saved={saved} library={library} topSubs={topSubs} categories={categories} addToast={addToast} jumpRef={phoneJump} stitch={stitch} onOpenTaken={openTaken} />}
       {!phone && <div className="cost-layout">
         <div className="cost-main">
-          <CostingHero p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory}
+          <CostingHero p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory} taken={s.taken} onOpenTaken={openTaken}
             onSku={v => s.patch({ sku: v })} onCategory={v => s.patch({ category: v })} onFile={s.uploadImage} />
 
           <div style={{ height: 14 }} />

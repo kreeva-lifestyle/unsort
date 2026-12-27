@@ -3,7 +3,7 @@ import { T } from '../../../lib/theme';
 import { money } from '../costing/costingModel';
 import type { Suggestion } from './suggestions';
 
-const COLOR: Record<Suggestion['kind'], string> = { supplier: T.gr, driver: T.ac2, fabric: T.bl, price: T.yl, stitching: T.yl, maintenance: T.tx2, gst: T.re };
+const COLOR: Record<Suggestion['kind'], string> = { supplier: T.gr, driver: T.ac2, fabric: T.bl, price: T.yl, maintenance: T.tx2, gst: T.re };
 
 export default function SuggestionsList({ items }: { items: Suggestion[] }) {
   return (

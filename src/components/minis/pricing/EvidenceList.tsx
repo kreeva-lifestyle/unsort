@@ -1,13 +1,13 @@
 // "Evidence from your data" — the deterministic items the AI is allowed to
 // reason over, each with the action it supports: use a paid rate on the
-// sheet, exclude a double-counted stitching head, or open the PO.
+// sheet, or open the PO.
 import { T, S, alpha } from '../../../lib/theme';
 import { money } from '../costing/costingModel';
 import type { Evidence, EvidenceAction, EvidenceResult } from './evidence';
 
 const COLOR: Record<Evidence['kind'], string> = {
-  po_fabric_for_sku: T.bl, po_rate_vs_sheet: T.gr, po_rate_history: T.bl, po_vendor: T.bl, stale_rates: T.yl, missing_po_rates: T.tx3, consumption: T.tx2,
-  double_count: T.re, placeholder_rates: T.yl, peer_structure: T.ac2,
+  po_fabric_for_sku: T.bl, po_rate_vs_sheet: T.gr, po_rate_history: T.bl, unit_mismatch: T.yl, po_vendor: T.bl, stale_rates: T.yl, missing_po_rates: T.tx3, consumption: T.tx2,
+  placeholder_rates: T.yl, peer_structure: T.ac2,
 };
 
 export const RefChip = ({ id, dim }: { id: string; dim?: boolean }) => (
