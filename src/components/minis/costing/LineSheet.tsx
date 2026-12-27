@@ -23,9 +23,11 @@ import { useBackClose } from '../../../hooks/useBackClose';
 
 const BAD = '1px solid rgba(239,68,68,.55)';
 
-export default function LineSheet({ sub, compName, library, onChange, onRemove, onNext, onClose }: {
+export default function LineSheet({ sub, compName, library, clash, onChange, onRemove, onNext, onClose }: {
   sub: CostingSub;
   compName: string;
+  /** Another price on this sheet for the same supplier, fabric and code (costingClash), as words; a warning only. */
+  clash?: string;
   library: CostingLibrary;
   onChange: (next: CostingSub) => void;
   onRemove: () => void;
@@ -107,6 +109,7 @@ export default function LineSheet({ sub, compName, library, onChange, onRemove, 
                 onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter' && onNext) { e.preventDefault(); onNext(); } }}
                 type="number" min="0" enterKeyHint={onNext ? 'next' : 'done'} placeholder="0" style={fld(bad.rate)} />
               {rateFrom && <div style={{ fontSize: 10, color: T.yl, marginTop: 4 }}>last used on {rateFrom} · check it</div>}
+              {clash && <div role="status" style={{ fontSize: 11, color: T.yl, marginTop: 4, lineHeight: 1.4 }}>Different price for the same fabric: {clash} — check the rate</div>}
               <label style={{ ...S.fLabel, marginTop: 8, display: 'block' }}>Material code</label>
               <input value={sel?.materialCode ?? ''} onChange={e => patchSel({ materialCode: e.target.value })}
                 placeholder="Code" style={{ ...fld(false), fontFamily: T.mono, height: 36, fontSize: 13 }} />
