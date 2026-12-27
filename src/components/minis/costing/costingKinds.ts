@@ -77,7 +77,7 @@ export function detectKind(s: CostingSub, ev: Evidence): SubKind | null {
 async function askAi(lines: CostingSub[]): Promise<Record<string, SubKind>> {
   const seen = new Map(lines.map(s => [norm(s.name), { name: s.name.trim(), unit: s.unit, supplier: selectedSupplier(s)?.name || '' }]));
   const call = supabase.functions.invoke('costing-kinds', { body: { lines: [...seen.values()] } });
-  const timeout = new Promise<null>(r => setTimeout(() => r(null), 9000));
+  const timeout = new Promise<null>(r => setTimeout(() => r(null), 20000)); // a dearer model or effort (Settings → Listing AI) can take longer
   const res = await Promise.race([call, timeout]);
   if (!res) { logSwallowed('Costing kinds AI', new Error('timed out')); return {}; }
   if (res.error || !res.data?.ok) { logSwallowed('Costing kinds AI', res.error ?? new Error(String(res.data?.error))); return {}; }

@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/friendlyError';
 import { call } from '../listingai/api';
 import KeyCard from '../listingai/KeyCard';
 import ModelCard from '../listingai/ModelCard';
+import CostingAiCard from './CostingAiCard';
 
 export default function ListingAISettings({ addToast }: { addToast: (m: string, t?: string) => void }) {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
@@ -36,6 +37,7 @@ export default function ListingAISettings({ addToast }: { addToast: (m: string, 
       )}
       {hasKey !== null && <KeyCard hasKey={hasKey} onSaved={loadStatus} addToast={addToast} />}
       {hasKey !== null && <ModelCard model={model} effort={effort} onSaved={loadStatus} addToast={addToast} />}
+      <CostingAiCard addToast={addToast} />
       <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.7 }}>
         Templates, SKUs and generation live in the Listing AI tab. Price-like columns are always exported blank,
         and columns with fixed dropdown lists only ever receive values from those lists.
