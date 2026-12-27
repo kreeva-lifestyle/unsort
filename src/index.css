@@ -948,3 +948,8 @@ body.modal-open .pb-tabbar { visibility: hidden; }
 .pb-shell > main:focus, .pb-scroll :is(h1, h2, section)[tabindex="-1"]:focus { outline: none; }
 /* Skip link: hidden until focused (copy-and-a11y §B). */
 .pb-skip:focus { position: fixed !important; left: 16px; top: 16px; width: auto; height: auto; margin: 0; padding: 0 16px !important; border: 1px solid oklch(1 0 0 / .12) !important; clip: auto; white-space: nowrap; z-index: 400; }
+
+/* Fabric analysis: an insight card lifts on hover (computers only). */
+@media (hover: hover) {
+  .fab-card:hover { border-color: oklch(0.55 0.22 265 / 0.3) !important; background: oklch(0.55 0.22 265 / 0.04) !important; }
+}

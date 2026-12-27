@@ -53,6 +53,16 @@ export const T = {
   or:  'oklch(0.75 0.18 50)',   // orange — a state between yellow and red (Indya "blocked")
   gd:  'oklch(0.80 0.08 85)',   // brand gold (the Minis dot, the AD crest)
 
+  // Chart series, fixed order (categorical): blue, orange, aqua, then a
+  // neutral grey for "Other". Checked with the dataviz palette validator
+  // against the card surface — colour-blind separation and contrast pass
+  // for these three together (27 Dec 2026). Keep the order: it is what
+  // keeps neighbours apart for colour-blind readers.
+  vz1: 'oklch(0.636 0.168 253.6)',
+  vz2: 'oklch(0.661 0.177 43.7)',
+  vz3: 'oklch(0.652 0.126 172.7)',
+  vzOther: 'oklch(0.5 0 0)',
+
   // Alpha variants (use these instead of appending hex suffixes to oklch)
   ac87: oklchTint(0.55, 0.22, 265, 0.87),
   ac80: oklchTint(0.55, 0.22, 265, 0.80),

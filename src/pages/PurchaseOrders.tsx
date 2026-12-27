@@ -18,7 +18,7 @@ import POQuickChips from '../components/purchaseorders/POQuickChips';
 import POTabs from '../components/purchaseorders/POTabs';
 import { usePoList, PO_COLS as COLS, TAB_STATUSES } from '../components/purchaseorders/usePoList';
 import type { EditingPO } from '../components/purchaseorders/POForm';
-import { POForm, PODetail, POReceive, POReceiveChallan, POPrintOverlay, PendencyReport, Contacts, prefetchPoParts } from '../components/purchaseorders/poLazy';
+import { POForm, PODetail, POReceive, POReceiveChallan, POPrintOverlay, PendencyReport, Contacts, FabricAnalysis, prefetchPoParts } from '../components/purchaseorders/poLazy';
 import type { ChallanVendor } from '../components/purchaseorders/POChallanVendors';
 import type { ChallanStart } from '../components/purchaseorders/POReceiveChallan';
 import { whenIdle } from '../lib/idle';
@@ -60,6 +60,8 @@ export default function PurchaseOrders({ active }: { active?: boolean } = {}) {
   useBackClose(!!detail, () => setDetail(null));
   const [showContacts, setShowContacts] = useState(false); // shared Contacts view (components/contacts)
   useBackClose(showContacts, () => setShowContacts(false));
+  const [showFabric, setShowFabric] = useState(false); // Fabric analysis (admin & manager): what fabric, from whom, at what rate
+  useBackClose(showFabric, () => setShowFabric(false));
   useCrumb(detail ? `PO #${detail.po.po_number}` : null); // header: "Purchase Orders / PO #12"
   useBackClose(!!printData, () => setPrintData(null));
 
@@ -75,7 +77,7 @@ export default function PurchaseOrders({ active }: { active?: boolean } = {}) {
 
   // What is open right now: an order that opens by itself after a save must not land on top of it.
   const openNow = useRef(false);
-  openNow.current = showForm || !!detail || !!receiving || !!challan || !!printData || !!pendency || showContacts;
+  openNow.current = showForm || !!detail || !!receiving || !!challan || !!printData || !!pendency || showContacts || showFabric;
   const closeForm = () => { setShowForm(false); setEditing(null); setDuplicating(null); };
   const onSaved = async (r: { id: string; po_number: number; revision?: number; changed?: boolean; approved?: boolean }, isNew: boolean) => {
     closeForm();
@@ -93,11 +95,14 @@ export default function PurchaseOrders({ active }: { active?: boolean } = {}) {
 
   if (showContacts) return <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', fontSize: 12, color: T.tx3 }}>Loading…</div>}><Contacts canEdit={canCreate} onBack={() => setShowContacts(false)} addToast={addToast} /></Suspense>;
 
+  if (showFabric) return <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', fontSize: 12, color: T.tx3 }}>Loading…</div>}><FabricAnalysis onBack={() => setShowFabric(false)} canEdit={canCreate} addToast={addToast} /></Suspense>;
+
   return (
     <div className="page-pad" style={{ fontFamily: T.sans, color: T.tx, padding: '14px 16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 12, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 12, color: T.tx3 }}>{totalCount} purchase order{totalCount === 1 ? '' : 's'} · fabric, job work &amp; materials</div>
         <div style={{ display: 'flex', gap: 8 }}>
+          {canManage && <button onClick={() => setShowFabric(true)} style={S.btnGhost}>Fabric analysis</button>}
           <button onClick={() => setShowContacts(true)} style={S.btnGhost}>Contacts</button>
           {canCreate && <button onClick={() => { setEditing(null); setDuplicating(null); setShowForm(true); }} style={S.btnPrimary} className="desktop-only">+ New Purchase Order</button>}
         </div>
