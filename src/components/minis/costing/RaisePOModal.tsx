@@ -1,7 +1,8 @@
 // Raise draft POs from a costing sheet's purchase plan (owner's ask): one
 // supplier block = one PO. Each block opens the REAL PO form pre-filled —
 // vendor (matched to the vendor list by name, else the name alone), type
-// (fabric when every line is by the metre/yard, else material), the
+// (fabric when every line is labelled Fabric, else material; a line with no
+// label counts as fabric when it is by the metre/yard), the
 // product SKU on every line, sub-material as item name, material code as
 // fabric code, buy quantity, unit, costing rate, pieces — and the costing
 // id, so the PO remembers where it came from. The user reviews and saves;
@@ -13,6 +14,8 @@
 // for"; the same cloth for two components is ONE line for both
 // (raiseLines.ts — owner, 8 Dec 2026). A tap on the dark area outside does
 // not close this sheet (the buffers typed would be lost) — owner, 27 Nov 2026.
+// A line labelled Jobwork is not bought on a PO (owner, 27 Dec 2026): it is
+// listed under "Jobwork · no PO", to be raised as a job work order.
 import { useState, useEffect, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../../lib/supabase';
@@ -51,6 +54,9 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
     const totalQty = Math.round((l.planQty + extra) * 100) / 100;
     return { ...l, extra, totalQty, cost: Math.round(totalQty * l.rate * 100) / 100 };
   });
+  // The line's label (costingKinds); an unlabelled line keeps the old rule — by the metre/yard is fabric, never jobwork.
+  const kindOf = (l: { parts: { ci: number; si: number }[]; unit: string }) => product.components[l.parts[0].ci]?.subs[l.parts[0].si]?.kind ?? (FABRIC_UNITS.has(l.unit) ? 'fabric' : 'material');
+  const buyLines = lines.filter(l => kindOf(l) !== 'jobwork');
   // Vendor list is small by nature; one fetch, matched case-insensitively.
   const [vendors, setVendors] = useState<Map<string, Vendor> | null>(null);
   const [raised, setRaised] = useState<Record<string, number>>({});
@@ -79,16 +85,17 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
     if (err) { addToast(friendlyError(err), 'error'); return; }
     setInhouse(next); addToast(on ? `${sup} marked in-house — no PO` : `${sup} will get a PO`, 'success');
   };
-  const vendorSuppliers = suppliers.filter(s => !isInhouse(inhouse, s));
+  const vendorSuppliers = suppliers.filter(s => !isInhouse(inhouse, s) && buyLines.some(l => l.supplier === s));
+  const jobSuppliers = suppliers.filter(s => !isInhouse(inhouse, s) && lines.some(l => l.supplier === s && kindOf(l) === 'jobwork'));
   const inhouseSuppliers = suppliers.filter(s => isInhouse(inhouse, s));
 
   const vendorFor = (sup: string) => vendors?.get(sup.trim().toUpperCase()) ?? null;
   const prefillFor = (sup: string): POPrefill => {
-    const rows = lines.filter(l => l.supplier === sup);
+    const rows = buyLines.filter(l => l.supplier === sup);
     const v = vendorFor(sup);
     return {
       vendor_id: v?.id ?? null, vendor_name: v?.name ?? sup, vendor_phone: v?.phone ?? null,
-      po_type: rows.every(l => FABRIC_UNITS.has(l.unit)) ? 'fabric' : 'material',
+      po_type: rows.every(l => kindOf(l) === 'fabric') ? 'fabric' : 'material',
       for_pieces: pieces, costing_product_id: product.id,
       items: rows.map(l => ({ sku: product.sku, item_name: l.sub, fabric_code: l.materialCode || null, component: l.component || null, quantity: l.totalQty, buffer_qty: l.extra, unit: l.unit, rate: l.rate > 0 ? l.rate : null })),
     };
@@ -103,11 +110,11 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
         </div>
         <div style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0 }}>
           <div style={{ fontSize: 11, color: T.tx3, marginBottom: 12, lineHeight: 1.5 }}>
-            One draft PO per supplier, filled from the purchase plan. The same cloth for two parts is one line, for both. Each opens in the PO form for you to check before saving — the PO links back to this costing. In-house work is listed at the bottom and gets no PO.
+            One draft PO per supplier, filled from the purchase plan. The same cloth for two parts is one line, for both. Each opens in the PO form for you to check before saving — the PO links back to this costing. Jobwork lines and in-house work are listed at the bottom and get no PO.
           </div>
-          {vendorSuppliers.length === 0 && <div style={{ padding: '18px 0', textAlign: 'center', color: T.tx3, fontSize: 11 }}>Everything on this sheet is in-house — nothing to order.</div>}
+          {vendorSuppliers.length === 0 && <div style={{ padding: '18px 0', textAlign: 'center', color: T.tx3, fontSize: 11 }}>Everything on this sheet is in-house or job work — nothing to order.</div>}
           {vendorSuppliers.map(sup => {
-            const rows = lines.filter(l => l.supplier === sup);
+            const rows = buyLines.filter(l => l.supplier === sup);
             const total = rows.reduce((t, l) => t + l.cost, 0);
             const v = vendorFor(sup);
             const done = raised[sup];
@@ -147,6 +154,16 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
               </div>
             );
           })}
+          {jobSuppliers.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ ...S.fLabel, marginBottom: 6 }}>Jobwork · no PO — raise these as job work orders</div>
+              {jobSuppliers.map(sup => (
+                <div key={sup} style={{ border: `1px dashed ${T.bd}`, borderRadius: 10, padding: '8px 12px', marginBottom: 8, fontSize: 12, fontWeight: 600, color: T.tx2 }}>
+                  {sup} <span style={{ fontSize: 10, color: T.tx3, fontWeight: 400 }}>· {lines.filter(l => l.supplier === sup && kindOf(l) === 'jobwork').map(l => `${l.sub} ${qty(l.planQty)} ${l.unit} × ${money(l.rate)}`).join(', ')}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {inhouseSuppliers.length > 0 && (
             <div style={{ marginTop: 14 }}>
               <div style={{ ...S.fLabel, marginBottom: 6 }}>In-house · no PO</div>

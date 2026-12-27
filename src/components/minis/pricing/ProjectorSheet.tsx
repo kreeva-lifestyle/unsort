@@ -20,15 +20,16 @@ import AiSuggestionsCard from './AiSuggestionsCard';
 import { useProjectionFacts } from './useProjectionFacts';
 import type { EvidenceAction } from './evidence';
 import type { PoLine } from './poLines';
+import type { JobLine } from './jobLines';
 
 const card: React.CSSProperties = { background: 'rgba(255,255,255,0.02)', border: `1px solid ${T.bd}`, borderRadius: 10, padding: 14, marginBottom: 12 };
 const rowS: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12, color: T.tx2, padding: '5px 0' };
 const numIn: React.CSSProperties = { ...S.fInput, width: 110, height: 34, padding: '4px 8px', fontFamily: T.mono, textAlign: 'right' as const };
 const STATUS: Record<string, { label: string; color: string }> = { ok: { label: 'Within threshold', color: T.gr }, below_margin: { label: 'Below minimum margin', color: T.re }, over_cost: { label: 'Over maximum cost', color: T.re }, no_price: { label: 'No selling price', color: T.yl } };
 
-export default function ProjectorSheet({ product, config, catalogPrice, catalogCategory, categories, peers, poLines, navigateTo, addToast, backSlot, onSaved, onPatched }: {
+export default function ProjectorSheet({ product, config, catalogPrice, catalogCategory, categories, peers, poLines, jobLines, navigateTo, addToast, backSlot, onSaved, onPatched }: {
   product: PricedProduct; config: PricingConfig; catalogPrice: number | null; catalogCategory: string | null; categories: string[];
-  peers: PricedProduct[]; poLines: PoLine[]; navigateTo?: (tab: string) => void;
+  peers: PricedProduct[]; poLines: PoLine[]; jobLines: JobLine[]; navigateTo?: (tab: string) => void;
   addToast: (m: string, t?: string) => void; backSlot: ReactNode; onSaved: (p: PricedProduct) => void;
   /** A sheet line changed on the server (evidence action) — keep the list in sync without closing. */
   onPatched: (p: PricedProduct) => void;
@@ -45,7 +46,7 @@ export default function ProjectorSheet({ product, config, catalogPrice, catalogC
 
   const pr = useMemo(() => project(p, config, catalogPrice), [p, config, catalogPrice]);
   const sugs = useMemo(() => suggestions(p, config, pr), [p, config, pr]);
-  const { facts, evidence, hash } = useProjectionFacts(p, pr, config, peers, poLines);
+  const { facts, evidence, hash } = useProjectionFacts(p, pr, config, peers, poLines, jobLines);
   const setPricing = (patch: Partial<ProductPricing>) => setP(prev => ({ ...prev, pricing: { ...(prev.pricing || {}), ...patch } }));
   const dirty = JSON.stringify({ a: p.pricing, b: p.selling_price, c: p.category }) !== JSON.stringify({ a: product.pricing || {}, b: product.selling_price, c: product.category });
   const b = pr.breakdown; const st = STATUS[pr.status];
@@ -99,8 +100,9 @@ export default function ProjectorSheet({ product, config, catalogPrice, catalogC
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Cost per piece</div>
         <div style={rowS}><span>Fabric{b.fabricMeters ? <span style={{ color: T.tx3 }}> · {b.fabricMeters} m</span> : null}</span><span style={{ fontFamily: T.mono }}>{money(b.fabric)}</span></div>
         <div style={rowS}><span>Material</span><span style={{ fontFamily: T.mono }}>{money(b.material)}</span></div>
+        {b.jobwork > 0 && <div style={rowS}><span>Jobwork</span><span style={{ fontFamily: T.mono }}>{money(b.jobwork)}</span></div>}
         <div style={{ ...rowS, borderTop: `1px solid ${T.bd}`, marginTop: 4 }}>
-          <span>Maintenance {b.maintenancePct}% <span style={{ color: T.tx3 }}>on fabric + material</span></span>
+          <span>Maintenance {b.maintenancePct}% <span style={{ color: T.tx3 }}>on the whole make</span></span>
           <span style={{ fontFamily: T.mono }}>{money(b.maintenance)}</span>
         </div>
         <div style={{ ...rowS, fontSize: 16, fontWeight: 800, color: T.tx, fontFamily: T.sora, borderTop: `1px solid ${T.bd}`, paddingTop: 8 }}><span>Cost / pc</span><span>{money(b.costPerPc)}</span></div>

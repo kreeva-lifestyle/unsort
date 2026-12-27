@@ -15,6 +15,7 @@ import { useSettingsCategories } from '../costing/useSettingsCategories';
 import { PricedProduct, project } from './pricingModel';
 import ProjectorSheet from './ProjectorSheet';
 import { loadPoLines, PoLine } from './poLines';
+import { loadJobLines, JobLine } from './jobLines';
 
 const COLS = 'id, sku, image_url, maintenance_pct, components, notes, selling_price, category, pricing, updated_at';
 const DOT: Record<string, string> = { ok: T.gr, below_margin: T.re, over_cost: T.re, no_price: T.yl };
@@ -23,6 +24,7 @@ export default function PriceProjector({ addToast, navigateTo, onHome }: { addTo
   const [list, setList] = useState<PricedProduct[] | null>(null);
   const [config, setConfig] = useState<PricingConfig>(emptyConfig());
   const [poLines, setPoLines] = useState<PoLine[]>([]);
+  const [jobLines, setJobLines] = useState<JobLine[]>([]);
   const [open, setOpen] = useState<PricedProduct | null>(null);
   const [search, setSearch] = useState('');
   const [onlyFlagged, setOnlyFlagged] = useState(false);
@@ -43,6 +45,7 @@ export default function PriceProjector({ addToast, navigateTo, onHome }: { addTo
       .then(({ data, error }) => { if (error) { addToast(friendlyError(error), 'error'); setList([]); return; } setList((data ?? []) as PricedProduct[]); });
     // Purchase-order lines are evidence for every sheet — one query per open.
     loadPoLines().then(({ lines, error }) => { if (error) addToast('Purchase orders failed to load — ' + friendlyError(error), 'error'); setPoLines(lines); });
+    loadJobLines().then(({ lines, error }) => { if (error) addToast('Job work orders failed to load — ' + friendlyError(error), 'error'); setJobLines(lines); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -59,7 +62,7 @@ export default function PriceProjector({ addToast, navigateTo, onHome }: { addTo
     const r = rows.find(x => x.p.id === open.id);
     const patch = (saved: PricedProduct) => setList(l => (l ?? []).map(x => (x.id === saved.id ? saved : x)));
     return <ProjectorSheet product={r?.p || open} config={config} catalogPrice={r?.catalogPrice ?? null} catalogCategory={r?.catalogCategory ?? null} categories={categories}
-      peers={rows.map(x => x.p)} poLines={poLines} navigateTo={navigateTo} addToast={addToast}
+      peers={rows.map(x => x.p)} poLines={poLines} jobLines={jobLines} navigateTo={navigateTo} addToast={addToast}
       backSlot={backArrow} onSaved={saved => { patch(saved); setOpen(null); }} onPatched={patch} />;
   }
 

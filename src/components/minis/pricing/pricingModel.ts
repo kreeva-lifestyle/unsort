@@ -1,12 +1,11 @@
 // Price Projector arithmetic — pure, no React, no Supabase, harness-tested.
 //
-// cost/pc = fabric + material + maintenance
-//   fabric / material  : the costing sheet's own lines (sheetCost split by
-//                        unit — Meter/Yard lines are fabric, the rest
-//                        material, which includes the sheet's own labour
-//                        lines: cutting, stitching, thread, ironing, packing)
-//   maintenance        : the sheet's maintenance % on the whole make —
-//                        fabric + material (owner's rule)
+// cost/pc = fabric + material + jobwork + maintenance
+//   fabric / material / jobwork : the costing sheet's own lines, split by each
+//                        line's label (owner, 27 Dec 2026: Fabric / Material /
+//                        Jobwork, costingKinds.ts). A line with no label keeps
+//                        the old rule: Meter/Yard is fabric, the rest material.
+//   maintenance        : the sheet's maintenance % on the whole make (owner's rule)
 // The Settings stitching heads that used to be added on top are gone (owner,
 // 27 Dec 2026): they counted the sheet's own labour lines a second time.
 // target price (ex GST) = (cost + fixed profit) / (1 − profit% / 100)
@@ -22,11 +21,12 @@ export interface PricedProduct extends CostingProduct { category?: string | null
 
 const FABRIC_UNITS: Record<string, number> = { meter: 1, metre: 1, yard: 0.9144 };
 const r2 = (x: number) => Math.round(x * 100) / 100;
-export const isFabricSub = (s: CostingSub) => (s.unit || '').trim().toLowerCase() in FABRIC_UNITS;
+export const isFabricSub = (s: CostingSub) => (s.kind ? s.kind === 'fabric' : (s.unit || '').trim().toLowerCase() in FABRIC_UNITS);
+export const isJobworkSub = (s: CostingSub) => s.kind === 'jobwork';
 const metersOf = (s: CostingSub) => num(s.qty) * (FABRIC_UNITS[(s.unit || '').trim().toLowerCase()] ?? 0);
 
 export interface CostBreakdown {
-  fabric: number; material: number; fabricMeters: number;
+  fabric: number; material: number; jobwork: number; fabricMeters: number;
   maintenancePct: number; maintenance: number;
   costPerPc: number;
 }
@@ -34,12 +34,13 @@ export interface CostBreakdown {
 export function costBreakdown(p: PricedProduct): CostBreakdown {
   const subs = p.components.flatMap(c => c.subs);
   const fabric = r2(subs.filter(isFabricSub).reduce((t, s) => t + subCost(s), 0));
-  const material = r2(subs.filter(s => !isFabricSub(s)).reduce((t, s) => t + subCost(s), 0));
+  const jobwork = r2(subs.filter(isJobworkSub).reduce((t, s) => t + subCost(s), 0));
+  const material = r2(subs.filter(s => !isFabricSub(s) && !isJobworkSub(s)).reduce((t, s) => t + subCost(s), 0));
   const fabricMeters = r2(subs.filter(isFabricSub).reduce((t, s) => t + metersOf(s), 0));
   const maintenancePct = num(p.maintenance_pct);
-  // Maintenance is a share of the whole make — fabric and material (the sheet's labour lines are material).
-  const maintenance = r2((fabric + material) * maintenancePct / 100);
-  return { fabric, material, fabricMeters, maintenancePct, maintenance, costPerPc: r2(fabric + material + maintenance) };
+  // Maintenance is a share of the whole make — fabric, material and jobwork.
+  const maintenance = r2((fabric + material + jobwork) * maintenancePct / 100);
+  return { fabric, material, jobwork, fabricMeters, maintenancePct, maintenance, costPerPc: r2(fabric + material + jobwork + maintenance) };
 }
 
 /** Indian GST slab for garments (owner's rule, same as the rate card):

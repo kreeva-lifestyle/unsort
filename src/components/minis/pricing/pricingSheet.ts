@@ -17,6 +17,7 @@ export function pricingSheetHtml(p: PricedProduct, pr: Projection, sugs: Suggest
 <table><tbody>
 ${row('Fabric' + (b.fabricMeters ? ` (${b.fabricMeters} m)` : ''), money(b.fabric))}
 ${row('Material', money(b.material))}
+${b.jobwork > 0 ? row('Jobwork', money(b.jobwork)) : ''}
 ${row(`Maintenance ${b.maintenancePct}% on the whole make`, money(b.maintenance))}
 ${row('Cost per piece', money(b.costPerPc), 'total')}
 </tbody></table>

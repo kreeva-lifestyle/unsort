@@ -7,7 +7,7 @@ import type { Evidence, EvidenceAction, EvidenceResult } from './evidence';
 
 const COLOR: Record<Evidence['kind'], string> = {
   po_fabric_for_sku: T.bl, po_rate_vs_sheet: T.gr, po_rate_history: T.bl, unit_mismatch: T.yl, po_vendor: T.bl, stale_rates: T.yl, missing_po_rates: T.tx3, consumption: T.tx2,
-  placeholder_rates: T.yl, peer_structure: T.ac2,
+  placeholder_rates: T.yl, peer_structure: T.ac2, jw_rate_vs_sheet: T.gr,
 };
 
 export const RefChip = ({ id, dim }: { id: string; dim?: boolean }) => (
