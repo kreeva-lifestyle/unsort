@@ -6,7 +6,7 @@ done (built, merged, deployed and checked, or done or decided by the
 owner), its entry is deleted in the same change. The rules are in
 `CLAUDE.md` → "Pending work — TASK.md".
 
-Last checked: 6 Dec 2026.
+Last checked: 27 Dec 2026.
 
 ## SuratMandi store — before it opens
 
@@ -572,14 +572,17 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   warns "₹30 more than expected", but only what the ticked bills need is
   recorded and the extra is lost from the Cash Book. Until it refuses,
   tick more bills whenever that yellow line shows. Say when to build it.
-- **iPhone widget "Embroidery out": add Supabase to its morning task.**
-  The scheduled task "Widget: Embroidery out" has no connector, so every
-  morning run stops without reading the jobs (checked 26 Dec: each run
-  ends in 10 seconds). A task made again by Claude gets no connector
-  either, so only you can add it: open
-  claude.ai/code/routines/trig_01VSreVpgQpwDAB9n6LYivmD and add Supabase
-  under connectors. Claude put fresh numbers on the widget by hand on
-  26 Dec; until the connector is added they stay at that day.
+- **Two scheduled tasks need Supabase added on their own page.** Neither
+  has a connector, so each run stops without reading anything (checked
+  26 Dec). A task made again by Claude gets no connector either, so only
+  you can add it, under connectors on each task's page:
+  1. "Widget: Embroidery out" (the iPhone widget):
+     claude.ai/code/routines/trig_01VSreVpgQpwDAB9n6LYivmD. Claude put
+     fresh numbers on the widget by hand on 26 Dec; they stay at that day
+     until then.
+  2. "Problem reports check" (staff problem reports):
+     claude.ai/code/routines/trig_01LsY4rpNqUHjKvyXbwkzK1U. Until then
+     new reports are not checked.
 - **Jobwork and PO check (16 Dec): what is still open.**
   1. The Jobworker and Type of job filter lists read the newest 2,000
      jobs (72 today). Fine for years; to widen when it gets close.
@@ -653,12 +656,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   pieces the plan says 249.61 m, not 249.6 (a rounding slip; it is never
   too little). About 1 line in 8 has it, and a PO raised from the plan
   carries it. Say yes and the plan shows the exact figure.
-- **Old purchase orders without a rate.** The rate can now be typed while
-  receiving. But 104 of the 111 finished orders have a line with no rate,
+- **Old purchase orders without a rate.** Since 27 Dec the rate must be
+  typed to receive. But 104 of the 111 finished orders have a line with no rate,
   and a finished order cannot be changed. Say yes and finished orders get
   an "Add rate" for their empty lines (only that, nothing else changes).
-  The last-price suggestion (9 Dec) reads these rates: the more are
-  filled in, the more often it has something to offer.
+  The last-price suggestion (9 Dec) and Fabric analysis (27 Dec) read
+  these rates: only about a quarter of fabric meters carry one today.
 - **Price Projector AI: which new data should it read? (27 Dec)** Today
   it reads the costing sheet, purchase orders and the other sheets. It
   could also read, for each design (how many of the 27 costed designs have
