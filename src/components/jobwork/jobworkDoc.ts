@@ -11,10 +11,11 @@ type Op = (ctx: CanvasRenderingContext2D) => void;
 /** Lays text out top-down; ops are replayed on a canvas of the final height. */
 export class Doc {
   y = PAD; ops: Op[] = [];
-  text(s: string, x: number, size: number, weight = 400, color = C.ink, align: CanvasTextAlign = 'left', maxW = W - 2 * PAD) {
+  /** `font`: another face list for this text (the Gujarati notes, jobworkNotesGu.ts). */
+  text(s: string, x: number, size: number, weight = 400, color = C.ink, align: CanvasTextAlign = 'left', maxW = W - 2 * PAD, font = SANS) {
     const y = this.y;
     this.ops.push(ctx => {
-      ctx.font = `${weight} ${size}px ${SANS}`; ctx.fillStyle = color; ctx.textAlign = align;
+      ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align;
       let t = s;
       while (t.length > 1 && ctx.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
       ctx.fillText(t, x, y);
