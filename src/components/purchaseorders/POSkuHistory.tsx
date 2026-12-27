@@ -66,7 +66,7 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
   onAdd: (f: SkuFabric) => void;
   onClear: () => void;
   /** The quantity, with the unit it was ordered in last time. */
-  onQty: (q: string, unit: string) => void;
+  onQty: (q: string, unit: string, extra?: number) => void;
 }) {
   const key = skuKey(row.sku);
   // A line already on the order (edit / revise) is its own history: nothing is looked up or offered for it.
@@ -157,7 +157,7 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 4, ...guard }}>
           {others.map(f => <button key={rowKey(f)} type="button" className="touch44" onClick={() => onAdd(f)} style={{ ...chip, maxWidth: 150 }}><Label f={f} plus /></button>)}
           {/* Last in the row: once used it goes, and no other chip slides into the spot a second tap would hit. */}
-          {useIt && used && <button type="button" className="touch44" onClick={() => onQty(String(useIt.qty), used.unit ?? '')} style={chip}>Use {fmtQty(useIt.qty)} {unitOf(used.unit)}{(useIt.scaled || stale) && Number(pieces) > 0 ? ` for ${pcs(pieces)}` : ''}</button>}
+          {useIt && used && <button type="button" className="touch44" onClick={() => onQty(String(useIt.qty), used.unit ?? '', useIt.extra)} style={chip}>Use {fmtQty(useIt.qty)} {unitOf(used.unit)}{(useIt.scaled || stale) && Number(pieces) > 0 ? ` for ${pcs(pieces)}` : ''}</button>}
         </div>
       )}
     </div>

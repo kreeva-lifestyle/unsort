@@ -28,6 +28,7 @@ import { CostingProduct, purchasePlan, money, num } from './costingModel';
 import { numericKeyDown } from '../../../lib/numericInput';
 import { loadInhouse, saveInhouse, isInhouse } from './inhouse';
 import { raiseLines, vendorPicks } from './raiseLines';
+import { roundUp } from '../../purchaseorders/roundUp';
 import type { POPrefill } from '../../purchaseorders/POForm';
 import VendorSwitch from './VendorSwitch';
 
@@ -50,8 +51,9 @@ export default function RaisePOModal({ product, pieces, onClose, addToast, onPic
   // Buffer per line (keyed by the line's key), in that line's unit.
   const [buffer, setBuffer] = useState<Record<string, string>>({});
   const lines = raiseLines(plan.lines).map(l => {
-    const extra = Math.max(0, num(buffer[l.key]));
-    const totalQty = Math.round((l.planQty + extra) * 100) / 100;
+    // Plan + the typed buffer, rounded up to a whole number; the round-up joins the buffer (roundUp).
+    const totalQty = roundUp(l.planQty + Math.max(0, num(buffer[l.key]))).qty;
+    const extra = Math.round((totalQty - l.planQty) * 100) / 100;
     return { ...l, extra, totalQty, cost: Math.round(totalQty * l.rate * 100) / 100 };
   });
   // The line's label (costingKinds); an unlabelled line keeps the old rule — by the metre/yard is fabric, never jobwork.
