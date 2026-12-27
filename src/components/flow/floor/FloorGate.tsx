@@ -7,10 +7,12 @@ import ConfirmModal, { useConfirm } from '../../ui/ConfirmModal';
 import OfflineBar from '../../ui/OfflineBar';
 import FloorApp from './FloorApp';
 import { floorSignOut } from './floorApi';
+import { useButtonHaptics } from '../../../hooks/useButtonHaptics';
 
 export default function FloorGate({ pass }: { pass: string }) {
   const { ask, modalProps } = useConfirm();
   useViewportRestore();
+  useButtonHaptics({ always: true }); // a light tap on every press, as in the rest of DailyWork
   const logOut = async () => {
     if (await ask({ title: 'लॉग आउट करें? · Log out?', message: 'वापस आने के लिए मोबाइल नंबर और पिन फिर डालना होगा। · To come back in you type your phone number and PIN again.', confirmLabel: 'लॉग आउट · Log out', danger: true })) await floorSignOut(pass);
   };
