@@ -22,6 +22,7 @@ import { matchMasterCategory } from './masterCategory';
 import { sameComponent } from '../../../lib/componentNames';
 import { withDefault, saveDefaultSupplier } from './supplierDefault';
 import { costingTakenBy, dupProblem, dupError } from './costingDupes';
+import { labelSubs, forgetKindEvidence } from './costingKinds';
 
 export type DocKind = 'sheet' | 'plan' | 'raise';
 type Ask = (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
@@ -111,9 +112,10 @@ export function useCostingSheet({ product, saved, library, categories, others, o
     setSaving(true);
     try {
       const uid = await currentUserId();
+      const labelled = await labelSubs(comps); // Fabric / Material / Jobwork on every line (costingKinds)
       const row = {
         id: p.id, sku: p.sku.trim().toUpperCase(), image_url: p.image_url,
-        maintenance_pct: num(p.maintenance_pct), components: comps,
+        maintenance_pct: num(p.maintenance_pct), components: labelled,
         notes: p.notes, created_by: uid, updated_at: new Date().toISOString(),
         category: (p.category || '').trim(), attachments: p.attachments ?? [],
         selling_price: String(p.selling_price ?? '').trim() ? num(p.selling_price ?? '') : null,
@@ -121,8 +123,9 @@ export function useCostingSheet({ product, saved, library, categories, others, o
       const { error } = await supabase.from('costing_products').upsert(row);
       // Same SKU on another sheet (saved by someone meanwhile): the unique index refuses it - in plain words.
       if (error) throw (error.code === '23505' ? dupError(row.sku) : error);
+      forgetKindEvidence(); setP(prev => (prev.components === comps ? { ...prev, components: labelled } : prev)); // an edit made while saving stays
       addToast(`${row.sku} saved`, 'success');
-      onSaved({ ...p, sku: row.sku, components: comps });
+      onSaved({ ...p, sku: row.sku, components: labelled });
     } catch (e) { addToast(friendlyError(e), 'error'); }
     setSaving(false);
   };

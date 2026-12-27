@@ -9,6 +9,7 @@ import {
   CostingComponent, CostingLibrary, blankSub,
   selectedSupplier, subCost, componentCost, money, subProblems, cheaperAlt, num,
 } from './costingModel';
+import { KindTag } from './KindPick';
 import LineSheet from './LineSheet';
 import SubChips, { SubPreset } from './SubChips';
 import SuggestInput from '../../ui/SuggestInput';
@@ -124,6 +125,7 @@ export default function ComponentCard({ comp, idx, library, topSubs, defaultOpen
                   <div style={{ fontSize: 13, fontWeight: 600, color: s.name.trim() ? T.tx : hasBad ? T.re : T.tx2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {s.name.trim() || (touched ? 'Tap to fill this line *' : 'Tap to add the first line')}
                   </div>
+                  {s.kind && <div style={{ marginTop: 2 }}><KindTag sub={s} /></div>}
                   <div style={{ fontSize: 10, color: T.tx3, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {sel?.name.trim() ? <>{sel.name}{sel.materialCode.trim() ? <> · <span style={{ fontFamily: T.mono, color: T.tx2 }}>{sel.materialCode}</span></> : null}</> : <span style={{ color: touched && bad.supplier ? T.re : T.tx3 }}>{touched ? 'no supplier' : 'material · qty · supplier · rate'}</span>}
                   </div>

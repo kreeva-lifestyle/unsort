@@ -15,6 +15,7 @@ import {
   selectedSupplier, subCost, subProblems, cheaperAlt, money, num,
 } from './costingModel';
 import SupplierModal from './SupplierModal';
+import { KindChoice } from './KindPick';
 import { applyPreset, presetFor } from './costingTemplates';
 import SuggestInput from '../../ui/SuggestInput';
 import { useModalLock } from '../../../hooks/useModalLock';
@@ -112,6 +113,7 @@ export default function LineSheet({ sub, compName, library, onChange, onRemove, 
             </div>
           </div>
 
+          <KindChoice sub={sub} onChange={onChange} />
           <label style={S.fLabel}>Suppliers — tick the one that prices this {bad.supplier && <span style={{ color: T.re }}>*</span>}</label>
           {named.map(({ x, i }) => (
             <div key={i} onClick={() => pick(i)}
