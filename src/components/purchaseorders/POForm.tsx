@@ -9,8 +9,8 @@
 // charges are optional. Rules and payload: poFormSave. A new order can be
 // saved and approved in one step (create_po_approved) by whoever may approve.
 // A tap on the dark area outside never closes the form (owner, 27 Nov 2026).
-// Look (owner, 27 Dec 2026): the phone design — cards, a bar at the bottom with the total and the
-// save buttons, and every problem a refused save found marked on its box (poProblems, display only).
+// Look (owner, 27 Dec 2026): the phone design — cards, a bottom bar with the total and save buttons, every problem a
+// refused save found marked (poProblems); finished parts fold into a line once scrolled past (usePoFold, no anchoring).
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';
@@ -74,8 +74,8 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
   const [charges, setCharges] = useState<Charges>(chargesOf(src));
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  // A save refused for the vendor is said at the vendor box (vendorTry scrolls to it); a typed name with no contact opens "Add new vendor" (addSignal).
-  const [vendorError, setVendorError] = useState(''); const [vendorTry, setVendorTry] = useState(0); const [addSignal, setAddSignal] = useState(0);
+  // A save refused for the vendor is said at the vendor box (vendorTry scrolls to it).
+  const [vendorError, setVendorError] = useState(''); const [vendorTry, setVendorTry] = useState(0);
   const [saving, setSaving] = useState<'' | 'save' | 'approve'>('');
   // A save was refused for something on the form: every problem is marked (live) until a save gets past the rules.
   const [tried, setTried] = useState(false); const [jump, setJump] = useState(0);
@@ -134,7 +134,7 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     if (!amend && !v.id && v.name.trim()) { const hit = await vendorNamed(v.name); if (hit) { v = hit; setVendor(hit); } }
     const p = poPayload({ vendor: v, poType, poDate, expectedDate, paymentTerms, notes, forPieces, lumpSum, costingId, items, ...charges }, subtotal, amend);
     if ('error' in p) {
-      if (p.vendor) { setVendorError(p.error); setVendorTry(n => n + 1); if (p.vendor === 'add') setAddSignal(n => n + 1); } else { setError(p.error); setJump(n => n + 1); }
+      if (p.vendor) { setVendorError(p.error); setVendorTry(n => n + 1); } else { setError(p.error); setJump(n => n + 1); }
       setTried(true); setSaving(''); errorFeel(); return; // the error feel on every refused save, even when the message is the same
     }
     setTried(false);
@@ -174,17 +174,17 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
       {/* Flex column: head fixed, ONE scrolling body, the bar always visible (two scroll areas once fought over the touch). */}
       <div className="modal-inner po-form" style={{ ...S.modalBox, width: 640, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
         <POFormHead editing={editing} amend={amend} duplicate={!!duplicateFrom} prefill={!!prefill} vendorName={vendor.name} poType={poType} onClose={onClose} />
-        <div ref={bodyRef} className="po-body" style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div ref={bodyRef} className="po-body" style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overflowAnchor: 'none', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {amend && <div style={{ fontSize: 13, color: T.tx2, lineHeight: 1.5, padding: 12, borderRadius: 14, background: T.bl30, border: `1px solid ${T.bd2}` }}>The vendor, type and PO date stay as raised. What already arrived stays on record — a quantity can be cut only down to it. Every change is kept in the order’s history.</div>}
-          <POFormHeader amend={amend} editing={!!editing} vendor={vendor} onPickVendor={pickVendor} vendorError={vendorError} vendorTry={vendorTry} addSignal={addSignal} poType={poType} onType={changeType} poDate={poDate} onPoDate={setPoDate}
-            expectedDate={expectedDate} onExpected={setExpectedDate}
+          <POFormHeader amend={amend} editing={!!editing} vendor={vendor} onPickVendor={pickVendor} vendorError={vendorError} vendorTry={vendorTry} poType={poType} onType={changeType} poDate={poDate} onPoDate={setPoDate}
+            expectedDate={expectedDate} onExpected={setExpectedDate} scrollRoot={bodyRef} startFolded={!!src && !amend}
             forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={v => { setLumpSum(v); if (v) setForPieces(''); }} typeMissing={!!problems?.type} piecesProblem={problems?.pieces ?? ''} designs={designCount(items)} addToast={addToast} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
             <h3 style={secTitle}>Items *</h3>
             {lines.length > 0 && <span style={badge}>{lines.length}</span>}
             {problems?.noItems && <span style={{ fontSize: 12, color: T.re }}>Add at least one item</span>}
           </div>
-          <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={tried} problems={problems?.rows ?? []} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} />
+          <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={tried} problems={problems?.rows ?? []} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} scrollRoot={bodyRef} startFolded={!!src && !amend} />
           <POFormCharges show={showCharges} onToggle={() => setShowCharges(s => !s)} charges={charges} onCharges={c => setCharges(prev => ({ ...prev, ...c }))}
             notes={notes} onNotes={setNotes} totals={{ subtotal, discAmt, taxAmt, other: num(charges.otherCharges), grand }} lines={lines.length}
             discountProblem={problems?.discount ?? ''} taxProblem={problems?.tax ?? ''} />

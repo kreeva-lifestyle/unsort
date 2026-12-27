@@ -36,12 +36,13 @@ export const partOptional = (it: FormItem, amend: boolean): boolean => amend && 
 /** The first problem with the form, or the payload to save. `vendor` says the problem is the vendor: 'add' = a typed name with
  *  no contact (the form opens "Add new vendor"), 'pick' = none chosen, or a contact without a phone.
  *  A revision keeps each line's id (amend_po updates it in place). */
-export function poPayload(f: POFormState, subtotal: number, keepIds: boolean): { error: string; vendor?: 'pick' | 'add' } | POPayload {
+export function poPayload(f: POFormState, subtotal: number, keepIds: boolean): { error: string; vendor?: 'pick' } | POPayload {
   const vendor = f.vendor.name.trim();
   if (!vendor) return { error: 'Choose the vendor', vendor: 'pick' };
   // Owner's rule (27 Nov 2026): an order goes only to a vendor saved in Contacts with a phone number —
   // a typed name has no chat to send or remind on. A revision keeps the vendor it was raised with.
-  if (!keepIds && !f.vendor.id) return { error: `“${vendor}” is not saved in Contacts. Pick the vendor from the list, or add the name and phone number right here and tap “Save vendor”.`, vendor: 'add' };
+  // Contacts are added only on the Contacts page (owner, 27 Dec 2026).
+  if (!keepIds && !f.vendor.id) return { error: `“${vendor}” is not in Contacts. Pick the vendor from the list, or add them on the Contacts page first.`, vendor: 'pick' };
   if (!keepIds && f.vendor.phone.replace(/\D/g, '').length < 10) return { error: `${vendor} has no phone number saved. Add the number in Contacts, then pick the vendor again.`, vendor: 'pick' };
   if (!f.poType) return { error: 'Select a PO type — Fabric or Material' };
   // Only the cards the user typed into; the ORIGINAL index is kept so errors point at the visual row.
