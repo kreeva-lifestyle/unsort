@@ -55,7 +55,7 @@ export default function SupplierModal({ subName, suppliers, known, onDone, onClo
     const sel = kept.find(r => r.selected) ?? kept[0];
     if (!sel.name.trim()) { setError('The selected supplier needs a name'); return; }
     if (!(num(sel.rate) > 0)) { setError('The selected supplier needs a rate above 0'); return; }
-    // An old spelling ("omkar lace") becomes the Contacts name ("Omkar") when it is plainly that supplier.
+    // An old spelling ("sample trims") becomes the Contacts name ("Sample") when it is plainly that supplier.
     const byKey = new Map((contacts ?? []).map(n => [key(n), n]));
     for (const r of kept) if (r.name.trim() && !byKey.has(key(r.name))) { const hit = contacts?.find(n => sameSupplier(n, r.name)); if (hit) byKey.set(key(r.name), hit); }
     const unknown = contacts ? kept.filter(r => r.name.trim() && !byKey.has(key(r.name))).map(r => r.name.trim()) : [];

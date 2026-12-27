@@ -19,7 +19,7 @@ export interface CostingSheetLines { sku: string; components: CostingComponent[]
 const who = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const words = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
 /** One supplier spelled two ways: the same letters, or the same first word with each later word of the shorter name
- *  starting the longer one's ("omkar lace" = "Omkar", "sagar exp." = "Sagar Exports"; never "Krishna Tex" = "Krishna Leela"). */
+ *  starting the longer one's ("sample trims" = "Sample", "demo exp." = "Demo Exports"; never "Alpha Tex" = "Alpha Silks"). */
 export function sameSupplier(a: string, b: string): boolean {
   if (who(a) && who(a) === who(b)) return true;
   const [x, y] = [words(a), words(b)].sort((p, q) => p.length - q.length);
