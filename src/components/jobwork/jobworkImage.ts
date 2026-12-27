@@ -5,13 +5,15 @@
 // jobworker statement: each open job in brief plus the totals. Money (rate,
 // bill, paid, due, payments, sub-component prices) appears only when asked
 // for — the default copy can go to the jobworker's supervisor. An embroidery
-// job lists its sub-components (jobworkImageSubs.ts) above the material.
+// job lists its sub-components (jobworkImageSubs.ts) above the material, and
+// ends with the owner's important notes in Gujarati (jobworkNotesGu.ts).
 import type { JobDetail } from './jobworkModel';
-import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState } from './jobworkModel';
+import { materialBalances, groupBalances, rowsNote, timeline, linesText, fmtDate, today, shortDate, qty, qu, per, mixedQty, unitShort, inr, n, PAY_MODE_LABELS, workState, isEmbroidery } from './jobworkModel';
 import { drawLogo } from '../../lib/brandLogo';
 import { Doc, C, W, PAD, SANS } from './jobworkDoc';
 import { subTable, itemLines } from './jobworkImageSubs';
 import { subsBack, subsText, subKey } from './jobworkSubsBack';
+import { guNotes } from './jobworkNotesGu';
 
 export { Doc, C, W, PAD } from './jobworkDoc';
 
@@ -114,6 +116,7 @@ export function renderJobStatement(d: JobDetail, money: boolean, photo: HTMLImag
   doc.y += 10; doc.rule();
   if (money) moneyLine(doc, d);
   if (j.notes) { doc.y += 24; doc.text(`Note: ${j.notes}`, PAD, 11, 400, C.mid); }
+  if (isEmbroidery(j.job_type)) guNotes(doc);
   return doc.render();
 }
 

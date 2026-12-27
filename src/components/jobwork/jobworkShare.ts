@@ -11,7 +11,8 @@ import { renderJobStatement, renderVendorStatement } from './jobworkImage';
 import { renderReceivedOn } from './receivedImage';
 import type { ReceivedDoc } from './receivedPdf';
 import { loadVendorOpen } from './jobworkApi';
-import type { JobDetail } from './jobworkModel';
+import { isEmbroidery, type JobDetail } from './jobworkModel';
+import { loadGujaratiFont } from './jobworkNotesGu';
 import { loadLogo } from '../../lib/brandLogo';
 
 type Toast = (m: string, t?: string) => void;
@@ -51,6 +52,8 @@ export async function jobImage(d: JobDetail, money: boolean, photoUrl: string | 
   const thumb = await skuThumbUrl(d.job.sku);
   const photo = (thumb ? await loadForCanvas(thumb) : null) ?? (photoUrl ? await loadForCanvas(photoUrl) : null);
   await loadLogo();
+  // An embroidery paper ends with notes in Gujarati: their face must be in before the canvas is drawn.
+  if (isEmbroidery(d.job.job_type)) await loadGujaratiFont();
   const title = `Jobwork JW #${d.job.jw_number} — ${d.job.sku}`;
   return pack(renderJobStatement(d, money, photo), exportName('Jobwork', [`JW${d.job.jw_number}`, d.job.sku], 'jpg'), title,
     `${title}${money ? ' · with rate & payments' : ''}`);
