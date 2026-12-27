@@ -5,8 +5,9 @@
 // none of those recognise come here. Each gets ONE of fabric / material /
 // jobwork, or nothing when the model cannot tell. The owner can change every
 // label on the sheet; nothing is written here. The Anthropic key comes from
-// app_secrets (Settings → Listing AI), never from the client. A trivial
-// task, so it always uses Haiku at low effort, whatever the Listing AI model.
+// app_secrets (Settings → Listing AI), never from the client. The model and
+// effort are the owner's choice in Settings → Listing AI → "Costing labels"
+// (app_settings.costing_kinds_ai); Haiku at low effort when none is saved.
 const ALLOWED_ORIGINS = ['https://dailyoffice.aryadesigns.co.in', 'http://localhost:5173', 'http://localhost:4173'];
 function corsHeaders(req: Request) {
   const origin = req.headers.get('origin') || '';
@@ -20,7 +21,8 @@ const fail = (status: number, error: string, req: Request) => json({ ok: false, 
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SB_SVC = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const svcHeaders = { apikey: SB_SVC, authorization: `Bearer ${SB_SVC}` };
-const MODEL = 'claude-haiku-5-5';
+const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+const EFFORTS = ['', 'low', 'medium', 'high'];
 const KINDS = ['fabric', 'material', 'jobwork'];
 const MAX_NAMES = 30;
 
@@ -29,6 +31,13 @@ async function getSecret(key: string): Promise<string | null> {
   if (!r.ok) return null;
   const rows = await r.json().catch(() => []);
   return rows?.[0]?.value ?? null;
+}
+
+/** The owner's model and effort choice; anything unknown falls back to Haiku, low. */
+async function choice(): Promise<{ model: string; effort: string }> {
+  const r = await fetch(`${SB_URL}/rest/v1/app_settings?key=eq.costing_kinds_ai&select=value`, { headers: svcHeaders });
+  const v = r.ok ? ((await r.json().catch(() => []))?.[0]?.value ?? {}) : {};
+  return { model: MODELS.includes(v.model) ? v.model : MODELS[0], effort: EFFORTS.includes(v.effort) ? v.effort : 'low' };
 }
 
 async function caller(req: Request): Promise<{ id: string; role: string } | null> {
@@ -70,12 +79,13 @@ Deno.serve(async (req) => {
   if (!lines.length) return json({ ok: true, kinds: {} }, req);
   const apiKey = await getSecret('anthropic_api_key');
   if (!apiKey) return fail(400, 'No Anthropic API key — an admin can add one in Settings → Listing AI', req);
+  const { model, effort } = await choice();
   const user = 'Label these lines:\n' + lines.map((l: { name: string; unit: string; supplier: string }) => `- ${JSON.stringify(l.name)} · unit ${l.unit || '?'} · supplier ${l.supplier || '?'}`).join('\n');
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: SYSTEM, messages: [{ role: 'user', content: user }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } } }),
+    body: JSON.stringify({ model, max_tokens: 4000, system: SYSTEM, messages: [{ role: 'user', content: user }],
+      output_config: { ...(effort ? { effort } : {}), format: { type: 'json_schema', schema: SCHEMA } } }),
   });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401) return fail(400, 'The Anthropic API key was rejected — update it in Settings → Listing AI', req);
