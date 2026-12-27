@@ -9,7 +9,7 @@ import { itemLabel } from '../../purchaseorders/poItemLabel';
 
 export interface PoLine {
   id: string; po: number; vendor: string; status: string; date: string | null; type: string;
-  sku: string | null; item: string; qty: number; unit: string | null; rate: number | null;
+  sku: string | null; item: string; /** The item's name alone, without its code. */ name: string; qty: number; unit: string | null; rate: number | null;
 }
 
 export { norm } from './normName';
@@ -30,7 +30,7 @@ export async function loadPoLines(): Promise<{ lines: PoLine[]; error: unknown }
     const po = Array.isArray(r.purchase_orders) ? r.purchase_orders[0] : r.purchase_orders;
     if (!po) return [];
     const rate = r.rate === null || r.rate === undefined || r.rate === '' ? null : Number(r.rate);
-    return [{ id: r.id, po: po.po_number, vendor: (po.vendor_name || '').trim(), status: po.status, date: po.po_date, type: po.po_type, sku: r.sku, item: itemLabel({ item_name: (r.item_name || '').trim(), fabric_code: r.fabric_code }), qty: Number(r.quantity) || 0, unit: r.unit, rate: rate !== null && Number.isFinite(rate) && rate > 0 ? rate : null }];
+    return [{ id: r.id, po: po.po_number, vendor: (po.vendor_name || '').trim(), status: po.status, date: po.po_date, type: po.po_type, sku: r.sku, name: (r.item_name || '').trim(), item: itemLabel({ item_name: (r.item_name || '').trim(), fabric_code: r.fabric_code }), qty: Number(r.quantity) || 0, unit: r.unit, rate: rate !== null && Number.isFinite(rate) && rate > 0 ? rate : null }];
   });
   // Newest first, so "the last purchase" is always index 0 of any filter.
   lines.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.po - a.po);

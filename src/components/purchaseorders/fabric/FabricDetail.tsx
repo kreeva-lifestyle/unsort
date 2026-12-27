@@ -14,7 +14,7 @@ import type { Analysis, FabricStat } from './fabricModel';
 import type { Join } from './fabricMerge';
 
 const SUP_COLORS = [T.vz1, T.vz2, T.vz3];
-const REASON: Record<Join['reason'], string> = { spelling: 'spelling', colour: 'colour word', 'extra word': 'extra word' };
+const REASON: Record<Join['reason'], string> = { spelling: 'spelling', colour: 'colour word', 'extra word': 'extra word', 'same fabric': 'same fabric' };
 
 export default function FabricDetail({ f, a, color, nameOf, joins, onSupplier, onClose }: {
   f: FabricStat; a: Analysis; color: string; nameOf: (k: string) => string; joins: Join[];
