@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { logSwallowed } from '../../lib/errorLogger';
 import type { PurchaseOrderType } from '../../types/database';
+import { roundUp } from './roundUp';
 
 export interface SkuFabric {
   item_name: string; fabric_code: string | null; component: string | null; unit: string | null;
@@ -74,14 +75,16 @@ export function offerFor(rows: SkuFabric[], vendor: { id: string | null; name: s
  *  are not typed yet, last time's count is not known, or last time was a 1-2 piece sample. A lump-sum order (no pieces)
  *  is offered last time's amount as it was. Replayed on the real orders, offers with both counts known were within 10%
  *  of what was ordered 10 times in 11; the others only 7 times in 17. */
-export function suggestQty(f: SkuFabric, pieces: string, lumpSum: boolean): { qty: number; scaled: boolean } | null {
+export function suggestQty(f: SkuFabric, pieces: string, lumpSum: boolean): { qty: number; scaled: boolean; extra?: number } | null {
   const q = Number(f.quantity), now = Number(pieces), then = Number(f.for_pieces);
   if (!(q > 0)) return null;
   const sample = then > 0 && then < 3;
   if (!(now > 0)) return lumpSum && !sample ? { qty: q, scaled: false } : null;
   if (!(then > 0) || (sample && now !== then)) return null;
   if (now === then) return { qty: q, scaled: false };
-  return { qty: Math.ceil(Math.round((q / then) * now * 1e6) / 1e6), scaled: true };
+  // Rounded up to a whole number; the round-up is shown as buffer (owner, 27 Dec 2026 — roundUp).
+  const r = roundUp(Math.round((q / then) * now * 1e6) / 1e6);
+  return { qty: r.qty, scaled: true, extra: r.extra };
 }
 
 // One read per code while a form is open, shared by every line that carries it (also while the read is in flight).

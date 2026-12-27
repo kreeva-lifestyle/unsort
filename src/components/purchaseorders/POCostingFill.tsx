@@ -11,11 +11,10 @@ import { T, S, alpha } from '../../lib/theme';
 import { fmtQty } from './poStats';
 import { skuKey } from './poSkuHistory';
 import { fabricKey } from './fabricSynonyms';
+import { roundUp } from './roundUp';
 import { costingFor, costingOffers, costingSuppliers, type CostingOffer, type CostingSheetLines } from './costingSuggest';
 import type { FormItem } from './POItemRows';
 import type { PurchaseOrderType } from '../../types/database';
-
-const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export default function POCostingFill({ sku, items, vendor, poType, pieces, designs, onFill, onAdd }: {
   sku: string; items: FormItem[]; vendor: { name: string }; poType: PurchaseOrderType | '';
@@ -29,7 +28,8 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
   if (!sheet) return null;
   const offers = costingOffers(sheet, vendor.name, poType);
   const pcs = designs === 1 ? Math.floor(Number(pieces) || 0) : 0;
-  const qtyOf = (o: CostingOffer) => (pcs > 0 && o.perPc > 0 ? r2(o.perPc * pcs) : null);
+  // Bought in whole numbers: 255.7 m is 256 m, with 0.3 m as buffer (roundUp).
+  const qtyOf = (o: CostingOffer) => (pcs > 0 && o.perPc > 0 ? roundUp(o.perPc * pcs) : null);
   const mine = items.filter(it => skuKey(it.sku) === skuKey(sku));
   const onOrder = (o: CostingOffer) => mine.some(it => fabricKey(it.item_name) === fabricKey(o.name) && it.fabric_code.trim().toUpperCase() === o.code.toUpperCase());
   const open = offers.filter(o => !onOrder(o));
@@ -37,7 +37,7 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
     let free = items.findIndex(it => skuKey(it.sku) === skuKey(sku) && !it.item_name.trim() && !it.quantity.trim());
     for (const o of list) {
       const q = qtyOf(o);
-      const patch: Partial<FormItem> = { sku: mine[0]?.sku || sheet.sku, item_name: o.name, fabric_code: o.code, component: o.component, unit: o.unit, rate: o.rate > 0 ? String(o.rate) : '', quantity: q === null ? '' : String(q) };
+      const patch: Partial<FormItem> = { sku: mine[0]?.sku || sheet.sku, item_name: o.name, fabric_code: o.code, component: o.component, unit: o.unit, rate: o.rate > 0 ? String(o.rate) : '', quantity: q === null ? '' : String(q.qty), buffer: q?.extra ?? 0 };
       if (free >= 0) { onFill(free, patch); free = -1; } else onAdd(patch);
     }
   };
@@ -60,7 +60,7 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: T.tx, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name}{o.code && <span style={{ color: T.tx2, fontWeight: 400 }}> · {o.code}</span>}</div>
               <div style={{ fontSize: 11, color: T.tx3, marginTop: 2, fontFamily: T.mono }}>
-                {o.component && <span style={{ fontFamily: T.sans }}>for {o.component} · </span>}{fmtQty(o.perPc)} {o.unit}/pc{q !== null ? ` × ${pcs} = ${fmtQty(q)} ${o.unit}` : ''}{o.rate > 0 ? ` @ ₹${fmtQty(o.rate)}` : ''}
+                {o.component && <span style={{ fontFamily: T.sans }}>for {o.component} · </span>}{fmtQty(o.perPc)} {o.unit}/pc{q !== null ? ` × ${pcs} = ${fmtQty(q.qty)} ${o.unit}${q.extra > 0 ? ` (+${fmtQty(q.extra)} buffer)` : ''}` : ''}{o.rate > 0 ? ` @ ₹${fmtQty(o.rate)}` : ''}
               </div>
             </div>
             {done ? <span style={{ fontSize: 11, color: T.gr, whiteSpace: 'nowrap' }}>On the order</span>
