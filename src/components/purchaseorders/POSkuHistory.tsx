@@ -5,7 +5,9 @@
 // those are still empty). Nothing is typed in by itself: on the real orders
 // the "obvious" fabric was the wrong one almost half the time. Other vendors'
 // fabrics are shown for reference only: a code from another vendor's range is
-// not this vendor's code. A filled line says which order it matches, offers
+// not this vendor's code — but a material order offers every earlier item of
+// the design to tap, naming the vendor of each that is not the order's own
+// (owner, 27 Dec 2026). A filled line says which order it matches, offers
 // last time's quantity scaled to this order's pieces (only while the order
 // carries this one design: its count is for all its designs together), the
 // vendor's other fabrics of the design as new lines, and Clear, which takes
@@ -99,13 +101,15 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
     const offer = list.filter(f => !onForm(f, row));
     if (!offer.length) return null;
     const named = foreign || (!vendor.id && !vendor.name.trim());
+    // A material order offers other vendors' items too: each of those says whose it was.
+    const whose = (f: SkuFabric) => named || (poType === 'material' && !isMine(f, vendor));
     return (
       <div ref={rowsRef} style={{ marginBottom: 8 }}>
         <div style={{ ...note, marginBottom: 4 }}>{partial ? `Pick the vendor from the list to fill from its orders. Ordered before for ${design}:` : foreign ? `${design} was never ordered from this vendor. From others, for reference only:` : `Ordered before for ${design}. Tap one to fill this line:`}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, ...(foreign ? {} : guard) }}>
           {(all ? offer : offer.slice(0, SHOW)).map(f => (foreign
             ? <div key={rowKey(f)} style={info}><Row f={f} named /></div>
-            : <button key={rowKey(f)} type="button" onClick={() => { setHold(rowsRef.current?.offsetHeight ?? 0); onFill(f); }} style={pick}><Row f={f} named={named} /></button>))}
+            : <button key={rowKey(f)} type="button" onClick={() => { setHold(rowsRef.current?.offsetHeight ?? 0); onFill(f); }} style={pick}><Row f={f} named={whose(f)} /></button>))}
         </div>
         {offer.length > SHOW && !all && <button type="button" className="touch44" onClick={() => setAll(true)} style={{ ...chip, marginTop: 6 }}>{offer.length - SHOW} more</button>}
       </div>
@@ -130,8 +134,9 @@ export default function POSkuHistory({ row, rows, last, vendor, poType, pieces, 
   const needPieces = askQty && !shared && !(Number(pieces) > 0);
   // "Use" worked the quantity out from the count while this was the order's only design, and another design has come since.
   const wasAlone = shared && !stale && !!mark?.qty && row.quantity === mark.qty && Number(mark.qtyFor) > 0;
-  // The vendor was changed after the tap, or this fabric was only ever bought from someone else.
-  const otherVendor = !!used && !!(vendor.id || vendor.name.trim()) && !isMine(used, vendor);
+  // The vendor was changed after the tap, or this fabric was only ever bought from someone else (a fabric code belongs to
+  // one vendor's range; a material item does not).
+  const otherVendor = poType !== 'material' && !!used && !!(vendor.id || vendor.name.trim()) && !isMine(used, vendor);
   if (!used && !others.length) return null;
   return (
     <div style={{ marginBottom: 8, minHeight: armedFor === shownFor ? undefined : hold || undefined }}>

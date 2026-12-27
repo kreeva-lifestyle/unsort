@@ -6,7 +6,9 @@
 // and "Fabric is for" (POComponentField): the part of the design it is for.
 // A code ordered before fills the line from that order, or offers the
 // design's earlier fabrics for one tap (POSkuHistory). Under the rate box:
-// this vendor's last price for the line's fabric, for one tap (POLastRate).
+// this vendor's last price for the line's fabric, for one tap (POLastRate) —
+// on a material order, the last price of that SKU's item from any vendor
+// (owner, 27 Dec 2026).
 // Under the items: what Inventory and Spare Parts hold of each design on the
 // order, as on the embroidery job form (owner, 21 Dec 2026).
 import { useState, useEffect } from 'react';
@@ -23,7 +25,7 @@ import POSkuHistory from './POSkuHistory';
 import { skuKey, type SkuFabric } from './poSkuHistory';
 import { lineFrom, unfill, fillStands, type FillMark } from './poSkuFill';
 import { LastRateOffer } from './POLastRate';
-import { useVendorLastRates, lastRateFor } from './poLastRate';
+import { useVendorLastRates, lastRateFor, useSkuLastRates, lastRateForItem } from './poLastRate';
 import SkuStockPanel from '../jobwork/SkuStockPanel';
 import type { PurchaseOrderType } from '../../types/database';
 
@@ -61,11 +63,13 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
   /** A new line — blank, or already holding another fabric of the same design. */
   onAdd: (patch?: Partial<FormItem>) => void;
 }) {
-  const fabric = poType === 'fabric';
-  const skuRequired = fabric || poType === 'material';
+  const fabric = poType === 'fabric', material = poType === 'material';
+  const skuRequired = fabric || material;
   const recentNames = useRecentItemNames(poType);
   const designs = [...new Set(items.map(x => x.sku.trim().toUpperCase()).filter(k => k.length >= 3))];
-  const lastRates = useVendorLastRates(vendor, beforePo);
+  // A material line's last price is its design's, from any vendor; every other line's is this vendor's.
+  const lastRates = useVendorLastRates(material ? { id: null, name: '' } : vendor, beforePo);
+  const skuRates = useSkuLastRates(material ? designs : [], beforePo);
   // A tap on an earlier order's fabric fills the line — and, only while they are still empty, the form's type and
   // vendor (the row tapped showed that vendor's name; never one switched off in Contacts). An order without a contact
   // gives the name alone: the save asks for the rest.
@@ -142,7 +146,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
                 <input value={it.rate} onChange={e => onChange(i, { rate: e.target.value })} onKeyDown={e => numericKeyDown(e)} inputMode="decimal" placeholder="Rate" style={{ ...S.fInput, width: '100%', minWidth: 0, fontFamily: T.mono }} />
               </div>
               {/* The rate is per the earlier order's unit: a line with no unit yet takes that unit with it. */}
-              <LastRateOffer hit={lastRateFor(lastRates, it)} rate={it.rate} onUse={h => onChange(i, { rate: String(h.rate), ...(!it.unit.trim() && h.unit ? { unit: h.unit } : {}) })} />
+              <LastRateOffer hit={material ? lastRateForItem(skuRates, it) : lastRateFor(lastRates, it)} scope={material ? 'design' : 'vendor'} rate={it.rate} onUse={h => onChange(i, { rate: String(h.rate), ...(!it.unit.trim() && h.unit ? { unit: h.unit } : {}) })} />
               {!!it.buffer && num(it.quantity) > 0 && (
                 <div style={{ fontSize: 12, color: T.ac2, marginTop: 6 }}>
                   {fmt(Math.max(0, num(it.quantity) - it.buffer))} {it.unit} for {forPieces.trim() ? `${forPieces} pcs` : 'the plan'} + {fmt(Math.min(it.buffer, num(it.quantity)))} buffer = {fmt(num(it.quantity))} {it.unit}

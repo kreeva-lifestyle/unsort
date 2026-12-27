@@ -3,7 +3,8 @@
 // is out of line with what the fabric cost before is seen before it is saved
 // (owner, 9 Dec 2026). One series: the line and dots are the earlier orders,
 // oldest on the left; every point carries its rate, date and order number, so
-// nothing has to be read off an axis.
+// nothing has to be read off an axis. A material line's earlier rates are
+// its design's item, from any vendor (owner, 27 Dec 2026), and say so.
 import { T } from '../../lib/theme';
 import { unitOf } from './poStats';
 import type { RatePoint } from './poRateHistory';
@@ -13,17 +14,19 @@ const rupees = (v: number) => '₹' + v.toLocaleString('en-IN', { maximumFractio
 const day = (d: string | null) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const note: React.CSSProperties = { flex: '1 0 100%', fontSize: 11, color: T.tx3 };
 
-export default function PORateTrend({ points, failed, now, unit }: {
+export default function PORateTrend({ points, failed, now, unit, material = false }: {
   /** Newest first; undefined while they load. */
   points: RatePoint[] | undefined;
   failed: boolean;
   /** The rate in the box (or the order's), null when there is none yet. */
   now: number | null;
   unit: string | null | undefined;
+  /** A material line: the rates are this SKU's item, from any vendor. */
+  material?: boolean;
 }) {
-  if (failed) return <div style={note}>Earlier rates of this fabric could not be loaded.</div>;
+  if (failed) return <div style={note}>Earlier rates of this {material ? 'item' : 'fabric'} could not be loaded.</div>;
   if (!points) return null;
-  if (!points.length) return <div style={note}>No earlier rate on record for this fabric.</div>;
+  if (!points.length) return <div style={note}>{material ? 'No earlier rate on record for this item of this SKU.' : 'No earlier rate on record for this fabric.'}</div>;
   const past = [...points].reverse(), last = points[0], u = unitOf(unit);
   const cols = [...past.map(p => p.rate), ...(now != null && now > 0 ? [now] : [])];
   const lo = Math.min(...cols), hi = Math.max(...cols);
@@ -35,7 +38,7 @@ export default function PORateTrend({ points, failed, now, unit }: {
   return (
     <div style={{ flex: '1 0 100%', minWidth: 0 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0 10px', fontSize: 11, color: T.tx3 }}>
-        <span>Last {points.length === 1 ? 'rate' : `${points.length} rates`} · {last.same_vendor ? 'this vendor' : 'other vendors'}</span>
+        <span>Last {points.length === 1 ? 'rate' : `${points.length} rates`} · {material ? 'this SKU' : last.same_vendor ? 'this vendor' : 'other vendors'}</span>
         {diff != null && <span style={{ color: pct >= 10 ? T.yl : T.tx2 }}>{diff === 0 ? 'Now the same as the last rate' : `Now ${rupees(Math.abs(diff))} ${diff > 0 ? 'above' : 'below'} the last rate (${pct.toFixed(pct < 10 ? 1 : 0)}%)`}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Earlier rates per ${u}: ${said}`} style={{ display: 'block', width: '100%', maxWidth: W, height: 'auto', marginTop: 2 }}>
