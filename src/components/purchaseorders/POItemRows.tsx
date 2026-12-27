@@ -11,13 +11,12 @@
 // (owner, 27 Dec 2026).
 // Under the items: what Inventory and Spare Parts hold of each design on the
 // order, as on the embroidery job form (owner, 21 Dec 2026).
+// Each card is drawn by POItemCard (the phone design, 27 Dec 2026); the
+// design's costing-sheet offer sits in its first card, under the SKU.
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { T, S } from '../../lib/theme';
+import { T } from '../../lib/theme';
 import { logSwallowed } from '../../lib/errorLogger';
-import { numericKeyDown } from '../../lib/numericInput';
-import SkuInput from '../ui/SkuInput';
-import SuggestInput from '../ui/SuggestInput';
 import ItemNameChips, { useRecentItemNames } from './ItemNameChips';
 import POComponentField, { cleanComponent } from './POComponentField';
 import { touchedRow, partOptional } from './poFormSave';
@@ -28,6 +27,9 @@ import { LastRateOffer } from './POLastRate';
 import { useVendorLastRates, lastRateFor, useSkuLastRates, lastRateForItem } from './poLastRate';
 import SkuStockPanel from '../jobwork/SkuStockPanel';
 import POCostingFill from './POCostingFill';
+import POItemCard from './POItemCard';
+import { card } from './poFormStyle';
+import type { RowProblems } from './poProblems';
 import type { PurchaseOrderType } from '../../types/database';
 
 /** `id` / `received` / `ordered`: an existing line on a revision — it keeps its id, and a cut stops at what arrived on it.
@@ -39,13 +41,10 @@ export type FormItem = { uid?: string; id?: string; received?: number; ordered?:
 // The quantity starts empty: over a pre-filled "1", typing 50 gave 150.
 let uidSeq = 0;
 export const blankItem = (): FormItem => ({ uid: `line${++uidSeq}`, sku: '', item_name: '', fabric_code: '', component: '', quantity: '', unit: '', rate: '' });
-const UNIT_OPTIONS = ['Meter', 'Piece', 'Dozen'];
-const num = (s: string) => { const n = parseFloat(s); return isNaN(n) ? 0 : n; };
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 3 });
 
 type Vendor = { id: string | null; name: string; phone: string };
 
-export default function POItemRows({ items, poType, forPieces, lumpSum, amend, tried, vendor, beforePo, onVendor, onType, onChange, onRemove, onAdd }: {
+export default function POItemRows({ items, poType, forPieces, lumpSum, amend, tried, problems, vendor, beforePo, onVendor, onType, onChange, onRemove, onAdd }: {
   items: FormItem[];
   poType: PurchaseOrderType | '';
   forPieces: string;
@@ -55,6 +54,8 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
   amend: boolean;
   /** Save was tried and refused: what is still missing shows red. */
   tried: boolean;
+  /** What a save would refuse on each card, once a save was tried (poProblems); empty otherwise. */
+  problems: RowProblems[];
   /** The form's vendor and type: a line filled from an earlier order also picks these when they are still empty. */
   vendor: Vendor; onVendor: (v: Vendor) => void; onType: (t: PurchaseOrderType | '') => void;
   /** The order being edited or revised: the last price comes from the orders raised before it. */
@@ -108,64 +109,32 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
     return () => { alive = false; };
   }, [fabric, codes]);
 
+  // The design's costing-sheet offer goes in the first card of that design (same key as the list above).
+  const firstOf = new Map<string, number>();
+  items.forEach((x, i) => { const k = x.sku.trim().toUpperCase(); if (k.length >= 3 && !firstOf.has(k)) firstOf.set(k, i); });
   return (
     <>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {items.map((it, i) => {
-          const amt = num(it.quantity) * num(it.rate);
-          // A line with goods in stays (its balance is cancelled from the order instead).
-          const locked = items.length === 1 || !!it.received;
+          const k = it.sku.trim().toUpperCase();
           return (
-            <div key={it.uid ?? i} style={{ border: `1px solid ${T.bd}`, borderRadius: 8, padding: 10, background: 'rgba(255,255,255,0.015)' }}>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-                {/* sizes off (owner's call): POs order fabric/job work at
-                    the parent-design level. */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <SkuInput value={it.sku} onChange={v => changeSku(i, v)} sizes={false} placeholder={skuRequired ? 'SKU *' : 'SKU'} style={{ ...S.fInput, width: '100%', fontFamily: T.mono }} />
-                </div>
-                <button onClick={() => onRemove(i)} disabled={locked} title={it.received ? 'Goods already arrived on this line — cancel its balance from the order' : undefined} style={{ border: 'none', background: 'none', cursor: locked ? 'not-allowed' : 'pointer', color: T.re, opacity: locked ? 0.25 : 0.7, fontSize: 18, padding: '8px 10px', lineHeight: 1, flexShrink: 0 }} aria-label="Remove item">&times;</button>
-              </div>
-              <POSkuHistory row={it} rows={items} last={items.map(x => skuKey(x.sku)).lastIndexOf(skuKey(it.sku)) === i} vendor={vendor} poType={poType} pieces={forPieces} lumpSum={lumpSum}
+            <POItemCard key={it.uid ?? i} it={it} i={i} fabric={fabric} skuRequired={skuRequired} forPieces={forPieces} codes={codes || []} problems={problems[i] ?? {}}
+              // A line with goods in stays (its balance is cancelled from the order instead).
+              locked={items.length === 1 || !!it.received}
+              onSku={v => changeSku(i, v)} onChange={patch => onChange(i, patch)} onRemove={() => onRemove(i)}
+              costing={!amend && firstOf.get(k) === i ? <POCostingFill sku={k} items={items} vendor={vendor} poType={poType} pieces={lumpSum ? '' : forPieces} designs={designs.length} onFill={onChange} onAdd={onAdd} /> : null}
+              history={<POSkuHistory row={it} rows={items} last={items.map(x => skuKey(x.sku)).lastIndexOf(skuKey(it.sku)) === i} vendor={vendor} poType={poType} pieces={forPieces} lumpSum={lumpSum}
                 onFill={f => fill(i, f)} onAdd={f => onAdd({ sku: it.sku, ...lineFrom(f, { sku: it.sku, unit: '', component: '' }) })}
-                onQty={(q, unit, extra) => onChange(i, { quantity: q, ...(unit ? { unit } : {}), ...(extra !== undefined ? { buffer: extra } : {}), ...(it.filled ? { filled: { ...it.filled, qty: q, qtyFor: forPieces } } : {}) })} onClear={() => takeBack(i, true)} />
-              <div style={{ display: 'grid', gridTemplateColumns: fabric ? '1fr 1fr' : '1fr', gap: 6, marginBottom: 8 }}>
-                <input value={it.item_name} onChange={e => onChange(i, { item_name: e.target.value })} placeholder={fabric ? 'Fabric name *' : 'Item name *'} style={{ ...S.fInput, width: '100%', minWidth: 0 }} />
-                {fabric && (
-                  <SuggestInput value={it.fabric_code} onChange={v => onChange(i, { fabric_code: v })} options={codes || []} placeholder="Fabric code *"
-                    style={{ ...S.fInput, width: '100%', minWidth: 0, fontFamily: T.mono }} inputProps={{ 'aria-label': 'Fabric code' }} />
-                )}
-              </div>
-              {!it.item_name.trim() && <ItemNameChips names={recentNames} onPick={n => onChange(i, { item_name: n })} />}
-              {fabric && <POComponentField sku={it.sku} value={it.component} onChange={v => onChange(i, { component: v })} missing={tried && touchedRow(it, true) && !cleanComponent(it.component) && !partOptional(it, amend)} />}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                <input value={it.quantity} onChange={e => onChange(i, { quantity: e.target.value })} onKeyDown={e => numericKeyDown(e)} inputMode="decimal" placeholder="Qty" style={{ ...S.fInput, width: '100%', minWidth: 0, fontFamily: T.mono }} />
-                <select value={it.unit} onChange={e => onChange(i, { unit: e.target.value })} style={{ ...S.fInput, width: '100%', minWidth: 0, color: it.unit ? T.tx : T.tx3 }}>
-                  <option value="">Unit</option>
-                  {it.unit && !UNIT_OPTIONS.includes(it.unit) && <option value={it.unit}>{it.unit}</option>}
-                  {UNIT_OPTIONS.map(u => <option key={u} value={u}>{u}</option>)}
-                </select>
-                <input value={it.rate} onChange={e => onChange(i, { rate: e.target.value })} onKeyDown={e => numericKeyDown(e)} inputMode="decimal" placeholder="Rate" style={{ ...S.fInput, width: '100%', minWidth: 0, fontFamily: T.mono }} />
-              </div>
-              {/* The rate is per the earlier order's unit: a line with no unit yet takes that unit with it. */}
-              <LastRateOffer hit={material ? lastRateForItem(skuRates, it) : lastRateFor(lastRates, it)} scope={material ? 'design' : 'vendor'} rate={it.rate} onUse={h => onChange(i, { rate: String(h.rate), ...(!it.unit.trim() && h.unit ? { unit: h.unit } : {}) })} />
-              {!!it.buffer && num(it.quantity) > 0 && (
-                <div style={{ fontSize: 12, color: T.ac2, marginTop: 6 }}>
-                  {fmt(Math.max(0, num(it.quantity) - it.buffer))} {it.unit} for {forPieces.trim() ? `${forPieces} pcs` : 'the plan'} + {fmt(Math.min(it.buffer, num(it.quantity)))} buffer = {fmt(num(it.quantity))} {it.unit}
-                </div>
-              )}
-              {(!!it.received || amt > 0) && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, marginTop: 6 }}>
-                  <span style={{ color: T.gr }}>{it.received ? `${it.received} already received — a cut stops there` : ''}</span>
-                  {amt > 0 && <span style={{ fontFamily: T.mono, color: T.tx2 }}>= ₹{amt.toLocaleString('en-IN')}</span>}
-                </div>
-              )}
-            </div>
+                onQty={(q, unit, extra) => onChange(i, { quantity: q, ...(unit ? { unit } : {}), ...(extra !== undefined ? { buffer: extra } : {}), ...(it.filled ? { filled: { ...it.filled, qty: q, qtyFor: forPieces } } : {}) })} onClear={() => takeBack(i, true)} />}
+              chips={!it.item_name.trim() ? <ItemNameChips names={recentNames} onPick={n => onChange(i, { item_name: n })} /> : null}
+              part={fabric ? <POComponentField sku={it.sku} value={it.component} onChange={v => onChange(i, { component: v })} missing={tried && touchedRow(it, true) && !cleanComponent(it.component) && !partOptional(it, amend)} /> : null}
+              // The rate is per the earlier order's unit: a line with no unit yet takes that unit with it.
+              lastRate={<LastRateOffer hit={material ? lastRateForItem(skuRates, it) : lastRateFor(lastRates, it)} scope={material ? 'design' : 'vendor'} rate={it.rate} onUse={h => onChange(i, { rate: String(h.rate), ...(!it.unit.trim() && h.unit ? { unit: h.unit } : {}) })} />} />
           );
         })}
       </div>
-      <button onClick={() => onAdd()} style={{ ...S.btnGhost, ...S.btnSm, marginTop: 8, borderStyle: 'dashed', minHeight: 36 }}>+ Add item</button>
-      {!amend && designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>{designs.map(k => <POCostingFill key={k} sku={k} items={items} vendor={vendor} poType={poType} pieces={lumpSum ? '' : forPieces} designs={designs.length} onFill={onChange} onAdd={onAdd} />)}</div>}
-      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>{designs.map((k, i) => <SkuStockPanel key={i} sku={k} />)}</div>}
+      <button type="button" onClick={() => onAdd()} style={{ minHeight: 48, borderRadius: 12, border: `1px dashed ${T.ac55}`, background: 'transparent', color: T.ac2, fontFamily: T.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>+ Add item</button>
+      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{designs.map((k, i) => <div key={i} style={{ ...card, padding: 14, gap: 0 }}><SkuStockPanel sku={k} /></div>)}</div>}
     </>
   );
 }

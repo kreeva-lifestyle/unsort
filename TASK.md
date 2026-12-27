@@ -622,6 +622,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
      they should be.
   Small one Claude tidies with the next Home change: three empty fields
   the database still sends for screens left open on the old version.
+- **PO form, new look: four touches from the design not built.** The
+  form now has the phone design (27 Dec). Left out on purpose, so nothing
+  about how it works changed: folding the filled vendor and order cards
+  into one line with Edit, folding the "In stock" panel into one line, a
+  vendor card with a Change button in place of the vendor box, and the
+  short item list on a lump-sum order. Say which ones you want and Claude
+  builds them.
 - **Purchase orders: the last-3-rates graph is on "Receive" only.** It
   shows under each line when you receive one order. "Receive a challan"
   (several orders at once) shows only the last rate with its "Use ₹…"

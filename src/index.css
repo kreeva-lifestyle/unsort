@@ -953,3 +953,24 @@ body.modal-open .pb-tabbar { visibility: hidden; }
 @media (hover: hover) {
   .fab-card:hover { border-color: oklch(0.55 0.22 265 / 0.3) !important; background: oklch(0.55 0.22 265 / 0.04) !important; }
 }
+
+/* The PO form (owner, 27 Dec 2026, phone design). Lump sum is a checkbox
+   drawn as a switch; on a phone the form is a tall sheet whose bar at the
+   bottom carries the home-indicator gap, every box is a 44 px target, and a
+   new order's two save buttons take the bar (its Cancel goes: × and Back
+   still close the form). */
+.po-switch { appearance: none; -webkit-appearance: none; width: 40px; height: 24px; margin: 0; flex-shrink: 0; position: relative; cursor: pointer; border-radius: 999px; background: oklch(1 0 0 / 0.16); transition: background .18s ease; }
+.po-switch::before { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: oklch(0.9 0.01 250); transition: transform .18s ease; }
+.po-switch:checked { background: oklch(0.55 0.22 265); }
+.po-switch:checked::before { transform: translateX(16px); background: oklch(1 0 0); }
+.po-switch:focus-visible { outline: 2px solid oklch(0.65 0.18 270); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .po-switch, .po-switch::before { transition: none; } }
+.po-grab { display: none; }
+@media (max-width: 768px) {
+  .modal-inner.po-form { max-height: 94vh !important; max-height: 94dvh !important; padding-bottom: 0 !important; }
+  .po-form .po-grab { display: block; }
+  .po-form .po-body { padding: 12px !important; }
+  .po-form input:not([type="checkbox"]):not([type="radio"]), .po-form select { min-height: 44px !important; }
+  .po-form .po-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+  .po-form .po-cancel-x { display: none !important; }
+}

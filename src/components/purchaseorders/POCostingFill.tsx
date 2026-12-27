@@ -50,7 +50,7 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
     <div style={{ border: `1px solid ${alpha(T.ac, 0.25)}`, background: alpha(T.ac, 0.05), borderRadius: T.rLg, padding: '10px 12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: T.tx, minWidth: 0 }}>From costing sheet {sheet.sku} · {vendor.name.trim()}</div>
-        {open.length > 1 && <button type="button" onClick={() => add(open)} style={{ ...S.btnGhost, ...S.btnSm, minHeight: 36 }}>Add all {open.length}</button>}
+        {open.length > 1 && <button type="button" onClick={() => add(open)} style={{ ...S.btnGhost, minHeight: 44, fontSize: 13 }}>Add all {open.length}</button>}
       </div>
       {pcs === 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>{designs > 1 ? 'This order has more than one design — enter each quantity yourself.' : 'Enter "For how many pcs" to get the quantities.'}</div>}
       {offers.map(o => {
@@ -64,7 +64,7 @@ export default function POCostingFill({ sku, items, vendor, poType, pieces, desi
               </div>
             </div>
             {done ? <span style={{ fontSize: 11, color: T.gr, whiteSpace: 'nowrap' }}>On the order</span>
-              : <button type="button" onClick={() => add([o])} aria-label={`Add ${o.name} from the costing sheet`} style={{ ...S.btnPrimary, minHeight: 40, whiteSpace: 'nowrap' }}>Add</button>}
+              : <button type="button" onClick={() => add([o])} aria-label={`Add ${o.name} from the costing sheet`} style={{ ...S.btnPrimary, minHeight: 44, fontSize: 13, whiteSpace: 'nowrap' }}>Add</button>}
           </div>
         );
       })}

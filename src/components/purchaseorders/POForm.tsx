@@ -9,6 +9,8 @@
 // charges are optional. Rules and payload: poFormSave. A new order can be
 // saved and approved in one step (create_po_approved) by whoever may approve.
 // A tap on the dark area outside never closes the form (owner, 27 Nov 2026).
+// Look (owner, 27 Dec 2026): the phone design — cards, a bar at the bottom with the total and the
+// save buttons, and every problem a refused save found marked on its box (poProblems, display only).
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../../lib/supabase';
@@ -19,7 +21,12 @@ import POFormHeader from './POFormHeader';
 import POItemRows, { blankItem, type FormItem } from './POItemRows';
 import { toFormItems, chargesOf, hasCharges } from './poRepeat';
 import POFormCharges, { type Charges } from './POFormCharges';
-import { poPayload, num } from './poFormSave';
+import POFormFoot from './POFormFoot';
+import POReviseChanges from './POReviseChanges';
+import POFormHead from './POFormHead';
+import { formProblems } from './poProblems';
+import { secTitle, badge } from './poFormStyle';
+import { poPayload, num, touchedRow } from './poFormSave';
 import { vendorNamed, vendorById } from './VendorPicker';
 import { forgetSkuHistory, designCount } from './poSkuHistory';
 import { vendorDefaults } from './poVendorDefaults';
@@ -68,12 +75,13 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
   // A save refused for the vendor is said at the vendor box (vendorTry scrolls to it); a typed name with no contact opens "Add new vendor" (addSignal).
   const [vendorError, setVendorError] = useState(''); const [vendorTry, setVendorTry] = useState(0); const [addSignal, setAddSignal] = useState(0);
   const [saving, setSaving] = useState<'' | 'save' | 'approve'>('');
+  // A save was refused for something on the form: every problem is marked (live) until a save gets past the rules.
+  const [tried, setTried] = useState(false); const [jump, setJump] = useState(0);
 
   useModalLock();
-  // The error box sits at the bottom of a long scrolling sheet; on a phone the
-  // user is usually scrolled up at the failing field, so bring it into view.
-  const errRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (error) errRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [error]);
+  // The message sits in the bar at the bottom, always in view; after a refused save the form scrolls to the first red box.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (jump) bodyRef.current?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [jump]);
   useBackClose(true, () => onClose());
   // When the form opens: the earlier-orders look-up starts fresh, and a copy (Duplicate, Raise POs) takes the
   // vendor's name and phone from Contacts as they are today — not from the old order's own copy.
@@ -124,9 +132,10 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     if (!amend && !v.id && v.name.trim()) { const hit = await vendorNamed(v.name); if (hit) { v = hit; setVendor(hit); } }
     const p = poPayload({ vendor: v, poType, poDate, expectedDate, paymentTerms, notes, forPieces, lumpSum, costingId, items, ...charges }, subtotal, amend);
     if ('error' in p) {
-      if (p.vendor) { setVendorError(p.error); setVendorTry(n => n + 1); if (p.vendor === 'add') setAddSignal(n => n + 1); } else setError(p.error);
-      setSaving(''); return;
+      if (p.vendor) { setVendorError(p.error); setVendorTry(n => n + 1); if (p.vendor === 'add') setAddSignal(n => n + 1); } else { setError(p.error); setJump(n => n + 1); }
+      setTried(true); setSaving(''); return;
     }
+    setTried(false);
     try {
       forgetSkuHistory(); // a saved order changes what "ordered before" means
       if (editing && amend) {
@@ -148,46 +157,39 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     } catch (e) { setError(friendlyError(e)); setSaving(''); return; }
     setSaving('');
   };
-  const wait: React.CSSProperties = { minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 };
+  // Once a save was refused: the problems as they stand now. The bar shows the first one poPayload — the rule book the save
+  // obeys — would name (a vendor problem is said at the vendor box), the marks show the rest (poProblems).
+  const state = { vendor, poType, poDate, expectedDate, paymentTerms, notes, forPieces, lumpSum, costingId, items, ...charges };
+  const live = tried ? poPayload(state, subtotal, amend) : null;
+  const problems = tried ? formProblems(state, subtotal, amend) : null;
+  const first = live && 'error' in live ? (live.vendor ? '' : live.error) : '';
+  const shown = tried ? first : error;
+  const lines = items.filter(it => touchedRow(it, poType === 'fabric'));
+  const units = [...new Set(lines.map(it => it.unit.trim()).filter(Boolean))];
 
   return createPortal(
     <div style={S.modalOverlay} onClick={e => e.stopPropagation()}>
-      {/* Flex column: head fixed, ONE scrolling body, footer always visible.
-          The old inner scroller was sized with desktop maths (90vh - 130px),
-          taller than the mobile bottom sheet (85dvh) - the footer got pushed
-          off-screen and two scroll areas fought over the touch. */}
-      <div className="modal-inner" style={{ ...S.modalBox, width: 640, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
-        <div style={S.modalHead}>
-          <span style={S.modalTitle}>{amend && editing ? `Revise PO #${editing.po_number} → Rev ${editing.revision + 1}` : editing ? `Edit PO #${editing.po_number}` : duplicateFrom ? 'Duplicate Purchase Order' : prefill ? 'New PO from costing' : 'New Purchase Order'}</span>
-          <button type="button" onClick={onClose} style={S.modalClose} aria-label="Close">&#215;</button>
-        </div>
-        <div style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0 }}>
-          {amend && <div style={{ fontSize: 12, color: T.tx2, lineHeight: 1.5, marginBottom: 12 }}>The vendor, type and PO date stay as raised. What already arrived stays on record — a quantity can be cut only down to it. Every change is kept in the order’s history.</div>}
+      {/* Flex column: head fixed, ONE scrolling body, the bar always visible (two scroll areas once fought over the touch). */}
+      <div className="modal-inner po-form" style={{ ...S.modalBox, width: 640, display: 'flex', flexDirection: 'column', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
+        <POFormHead editing={editing} amend={amend} duplicate={!!duplicateFrom} prefill={!!prefill} vendorName={vendor.name} poType={poType} onClose={onClose} />
+        <div ref={bodyRef} className="po-body" style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {amend && <div style={{ fontSize: 13, color: T.tx2, lineHeight: 1.5, padding: 12, borderRadius: 14, background: T.bl30, border: `1px solid ${T.bd2}` }}>The vendor, type and PO date stay as raised. What already arrived stays on record — a quantity can be cut only down to it. Every change is kept in the order’s history.</div>}
           <POFormHeader amend={amend} editing={!!editing} vendor={vendor} onPickVendor={pickVendor} vendorError={vendorError} vendorTry={vendorTry} addSignal={addSignal} poType={poType} onType={changeType} poDate={poDate} onPoDate={setPoDate}
             expectedDate={expectedDate} onExpected={setExpectedDate} paymentTerms={paymentTerms} onTerms={setPaymentTerms}
-            forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={setLumpSum} piecesMissing={!!error && !lumpSum && !forPieces.trim()} designs={designCount(items)} addToast={addToast} />
-
-          <label style={S.fLabel}>Items *</label>
-          <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={!!error} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} />
-
+            forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={setLumpSum} typeMissing={!!problems?.type} piecesProblem={problems?.pieces ?? ''} designs={designCount(items)} addToast={addToast} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <h3 style={secTitle}>Items *</h3>
+            {lines.length > 0 && <span style={badge}>{lines.length}</span>}
+            {problems?.noItems && <span style={{ fontSize: 12, color: T.re }}>Add at least one item</span>}
+          </div>
+          <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={tried} problems={problems?.rows ?? []} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} />
           <POFormCharges show={showCharges} onToggle={() => setShowCharges(s => !s)} charges={charges} onCharges={c => setCharges(prev => ({ ...prev, ...c }))}
-            notes={notes} onNotes={setNotes} totals={{ subtotal, discAmt, taxAmt, other: num(charges.otherCharges), grand }} />
-
-          {amend && (
-            <div style={{ marginTop: 12 }}>
-              <label style={S.fLabel}>What changed and why</label>
-              <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Optional — e.g. vendor short on red" aria-label="Reason for the revision" style={{ ...S.fInput, width: '100%' }} />
-            </div>
-          )}
-
-          {error && <div ref={errRef} style={{ marginTop: 12, background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
+            notes={notes} onNotes={setNotes} totals={{ subtotal, discAmt, taxAmt, other: num(charges.otherCharges), grand }} lines={lines.length}
+            discountProblem={problems?.discount ?? ''} taxProblem={problems?.tax ?? ''} />
+          {amend && editing && <POReviseChanges revision={editing.revision + 1} before={editing.items ?? []} items={items} fabric={poType === 'fabric'} beforeGrand={editing.grand_total} grand={grand} reason={reason} onReason={setReason} />}
         </div>
-        <div style={{ padding: '12px 18px', borderTop: `1px solid ${T.bd}`, display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', flexShrink: 0 }}>
-          <button onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
-          {/* A new order: "Save draft" for someone else to approve, or save and approve it in one step. */}
-          <button onClick={() => save()} disabled={!!saving} style={{ ...(canApprove && !editing ? S.btnGhost : S.btnPrimary), ...wait }}>{saving === 'save' ? 'Saving…' : amend ? 'Save revision' : editing ? 'Save changes' : 'Save draft'}</button>
-          {canApprove && !editing && <button onClick={() => save(true)} disabled={!!saving} style={{ ...S.btnPrimary, ...wait }}>{saving === 'approve' ? 'Saving…' : 'Save and approve'}</button>}
-        </div>
+        <POFormFoot lines={lines.length} qty={units.length === 1 ? lines.reduce((s, it) => s + num(it.quantity), 0) : 0} unit={units.length === 1 ? units[0] : ''} grand={grand}
+          error={shown} more={problems ? Math.max(0, problems.count - (first ? 1 : 0)) : 0} saving={saving} amend={amend} editing={!!editing} canApprove={!!canApprove} onCancel={onClose} onSave={a => { void save(a); }} />
       </div>
     </div>,
     document.body,
