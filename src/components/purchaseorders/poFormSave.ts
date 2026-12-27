@@ -43,7 +43,7 @@ export function poPayload(f: POFormState, subtotal: number, keepIds: boolean): {
   // a typed name has no chat to send or remind on. A revision keeps the vendor it was raised with.
   if (!keepIds && !f.vendor.id) return { error: `“${vendor}” is not saved in Contacts. Pick the vendor from the list, or add the name and phone number right here and tap “Save vendor”.`, vendor: 'add' };
   if (!keepIds && f.vendor.phone.replace(/\D/g, '').length < 10) return { error: `${vendor} has no phone number saved. Add the number in Contacts, then pick the vendor again.`, vendor: 'pick' };
-  if (!f.poType) return { error: 'Select a PO type — Fabric, Job Work, or Material' };
+  if (!f.poType) return { error: 'Select a PO type — Fabric or Material' };
   // Only the cards the user typed into; the ORIGINAL index is kept so errors point at the visual row.
   const clean = f.items.map((it, idx) => ({ it, idx })).filter(({ it }) => touchedRow(it, f.poType === 'fabric'));
   if (clean.length === 0) return { error: 'Add at least one item' };

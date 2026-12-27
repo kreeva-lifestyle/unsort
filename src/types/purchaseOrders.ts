@@ -30,7 +30,8 @@ export type POVendorInsert = {
 
 export type PurchaseOrderStatus =
   | 'draft' | 'approved' | 'sent' | 'partially_received' | 'completed' | 'closed' | 'cancelled';
-export type PurchaseOrderType = 'fabric' | 'job_work' | 'material';
+// "Job Work" is not a PO type (owner, 27 Dec 2026): job work has its own module.
+export type PurchaseOrderType = 'fabric' | 'material';
 
 // purchase_orders header. Money fields are recomputed server-side in the RPCs.
 export interface PurchaseOrder extends Urgent {
@@ -182,9 +183,9 @@ export type POHeaderInput = {
 
 export const PO_STATUSES: PurchaseOrderStatus[] =
   ['draft', 'approved', 'sent', 'partially_received', 'completed', 'closed', 'cancelled'];
-export const PO_TYPES: PurchaseOrderType[] = ['fabric', 'job_work', 'material'];
+export const PO_TYPES: PurchaseOrderType[] = ['fabric', 'material'];
 export const PO_TYPE_LABELS: Record<PurchaseOrderType, string> =
-  { fabric: 'Fabric', job_work: 'Job Work', material: 'Material' };
+  { fabric: 'Fabric', material: 'Material' };
 export const PO_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
   draft: 'Draft', approved: 'Approved', sent: 'Sent',
   partially_received: 'Partially received', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
