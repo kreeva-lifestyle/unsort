@@ -26,7 +26,7 @@ import { useModalLock } from '../../hooks/useModalLock';
 import { itemLabel, lineNote } from './poItemLabel';
 import type { ChallanStart } from './POReceiveChallan';
 import ChallanSeenNote, { useChallanSeen } from './POChallanSeen';
-import { Cap, RateBox, RateNote, rateChange, rateError, rateText, sameRate } from './POReceiveRate';
+import { Cap, RateBox, RateNote, rateChange, rateError, rateText, sameRate, needsRate, NEEDS_RATE } from './POReceiveRate';
 import PORateTrend from './PORateTrend';
 import { useRateHistory } from './poRateHistory';
 import POTpEntry, { tpNumbers } from './POTpEntry';
@@ -82,6 +82,7 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
   useEffect(() => { if (error) errRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [error]);
   useBackClose(true, () => onClose());
 
+  const unrated = (it: PurchaseOrderItem) => needsRate(num(qty[it.id] || ''), rate[it.id], liveRate[it.id]);
   const submit = async () => {
     if (saving) return;
     setError('');
@@ -89,6 +90,8 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
     if (badTp) { setError(`${itemLabel(badTp)}: a TP must be a number above 0 (at most 3 decimals)`); return; }
     const wrong = items.find(it => rateError(rate[it.id]));
     if (wrong) { setError(`${itemLabel(wrong)}: ${rateError(rate[wrong.id])}`); return; }
+    const unpriced = items.find(unrated);
+    if (unpriced) { setError(`${itemLabel(unpriced)}: ${NEEDS_RATE}`); return; }
     // A line goes along when something arrived on it, or its rate was entered / corrected.
     const receipts = items
       .map(it => ({ it, q: num(qty[it.id] || ''), r: rateChange(rate[it.id], liveRate[it.id]) }))
@@ -157,14 +160,14 @@ export default function POReceive({ po, items: allItems, canManage, onClose, onR
                   </div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginLeft: 'auto' }}>
                     <RateBox label={itemLabel(it)} unit={it.unit} current={liveRate[it.id]} value={rate[it.id] ?? ''} canManage={canManage}
-                      onChange={v => setRate(m => ({ ...m, [it.id]: v }))} onEnter={submit} />
+                      onChange={v => setRate(m => ({ ...m, [it.id]: v }))} onEnter={submit} missing={unrated(it)} />
                     <Cap text={tpNumbers(tps[it.id])?.length ? 'Arrived (TPs)' : 'Arrived now'}>
                       <input value={qty[it.id] ?? ''} onChange={e => setQty(m => ({ ...m, [it.id]: e.target.value }))} readOnly={!!tpNumbers(tps[it.id])?.length}
                         onKeyDown={e => { numericKeyDown(e); if (e.key === 'Enter') submit(); }} inputMode="decimal" placeholder="0"
                         aria-label={`Arrived now — ${itemLabel(it)}`} style={{ ...S.fInput, width: 80, fontFamily: T.mono, textAlign: 'right' }} />
                     </Cap>
                   </div>
-                  <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} />
+                  <RateNote unit={it.unit} quantity={Number(it.quantity)} current={liveRate[it.id]} value={rate[it.id]} needed={unrated(it)} />
                   {po.po_type === 'fabric' && <POTpEntry label={itemLabel(it)} unit={it.unit} remaining={rem} tps={tps[it.id]} onChange={v => setLineTps(it.id, v)} />}
                   <PORateTrend points={past.byItem?.[it.id] ?? (past.byItem ? [] : undefined)} failed={past.failed} unit={it.unit} material={po.po_type === 'material'}
                     now={rateError(rate[it.id]) ? null : num(rate[it.id] ?? '') || (liveRate[it.id] ?? null)} />
