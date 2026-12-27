@@ -661,16 +661,15 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   filled in, the more often it has something to offer.
 - **Purchase orders: last price suggestion (9 Dec). Say if any of this
   should change.**
-  On the order form, a line shows this vendor's last price for that
-  fabric with a "Use" button. In the order's pop-up, a line with no rate
-  or another rate shows the last price.
-  1. It reads only this vendor's orders that carry a price for that
-     fabric. Few older orders do, so it shows rarely until rates are
-     typed in.
+  On the order form, a line shows the last price with a "Use" button:
+  on a fabric order, this vendor's last price for that fabric; on a
+  material order (your call, 27 Dec), the last price of that SKU's item
+  from any vendor. In the order's pop-up, a line with no rate or another
+  rate shows the last price.
+  1. Only orders that carry a price count. Few older orders do, so it
+     shows rarely until rates are typed in.
   2. The Receive box shows the graph of earlier rates, but no one-tap
      "Use last price". Say if it should have one.
-  3. It works on every order type (fabric, material, job work): same
-     vendor, same item and unit. Say if it should be fabric only.
 - **Logo on the rest of the papers?** The Arya Designs logo is now on POs,
   cash challans, statements, Jobwork, salary slips and costing (1 Dec). Left
   off for now: stickers and labels (too small), the vendor catalogs and rate

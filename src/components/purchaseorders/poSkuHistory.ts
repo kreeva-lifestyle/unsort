@@ -55,9 +55,12 @@ export const isMine = (r: SkuFabric, v: { id: string | null; name: string }): bo
 
 /** What to offer for a design on this form — only the form's type once one is chosen. With a vendor chosen or typed:
  *  that vendor's fabrics (`mine`), or — when it never supplied the design (`foreign`) — everyone's, shown for reference
- *  only (a code from another vendor's range is not this vendor's code). No vendor yet: everyone's. */
+ *  only (a code from another vendor's range is not this vendor's code). No vendor yet: everyone's.
+ *  A material order offers every earlier material item of the design, whoever supplied it (owner, 27 Dec 2026: "Item
+ *  will auto populate so user will select that"): lace or tassels for a design are no one vendor's range. */
 export function offerFor(rows: SkuFabric[], vendor: { id: string | null; name: string }, poType: string): { list: SkuFabric[]; mine: SkuFabric[]; foreign: boolean; partial: boolean } {
   const typed = poType ? rows.filter(r => r.po_type === poType) : rows;
+  if (poType === 'material') return { list: typed, mine: typed, foreign: false, partial: false };
   const name = letters(vendor.name);
   if (!vendor.id && !name) return { list: typed, mine: [], foreign: false, partial: false };
   const mine = typed.filter(r => isMine(r, vendor));
