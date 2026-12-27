@@ -17,8 +17,7 @@ import { useBackClose } from '../../hooks/useBackClose';
 import { friendlyError } from '../../lib/friendlyError';
 import POFormHeader from './POFormHeader';
 import POItemRows, { blankItem, type FormItem } from './POItemRows';
-import PORepeatLast from './PORepeatLast';
-import { toFormItems, chargesOf, hasCharges, type LastOrder } from './poRepeat';
+import { toFormItems, chargesOf, hasCharges } from './poRepeat';
 import POFormCharges, { type Charges } from './POFormCharges';
 import { poPayload, num } from './poFormSave';
 import { vendorNamed, vendorById } from './VendorPicker';
@@ -114,7 +113,6 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     setPoType(prev => prev || d.type);
     if (d.unit) setItems(list => list.map(it => (it.unit ? it : { ...it, unit: d.unit })));
   };
-  const repeat = (po: LastOrder) => { setPoType(po.po_type); setItems(toFormItems(po.items, false)); setPaymentTerms(po.payment_terms ?? ''); setLumpSum(!!po.lump_sum); setForPieces(po.for_pieces ? String(po.for_pieces) : ''); setCharges(chargesOf(po)); setShowCharges(hasCharges(po)); addToast(`Copied PO #${po.po_number} — check the quantities, then save`, 'success'); };
   // A line that already has goods in is never removed here — its balance is cancelled from the order.
   const removeRow = (i: number) => setItems(list => list.length > 1 && !list[i]?.received ? list.filter((_, idx) => idx !== i) : list);
 
@@ -169,7 +167,6 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
             expectedDate={expectedDate} onExpected={setExpectedDate} paymentTerms={paymentTerms} onTerms={setPaymentTerms}
             forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={setLumpSum} piecesMissing={!!error && !lumpSum && !forPieces.trim()} designs={designCount(items)} addToast={addToast} />
 
-          {!editing && !duplicateFrom && !prefill && <PORepeatLast vendorId={vendor.id} vendorName={vendor.name} items={items} onRepeat={repeat} />}
           <label style={S.fLabel}>Items *</label>
           <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={!!error} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} />
 
