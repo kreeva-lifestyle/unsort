@@ -16,8 +16,9 @@ import { T, S } from '../../lib/theme';
 import { useBackClose } from '../../hooks/useBackClose';
 import { friendlyError } from '../../lib/friendlyError';
 import POFormHeader from './POFormHeader';
-import POItemRows, { blankItem } from './POItemRows';
-import type { FormItem } from './POItemRows';
+import POItemRows, { blankItem, type FormItem } from './POItemRows';
+import PORepeatLast from './PORepeatLast';
+import { toFormItems, chargesOf, hasCharges, type LastOrder } from './poRepeat';
 import POFormCharges, { type Charges } from './POFormCharges';
 import { poPayload, num } from './poFormSave';
 import { vendorNamed, vendorById } from './VendorPicker';
@@ -59,13 +60,10 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
   const [forPieces, setForPieces] = useState(src?.for_pieces ? String(src.for_pieces) : '');
   // Lump sum (owner's ask): priced as a whole, so the piece count is optional.
   const [lumpSum, setLumpSum] = useState(!!src?.lump_sum);
-  // A cancelled line stays as it is (not on the form, not on a duplicate); an edited line keeps its id.
-  const [items, setItems] = useState<FormItem[]>(() => {
-    const lines = (src?.items ?? []).filter(it => !it.cancelled_at);
-    return lines.length ? lines.map(it => ({ ...blankItem(), ...(editing && it.id ? { id: it.id, received: Number(it.received_qty || 0), ordered: Number(it.quantity), hadPart: !!(it.component || '').trim() } : {}), sku: it.sku ?? '', item_name: it.item_name ?? '', fabric_code: it.fabric_code ?? '', component: it.component ?? '', quantity: String(it.quantity), buffer: Number(it.buffer_qty || 0), unit: it.unit ?? '', rate: it.rate == null ? '' : String(it.rate) })) : [blankItem()];
-  });
-  const [showCharges, setShowCharges] = useState(!!(src?.discount_value || src?.tax_percent || src?.other_charges));
-  const [charges, setCharges] = useState<Charges>({ discountType: src?.discount_type ?? 'flat', discountValue: src?.discount_value ? String(src.discount_value) : '', taxPercent: src?.tax_percent ? String(src.tax_percent) : '', otherCharges: src?.other_charges ? String(src.other_charges) : '' });
+  // A cancelled line stays as it is (not on the form, not on a duplicate); an edited line keeps its id (poRepeat).
+  const [items, setItems] = useState<FormItem[]>(() => toFormItems(src?.items, !!editing));
+  const [showCharges, setShowCharges] = useState(hasCharges(src));
+  const [charges, setCharges] = useState<Charges>(chargesOf(src));
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   // A save refused for the vendor is said at the vendor box (vendorTry scrolls to it); a typed name with no contact opens "Add new vendor" (addSignal).
@@ -116,6 +114,7 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     setPoType(prev => prev || d.type);
     if (d.unit) setItems(list => list.map(it => (it.unit ? it : { ...it, unit: d.unit })));
   };
+  const repeat = (po: LastOrder) => { setPoType(po.po_type); setItems(toFormItems(po.items, false)); setPaymentTerms(po.payment_terms ?? ''); setLumpSum(!!po.lump_sum); setForPieces(po.for_pieces ? String(po.for_pieces) : ''); setCharges(chargesOf(po)); setShowCharges(hasCharges(po)); addToast(`Copied PO #${po.po_number} — check the quantities, then save`, 'success'); };
   // A line that already has goods in is never removed here — its balance is cancelled from the order.
   const removeRow = (i: number) => setItems(list => list.length > 1 && !list[i]?.received ? list.filter((_, idx) => idx !== i) : list);
 
@@ -170,6 +169,7 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
             expectedDate={expectedDate} onExpected={setExpectedDate} paymentTerms={paymentTerms} onTerms={setPaymentTerms}
             forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={setLumpSum} piecesMissing={!!error && !lumpSum && !forPieces.trim()} designs={designCount(items)} addToast={addToast} />
 
+          {!editing && !duplicateFrom && !prefill && <PORepeatLast vendorId={vendor.id} vendorName={vendor.name} items={items} onRepeat={repeat} />}
           <label style={S.fLabel}>Items *</label>
           <POItemRows items={items} poType={poType} forPieces={lumpSum ? '' : forPieces} lumpSum={lumpSum} amend={amend} tried={!!error} vendor={vendor} beforePo={editing?.id} onVendor={pickVendor} onType={changeType} onChange={setItem} onRemove={removeRow} onAdd={addRow} />
 
