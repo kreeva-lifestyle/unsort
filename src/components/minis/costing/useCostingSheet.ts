@@ -22,7 +22,8 @@ import { matchMasterCategory } from './masterCategory';
 import { sameComponent } from '../../../lib/componentNames';
 import { withDefault, saveDefaultSupplier } from './supplierDefault';
 import { costingTakenBy, dupProblem, dupError } from './costingDupes';
-import { labelSubs, forgetKindEvidence } from './costingKinds';
+import { labelSubs, forgetKindEvidence, kindGaps, withKinds, type KindGap } from './costingKinds';
+import type { SubKind } from './costingModel';
 
 export type DocKind = 'sheet' | 'plan' | 'raise';
 type Ask = (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
@@ -96,8 +97,8 @@ export function useCostingSheet({ product, saved, library, categories, others, o
   };
   /** Prune untouched lines, snap names to their one spelling, validate.
    *  Returns the cleaned components, or null after listing the problems. */
-  const check = (): CostingComponent[] | null => {
-    const comps = canonicalizeNames(pruneBlank(p.components), library);
+  const check = (src: CostingComponent[] = p.components): CostingComponent[] | null => {
+    const comps = canonicalizeNames(pruneBlank(src), library);
     setP(prev => ({ ...prev, components: comps }));
     const errs = [...dupProblem(taken), ...validateSheetDetailed(p.sku, comps, p.category)];
     if (errs.length) { failValidation(errs); return null; }
@@ -105,14 +106,18 @@ export function useCostingSheet({ product, saved, library, categories, others, o
     return comps;
   };
 
-  const save = async () => {
+  // Lines nobody could label: Save waits for the owner's picks (KindAsk), then runs again with them.
+  const [kindAsk, setKindAsk] = useState<{ gaps: KindGap[]; comps: CostingComponent[] } | null>(null);
+  const save = async (again?: unknown) => {
     if (saving) return;
-    const comps = check();
+    const comps = check(Array.isArray(again) ? again : undefined);
     if (!comps) return;
     setSaving(true);
     try {
       const uid = await currentUserId();
       const labelled = await labelSubs(comps); // Fabric / Material / Jobwork on every line (costingKinds)
+      const gaps = kindGaps(labelled);
+      if (gaps.length) { setP(prev => (prev.components === comps ? { ...prev, components: labelled } : prev)); setKindAsk({ gaps, comps: labelled }); setSaving(false); return; }
       const row = {
         id: p.id, sku: p.sku.trim().toUpperCase(), image_url: p.image_url,
         maintenance_pct: num(p.maintenance_pct), components: labelled,
@@ -186,7 +191,8 @@ export function useCostingSheet({ product, saved, library, categories, others, o
 
   return {
     p, patch, errors, errVersion, errorComps, saving, deleting, uploading, pieces, setPieces, pcs, total, masterPrice, masterCategory,
-    doc, closeDoc: () => setDoc(null), save, openDoc, deleteCosting, uploadImage, patchComp, addComp, removeComp,
+    doc, closeDoc: () => setDoc(null), save, openDoc, kindAsk, closeKindAsk: () => setKindAsk(null),
+    answerKinds: (picks: Record<string, SubKind>) => { const c = kindAsk?.comps; setKindAsk(null); if (c) void save(withKinds(c, picks)); }, deleteCosting, uploadImage, patchComp, addComp, removeComp,
     masterComps, missingComps, addMasterComp, pickSupplier, taken,
   };
 }
