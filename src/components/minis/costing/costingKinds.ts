@@ -107,3 +107,11 @@ export async function labelSubs(comps: CostingComponent[]): Promise<CostingCompo
     return comps;
   }
 }
+
+/** A line still without a label after the rules and the AI: Save asks the owner (KindAsk). */
+export interface KindGap { ci: number; si: number; comp: string; sub: CostingSub }
+export const kindGaps = (comps: CostingComponent[]): KindGap[] =>
+  comps.flatMap((c, ci) => c.subs.flatMap((s, si) => (s.kind ? [] : [{ ci, si, comp: c.name, sub: s }])));
+/** The owner's picks ("ci.si" → label) written in as their own labels. */
+export const withKinds = (comps: CostingComponent[], picks: Record<string, SubKind>): CostingComponent[] =>
+  comps.map((c, ci) => ({ ...c, subs: c.subs.map((s, si) => (picks[`${ci}.${si}`] ? { ...s, kind: picks[`${ci}.${si}`], kindBy: 'user' as const } : s)) }));

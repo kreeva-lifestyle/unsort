@@ -29,6 +29,7 @@ import { shareCostingImage } from './costingShare';
 import ConfirmModal, { useConfirm } from '../../ui/ConfirmModal';
 import { useSettingsCategories } from './useSettingsCategories';
 import { useStitchHistory, changesOf } from './stitchHistory';
+import KindAsk from './KindAsk';
 
 export default function CostingEditor({ product, saved, library, topSubs, others, onOpenOther, onSaved, onBack, addToast }: {
   product: CostingProduct;
@@ -116,6 +117,7 @@ export default function CostingEditor({ product, saved, library, topSubs, others
         <PrintPreview title={`Product costing — ${p.sku}`} html={costingSheetHtml(p)} onClose={s.closeDoc} onShare={() => shareCostingImage(p, addToast)} />
       )}
       {s.doc === 'raise' && <RaisePOModal product={p} pieces={s.pcs} onClose={s.closeDoc} addToast={addToast} onPickSupplier={s.pickSupplier} />}
+      {s.kindAsk && <KindAsk gaps={s.kindAsk.gaps} onDone={s.answerKinds} onClose={() => { s.closeKindAsk(); addToast('Not saved — every line needs Fabric, Material or Jobwork', 'error'); }} />}
       <ConfirmModal {...modalProps} />
     </div>
   );
