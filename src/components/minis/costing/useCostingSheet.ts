@@ -21,12 +21,15 @@ import { untouched, nameOnly, missingFromMaster, componentFor } from './masterIn
 import { matchMasterCategory } from './masterCategory';
 import { sameComponent } from '../../../lib/componentNames';
 import { withDefault, saveDefaultSupplier } from './supplierDefault';
+import { costingTakenBy, dupProblem, dupError } from './costingDupes';
 
 export type DocKind = 'sheet' | 'plan' | 'raise';
 type Ask = (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
 
-export function useCostingSheet({ product, saved, library, categories, onSaved, addToast, ask }: {
+export function useCostingSheet({ product, saved, library, categories, others, onSaved, addToast, ask }: {
   product: CostingProduct;
+  /** Every saved sheet: a SKU one of them has is refused (one costing per design). */
+  others: Pick<CostingProduct, 'id' | 'sku'>[];
   saved: boolean;
   library: CostingLibrary;
   /** Settings → Categories, for matching the master sheet's category. */
@@ -38,6 +41,7 @@ export function useCostingSheet({ product, saved, library, categories, onSaved, 
   const [p, setP] = useState<CostingProduct>(product);
   // Header crumb from the SKU as typed: "Minis / Product Costing / FD-1".
   useCrumb(p.sku.trim().toUpperCase() || 'New costing');
+  const taken = costingTakenBy(p.sku, p.id, others);
   const [errors, setErrors] = useState<SheetProblem[]>([]);
   const [errVersion, setErrVersion] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -94,7 +98,7 @@ export function useCostingSheet({ product, saved, library, categories, onSaved, 
   const check = (): CostingComponent[] | null => {
     const comps = canonicalizeNames(pruneBlank(p.components), library);
     setP(prev => ({ ...prev, components: comps }));
-    const errs = validateSheetDetailed(p.sku, comps, p.category);
+    const errs = [...dupProblem(taken), ...validateSheetDetailed(p.sku, comps, p.category)];
     if (errs.length) { failValidation(errs); return null; }
     setErrors([]);
     return comps;
@@ -115,11 +119,8 @@ export function useCostingSheet({ product, saved, library, categories, onSaved, 
         selling_price: String(p.selling_price ?? '').trim() ? num(p.selling_price ?? '') : null,
       };
       const { error } = await supabase.from('costing_products').upsert(row);
-      // Same SKU on another sheet: the unique index refuses it (this is what
-      // makes Duplicate safe) - say so in plain words, not a DB error.
-      if (error) throw (error.code === '23505'
-        ? new Error(`A product costing for ${row.sku} already exists - change the SKU (duplicates must get a new code)`)
-        : error);
+      // Same SKU on another sheet (saved by someone meanwhile): the unique index refuses it - in plain words.
+      if (error) throw (error.code === '23505' ? dupError(row.sku) : error);
       addToast(`${row.sku} saved`, 'success');
       onSaved({ ...p, sku: row.sku, components: comps });
     } catch (e) { addToast(friendlyError(e), 'error'); }
@@ -183,6 +184,6 @@ export function useCostingSheet({ product, saved, library, categories, onSaved, 
   return {
     p, patch, errors, errVersion, errorComps, saving, deleting, uploading, pieces, setPieces, pcs, total, masterPrice, masterCategory,
     doc, closeDoc: () => setDoc(null), save, openDoc, deleteCosting, uploadImage, patchComp, addComp, removeComp,
-    masterComps, missingComps, addMasterComp, pickSupplier,
+    masterComps, missingComps, addMasterComp, pickSupplier, taken,
   };
 }

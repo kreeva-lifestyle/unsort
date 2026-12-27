@@ -5,21 +5,19 @@
 // sees undefined.
 import { supabase } from '../../../lib/supabase';
 
-export type StitchBasis = 'per_pc' | 'per_meter' | 'pct_of_material';
-export interface StitchHead { id: string; name: string; basis: StitchBasis; rate: number; active: boolean }
 export interface Threshold { minMarginPct: number | null; maxCost: number | null }
 export interface PricingThresholds { default: Threshold; byCategory: Record<string, Threshold> }
 export interface PricingDefaults { profit: { pct: number; fixed: number } }
 /** Product Costing: what every NEW sheet starts with (Settings → Pricing). */
 export interface CostingDefaults { maintenancePct: number }
-export interface PricingConfig { stitching: StitchHead[]; thresholds: PricingThresholds; defaults: PricingDefaults; costing: CostingDefaults }
+// The Settings stitching cost heads are gone (owner, 27 Dec 2026: "Removing stitching costing head from setting its
+// unnecessary feature"): every costing sheet carries its own cutting, stitching, thread, ironing and packing lines, so
+// the heads counted that labour a second time. The old app_settings row (pricing_stitching) is no longer read.
+export interface PricingConfig { thresholds: PricingThresholds; defaults: PricingDefaults; costing: CostingDefaults }
 
-export const PRICING_KEYS = { stitching: 'pricing_stitching', thresholds: 'pricing_thresholds', defaults: 'pricing_defaults', costing: 'costing_defaults' } as const;
-
-export const BASIS_LABEL: Record<StitchBasis, string> = { per_pc: '₹ per piece', per_meter: '₹ per fabric meter', pct_of_material: '% of material cost' };
+export const PRICING_KEYS = { thresholds: 'pricing_thresholds', defaults: 'pricing_defaults', costing: 'costing_defaults' } as const;
 
 export const emptyConfig = (): PricingConfig => ({
-  stitching: [],
   thresholds: { default: { minMarginPct: null, maxCost: null }, byCategory: {} },
   defaults: { profit: { pct: 0, fixed: 0 } },
   costing: { maintenancePct: 0 },
@@ -27,15 +25,6 @@ export const emptyConfig = (): PricingConfig => ({
 
 const n = (v: unknown, fallback = 0): number => { const x = Number(v); return Number.isFinite(x) ? x : fallback; };
 const nOrNull = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
-
-export const normalizeStitching = (v: unknown): StitchHead[] => !Array.isArray(v) ? [] : v
-  .filter(h => h && typeof h === 'object')
-  .map((h: Record<string, unknown>, i) => ({
-    id: String(h.id || `h${i}`), name: String(h.name || '').trim(),
-    basis: (['per_pc', 'per_meter', 'pct_of_material'] as StitchBasis[]).includes(h.basis as StitchBasis) ? (h.basis as StitchBasis) : 'per_pc',
-    rate: n(h.rate), active: h.active !== false,
-  }))
-  .filter(h => h.name);
 
 const normThreshold = (v: unknown): Threshold => {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -65,7 +54,6 @@ export async function loadPricingConfig(): Promise<{ config: PricingConfig; erro
   const cfg = emptyConfig();
   if (error) return { config: cfg, error };
   for (const row of data || []) {
-    if (row.key === PRICING_KEYS.stitching) cfg.stitching = normalizeStitching(row.value);
     if (row.key === PRICING_KEYS.thresholds) cfg.thresholds = normalizeThresholds(row.value);
     if (row.key === PRICING_KEYS.defaults) cfg.defaults = normalizeDefaults(row.value);
     if (row.key === PRICING_KEYS.costing) cfg.costing = normalizeCosting(row.value);
@@ -78,4 +66,3 @@ export async function savePricingKey(key: string, value: unknown): Promise<{ err
   return { error };
 }
 
-export const newHeadId = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

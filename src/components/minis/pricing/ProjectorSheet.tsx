@@ -1,4 +1,4 @@
-// One product's price projection: cost stack with stitching overrides,
+// One product's price projection: the cost stack from the costing sheet,
 // profit target → suggested price, actual price + margin against the
 // threshold, and the suggestions. Saves only the pricing columns of the
 // costing row (pricing, selling_price, category). The one components write
@@ -15,7 +15,6 @@ import type { PricingConfig } from './pricingConfig';
 import { PricedProduct, ProductPricing, project } from './pricingModel';
 import { suggestions } from './suggestions';
 import { pricingSheetHtml } from './pricingSheet';
-import StitchingOverrides from './StitchingOverrides';
 import SuggestionsList from './SuggestionsList';
 import AiSuggestionsCard from './AiSuggestionsCard';
 import { useProjectionFacts } from './useProjectionFacts';
@@ -53,10 +52,7 @@ export default function ProjectorSheet({ product, config, catalogPrice, catalogC
 
   const applyEvidence = async (a: EvidenceAction) => {
     if (a.type === 'open_po') { if (navigateTo) navigateTo('purchaseorders'); else addToast(`PO #${a.po} is in Purchase Orders`, 'info'); return; }
-    if (a.type === 'exclude_head') {
-      setPricing({ stitching: { ...(p.pricing?.stitching || {}), [a.headId]: { ...((p.pricing?.stitching || {})[a.headId] || {}), enabled: false } } });
-      addToast('Head excluded for this product — Save projection to keep it', 'success'); return;
-    }
+    if (a.type !== 'use_rate') return;
     // use_rate: the selected supplier's rate on that sheet line becomes the paid rate.
     const comps = p.components.map((c, ci) => ci !== a.ci ? c : { ...c, subs: c.subs.map((s, si) => {
       if (si !== a.si) return s;
@@ -103,10 +99,8 @@ export default function ProjectorSheet({ product, config, catalogPrice, catalogC
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Cost per piece</div>
         <div style={rowS}><span>Fabric{b.fabricMeters ? <span style={{ color: T.tx3 }}> · {b.fabricMeters} m</span> : null}</span><span style={{ fontFamily: T.mono }}>{money(b.fabric)}</span></div>
         <div style={rowS}><span>Material</span><span style={{ fontFamily: T.mono }}>{money(b.material)}</span></div>
-        <div style={{ fontSize: 11, color: T.tx3, marginTop: 6 }}>Stitching (from Settings → Pricing)</div>
-        <StitchingOverrides breakdown={b} overrides={p.pricing?.stitching} onChange={s => setPricing({ stitching: s })} />
         <div style={{ ...rowS, borderTop: `1px solid ${T.bd}`, marginTop: 4 }}>
-          <span>Maintenance {b.maintenancePct}% <span style={{ color: T.tx3 }}>on fabric + material + stitching</span></span>
+          <span>Maintenance {b.maintenancePct}% <span style={{ color: T.tx3 }}>on fabric + material</span></span>
           <span style={{ fontFamily: T.mono }}>{money(b.maintenance)}</span>
         </div>
         <div style={{ ...rowS, fontSize: 16, fontWeight: 800, color: T.tx, fontFamily: T.sora, borderTop: `1px solid ${T.bd}`, paddingTop: 8 }}><span>Cost / pc</span><span>{money(b.costPerPc)}</span></div>

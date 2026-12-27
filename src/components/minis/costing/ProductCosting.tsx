@@ -115,7 +115,8 @@ export default function ProductCosting({ addToast }: { addToast: (m: string, t?:
 
   if (editing) {
     return (
-      <CostingEditor product={editing} saved={editingSaved} library={library} topSubs={presets} addToast={addToast}
+      <CostingEditor key={editing.id} product={editing} saved={editingSaved} library={library} topSubs={presets} addToast={addToast}
+        others={list ?? []} onOpenOther={id => { const o = list?.find(x => x.id === id); if (o) { setEditingSaved(true); setEditing(o); } }}
         onBack={() => closeSheet(editing)}
         onSaved={() => closeSheet(editing)} />
     );

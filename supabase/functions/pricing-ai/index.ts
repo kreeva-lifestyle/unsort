@@ -3,11 +3,12 @@
 // The client sends the product's EXACT computed numbers (cost stack, price,
 // margin, threshold), the EVIDENCE items its engine built from the
 // business's own data (purchase-order lines for the SKU, paid rates versus
-// sheet rates, stitching heads that double-count sheet labour, peer
-// sheets), and the rule-based suggestions it already shows. The model may
-// only write up what that evidence shows: every insight must cite evidence
-// ids, and anything generic — negotiation, bundling or consolidating
-// suppliers, MOQ / bulk-buying advice — is refused by the prompt AND
+// sheet rates, peer sheets), and the rule-based suggestions it already shows.
+// (The Settings stitching heads and their "counted twice" evidence were
+// removed on 27 Dec 2026: every costing sheet carries its own labour lines.)
+// The model may only write up what that evidence shows: every insight must
+// cite evidence ids, and anything generic — negotiation, bundling or
+// consolidating suppliers, MOQ / bulk-buying advice — is refused by the prompt AND
 // dropped by the validator below (the owner found such advice impractical).
 // Every call replaces the product's saved batch: DELETE old rows, INSERT the
 // new one, keyed by an input_hash the client uses to spot stale batches.
@@ -142,8 +143,8 @@ Hard rules:
 - Every suggestion must cite one or more evidence ids in refs and must only use numbers that appear in those evidence items or in the cost stack. Quote the rupee figures.
 - savingPerPc is the rupee effect per piece taken from the cited evidence (impactPerPc or a difference you can show from the quoted numbers); otherwise null. Never estimate.
 - NEVER suggest: negotiating or bargaining with suppliers, bundling or consolidating suppliers, switching or finding suppliers, MOQ / bulk buying / volume discounts, generic process tips, or anything phrased as "consider", "explore" or "could". These are not practical for this workshop and will be discarded.
-- Do not repeat a rule-based suggestion; do not restate an evidence item without adding a conclusion the owner can act on (a specific line to fix, a rate to update, a head to exclude, a price effect).
-- If the evidence supports nothing beyond what is already shown, return fewer suggestions, even an empty array, and put in note (one or two plain sentences) which data would unlock more — PO rates, the SKU on PO lines, a category on the sheet, stitching heads in Settings.
+- Do not repeat a rule-based suggestion; do not restate an evidence item without adding a conclusion the owner can act on (a specific line to fix, a rate to update, a price effect).
+- If the evidence supports nothing beyond what is already shown, return fewer suggestions, even an empty array, and put in note (one or two plain sentences) which data would unlock more — PO rates, the SKU on PO lines, a category on the sheet.
 - At most ${MAX_SUGGESTIONS} suggestions; plain English; no markdown.`;
 
 const SUGGESTION_SCHEMA = {
@@ -184,7 +185,7 @@ Deno.serve(async (req) => {
   const facts = body.facts && typeof body.facts === 'object' ? body.facts : null;
   if (!facts) return fail(400, 'Missing cost facts', req);
   const evidence = cleanEvidence(body.evidence);
-  if (evidence.length === 0) return fail(400, 'There is no evidence to reason over yet — add PO lines for this SKU, rates on POs, or stitching heads first', req);
+  if (evidence.length === 0) return fail(400, 'There is no evidence to reason over yet — add PO lines for this SKU or rates on POs first', req);
   const evidenceIds = new Set(evidence.map(e => e.id));
   const apiKey = await getSecret('anthropic_api_key');
   if (!apiKey) return fail(400, 'No Anthropic API key — an admin can add one in Settings → Listing AI', req);

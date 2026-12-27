@@ -21,13 +21,15 @@ import { changesOf, type StitchHistory } from './stitchHistory';
 type Tab = 'components' | 'pricing' | 'notes';
 type Sheet = ReturnType<typeof useCostingSheet>;
 
-export default function CostingPhone({ s, saved, library, topSubs, categories, addToast, jumpRef, stitch }: {
+export default function CostingPhone({ s, saved, library, topSubs, categories, addToast, jumpRef, stitch, onOpenTaken }: {
   s: Sheet; saved: boolean; library: CostingLibrary; topSubs: SubPreset[]; categories: string[];
   addToast: (m: string, t?: string) => void;
   /** Filled with reveal() so the bottom bar's "to fix" sheet can use it. */
   jumpRef: MutableRefObject<((t: string) => void) | undefined>;
   /** The sheet's stitch rate history (stitchHistory.ts), shown under a component's rate. */
   stitch: StitchHistory;
+  /** Opens the saved sheet that already has this SKU. */
+  onOpenTaken: () => void;
 }) {
   const { p } = s;
   const [tab, setTab] = useState<Tab>('components');
@@ -72,7 +74,7 @@ export default function CostingPhone({ s, saved, library, topSubs, categories, a
   );
   return (
     <div>
-      <CostingPhoneHeader p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory} problems={{ sku: skuBad, category: catBad }}
+      <CostingPhoneHeader p={p} uploading={s.uploading} categories={categories} masterCategory={s.masterCategory} problems={{ sku: skuBad || !!s.taken, category: catBad }} taken={s.taken} onOpenTaken={onOpenTaken}
         open={headerOpen} onOpen={() => setHeaderOpen(true)} onClose={() => setHeaderOpen(false)}
         onSku={v => s.patch({ sku: v })} onCategory={v => s.patch({ category: v })} onFile={s.uploadImage} />
       <div className="cost-ph-tabs" style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5, background: T.bg, borderBottom: `1px solid ${T.bd}`, margin: '10px 0 12px' }}>

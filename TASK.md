@@ -659,6 +659,21 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   an "Add rate" for their empty lines (only that, nothing else changes).
   The last-price suggestion (9 Dec) reads these rates: the more are
   filled in, the more often it has something to offer.
+- **Price Projector AI: which new data should it read? (27 Dec)** Today
+  it reads the costing sheet, purchase orders and the other sheets. It
+  could also read, for each design (how many of the 27 costed designs have
+  that data today):
+  1. Job work rates and embroidery part prices against the sheet's labour
+     lines (2 designs).
+  2. Fabric actually used per piece, from fabric sent on jobs, against
+     the sheet's metres per piece (2 designs).
+  3. What Cash Challan customers really paid against the master price
+     and the cost (5 designs).
+  4. Material bought for the design (lace, tassels), same unit only
+     (0 so far).
+  5. Rejected pieces from QC and job work, as a cost per piece.
+  6. Stitch rate × stitches once you confirm the rate is per 1,000.
+  Pick the numbers to build.
 - **Purchase orders: last price suggestion (9 Dec). Say if any of this
   should change.**
   On the order form, a line shows the last price with a "Use" button:
