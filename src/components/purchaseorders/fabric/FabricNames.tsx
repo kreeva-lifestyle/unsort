@@ -7,7 +7,7 @@ import { TileLabel, TileHint, tileCard } from '../../ui/StatTile';
 import { cleanName, type Join } from './fabricMerge';
 import { meters } from './fabricFormat';
 
-const REASON: Record<Join['reason'], string> = { spelling: 'spelling', colour: 'colour word', 'extra word': 'extra word' };
+const REASON: Record<Join['reason'], string> = { spelling: 'spelling', colour: 'colour word', 'extra word': 'extra word', 'same fabric': 'same fabric' };
 const line: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: `1px solid ${T.bd}` };
 /** One name: what it is, what it went into and why on two lines; the button on the right. */
 const Row = ({ name, into, note, action }: { name: string; into?: string; note: string; action: React.ReactNode }) => (

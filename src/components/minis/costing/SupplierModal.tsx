@@ -11,6 +11,8 @@ import { CostingSupplier, blankSupplier, num, cheaperAlt, money } from './costin
 import SuggestInput from '../../ui/SuggestInput';
 import { useModalLock } from '../../../hooks/useModalLock';
 import { useBackClose } from '../../../hooks/useBackClose';
+import { useContactSuppliers, key } from './useContactSuppliers';
+import { sameSupplier } from '../../purchaseorders/costingSuggest';
 
 export default function SupplierModal({ subName, suppliers, known, onDone, onClose }: {
   subName: string;
@@ -22,6 +24,8 @@ export default function SupplierModal({ subName, suppliers, known, onDone, onClo
   const [rows, setRows] = useState<CostingSupplier[]>(() =>
     suppliers.length ? suppliers.map(s => ({ ...s })) : [blankSupplier()]);
   const [error, setError] = useState('');
+  // Names come from Contacts (and the in-house list), spelled as there — never a new spelling typed here.
+  const contacts = useContactSuppliers();
 
   useModalLock();
   // Device Back = Cancel: the working copy is discarded, the line sheet stays.
@@ -51,7 +55,12 @@ export default function SupplierModal({ subName, suppliers, known, onDone, onClo
     const sel = kept.find(r => r.selected) ?? kept[0];
     if (!sel.name.trim()) { setError('The selected supplier needs a name'); return; }
     if (!(num(sel.rate) > 0)) { setError('The selected supplier needs a rate above 0'); return; }
-    onDone(kept.map(r => ({ ...r, selected: r === sel })));
+    // An old spelling ("sample trims") becomes the Contacts name ("Sample") when it is plainly that supplier.
+    const byKey = new Map((contacts ?? []).map(n => [key(n), n]));
+    for (const r of kept) if (r.name.trim() && !byKey.has(key(r.name))) { const hit = contacts?.find(n => sameSupplier(n, r.name)); if (hit) byKey.set(key(r.name), hit); }
+    const unknown = contacts ? kept.filter(r => r.name.trim() && !byKey.has(key(r.name))).map(r => r.name.trim()) : [];
+    if (unknown.length) { setError(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not in Contacts — pick a supplier from the list, or add them in Contacts first`); return; }
+    onDone(kept.map(r => ({ ...r, name: byKey.get(key(r.name)) ?? r.name, selected: r === sel })));
   };
 
   return createPortal(
@@ -78,7 +87,7 @@ export default function SupplierModal({ subName, suppliers, known, onDone, onClo
                 <input type="radio" name="sel-supplier" checked={!!r.selected} onChange={() => select(i)}
                   aria-label="Use this supplier's rate" style={{ width: 18, height: 18, flexShrink: 0 }} />
                 <SuggestInput value={r.name} onChange={v => patch(i, { name: v })} onPick={v => pickName(i, v)}
-                  options={known.map(k => k.name)} placeholder="Supplier" style={{ ...S.fInput, flex: 1, minWidth: 0 }} />
+                  options={contacts ?? known.map(k => k.name)} placeholder="Supplier from Contacts" style={{ ...S.fInput, flex: 1, minWidth: 0 }} />
                 <span onClick={() => remove(i)} aria-label="Remove supplier"
                   style={{ cursor: 'pointer', color: T.re, fontSize: 16, lineHeight: 1, padding: '10px 8px' }}>&#215;</span>
               </div>

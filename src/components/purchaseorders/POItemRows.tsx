@@ -27,6 +27,7 @@ import { lineFrom, unfill, fillStands, type FillMark } from './poSkuFill';
 import { LastRateOffer } from './POLastRate';
 import { useVendorLastRates, lastRateFor, useSkuLastRates, lastRateForItem } from './poLastRate';
 import SkuStockPanel from '../jobwork/SkuStockPanel';
+import POCostingFill from './POCostingFill';
 import type { PurchaseOrderType } from '../../types/database';
 
 /** `id` / `received` / `ordered`: an existing line on a revision — it keeps its id, and a cut stops at what arrived on it.
@@ -163,6 +164,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
         })}
       </div>
       <button onClick={() => onAdd()} style={{ ...S.btnGhost, ...S.btnSm, marginTop: 8, borderStyle: 'dashed', minHeight: 36 }}>+ Add item</button>
+      {!amend && designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>{designs.map(k => <POCostingFill key={k} sku={k} items={items} vendor={vendor} poType={poType} pieces={lumpSum ? '' : forPieces} designs={designs.length} onFill={onChange} onAdd={onAdd} />)}</div>}
       {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>{designs.map((k, i) => <SkuStockPanel key={i} sku={k} />)}</div>}
     </>
   );

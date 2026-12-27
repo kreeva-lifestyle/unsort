@@ -1,0 +1,78 @@
+// What the design's costing sheet says this vendor supplies (owner, 27 Dec
+// 2026: "we know its supplier in product costing; while raising a PO with the
+// SKU, supplier and pieces, auto suggest its fabric, meter, fabric code and
+// everything"). For one design: every costing line labelled like the order
+// (Fabric on a fabric order, Material on a material order; a line with no
+// label counts as fabric when it is by the metre/yard, Jobwork never) where
+// this vendor is one of the line's suppliers — with that supplier's own
+// material code and rate. The same thing for two parts is one line for both
+// (as Raise POs does). One read per design, kept for the session.
+import { supabase } from '../../lib/supabase';
+import { num, type CostingComponent } from '../minis/costing/costingModel';
+import { cleanComponent } from './POComponentField';
+import { skuKey } from './poSkuHistory';
+import type { PurchaseOrderType } from '../../types/database';
+
+export interface CostingOffer { key: string; name: string; code: string; unit: string; rate: number; perPc: number; component: string; kind: 'fabric' | 'material' }
+export interface CostingSheetLines { sku: string; components: CostingComponent[] }
+
+const who = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const words = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+/** One supplier spelled two ways: the same letters, or the same first word with each later word of the shorter name
+ *  starting the longer one's ("sample trims" = "Sample", "demo exp." = "Demo Exports"; never "Alpha Tex" = "Alpha Silks"). */
+export function sameSupplier(a: string, b: string): boolean {
+  if (who(a) && who(a) === who(b)) return true;
+  const [x, y] = [words(a), words(b)].sort((p, q) => p.length - q.length);
+  if (!x.length || x[0] !== y[0] || x[0].length < 4) return false;
+  return x.every((w, i) => y[i].startsWith(w));
+}
+const METRE = new Set(['METER', 'METRE', 'MTR', 'YARD']);
+/** Costing units in the PO form's words: "Pcs" is a Piece there. */
+const poUnit = (u: string) => (/^pcs?$/i.test(u.trim()) ? 'Piece' : u.trim());
+
+const cache = new Map<string, Promise<CostingSheetLines | null>>();
+/** The design's costing sheet, or null when it has none (or the read failed — the form works without it). */
+export function costingFor(sku: string): Promise<CostingSheetLines | null> {
+  const k = skuKey(sku);
+  if (!cache.has(k)) {
+    cache.set(k, (async () => {
+      const { data, error } = await supabase.from('costing_products').select('sku, components').ilike('sku', sku.trim()).limit(5);
+      if (error) { cache.delete(k); return null; }
+      const row = (data ?? []).find(r => skuKey(r.sku) === k);
+      return row ? { sku: row.sku, components: (row.components ?? []) as CostingComponent[] } : null;
+    })());
+  }
+  return cache.get(k)!;
+}
+
+/** The sheet's suppliers that sell something of this kind — for "the costing buys this from …". */
+export function costingSuppliers(sheet: CostingSheetLines, poType: PurchaseOrderType | ''): string[] {
+  const names = new Map<string, string>();
+  for (const c of sheet.components) for (const s of c.subs) {
+    if (!fits(s.kind, s.unit, poType)) continue;
+    for (const x of s.suppliers) if (x.name.trim()) names.set(who(x.name), x.name.trim());
+  }
+  return [...names.values()];
+}
+
+function fits(kind: string | undefined, unit: string, poType: PurchaseOrderType | ''): kind is 'fabric' | 'material' | undefined {
+  const k = kind ?? (METRE.has(unit.trim().toUpperCase()) ? 'fabric' : 'material');
+  return k !== 'jobwork' && (!poType || k === poType);
+}
+
+export function costingOffers(sheet: CostingSheetLines, vendorName: string, poType: PurchaseOrderType | ''): CostingOffer[] {
+  if (!who(vendorName)) return [];
+  const groups = new Map<string, CostingOffer>();
+  for (const c of sheet.components) for (const s of c.subs) {
+    if (!s.name.trim() || !fits(s.kind, s.unit, poType)) continue;
+    const sup = s.suppliers.find(x => sameSupplier(x.name, vendorName));
+    if (!sup) continue;
+    const kind = s.kind === 'fabric' || s.kind === 'material' ? s.kind : METRE.has(s.unit.trim().toUpperCase()) ? 'fabric' : 'material';
+    const o = { name: s.name.trim(), code: sup.materialCode.trim(), unit: poUnit(s.unit), rate: num(sup.rate) };
+    const key = JSON.stringify([o.name.toUpperCase(), o.code.toUpperCase(), o.unit, o.rate]);
+    const had = groups.get(key);
+    if (had) { had.perPc = Math.round((had.perPc + num(s.qty)) * 1000) / 1000; had.component = cleanComponent(`${had.component}, ${c.name}`); }
+    else groups.set(key, { key, ...o, perPc: num(s.qty), component: cleanComponent(c.name), kind });
+  }
+  return [...groups.values()];
+}

@@ -10,12 +10,15 @@
 //      letter or two apart (KANJEEVARAM ~ KANJIVARAM, FENDI ~ FENDY);
 //   3. a colour word in front or behind ("Black Micro" is Micro in black)
 //      when the rest is a fabric of its own;
-//   4. a generic word at the end ("Butterfly net" ~ "Butterfly").
+//   4. a generic word at the end ("Butterfly net" ~ "Butterfly");
+//   5. names the owner says are one cloth: Lining, Inner and Micro (fabricSynonyms).
 // A name of digits only ("132") is a shade code typed in the name box: it is
 // listed, never joined. Every join is shown on the screen with its reason,
 // and a name marked "keep separate" (fabric_name_merges.keep) never joins.
 
-export type JoinReason = 'spelling' | 'colour' | 'extra word';
+import { SYNONYMS } from '../fabricSynonyms';
+
+export type JoinReason = 'spelling' | 'colour' | 'extra word' | 'same fabric';
 export interface Join { family: string; variant: string; reason: JoinReason; meters: number }
 export interface Merge {
   /** The family key of a name as typed ('' for a blank name). */
@@ -91,6 +94,8 @@ export function buildMerge(names: { raw: string | null | undefined; meters: numb
     const [lng, sht] = wa.length > wb.length ? [wa, wb] : [wb, wa];
     if (lng.length === sht.length + 1 && GENERIC_TAIL.has(lng[lng.length - 1]) && !GENERIC_TAIL.has(sht[0]) && sht.join('').length >= 4 && namesAlike(lng.slice(0, -1), sht)) join(a, b, 'extra word');
   }
+  // Rule 5: names that are one cloth (fabricSynonyms: Lining, Inner and Micro).
+  for (const g of SYNONYMS) { const here = live.filter(n => g.includes(n)); for (const n of here.slice(1)) join(here[0], n, 'same fabric'); }
   // Rule 3: a colour word around a name that is a fabric of its own.
   for (const n of live) {
     const rest = withoutColour(words.get(n)!);

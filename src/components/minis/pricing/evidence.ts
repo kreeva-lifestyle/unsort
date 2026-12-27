@@ -13,6 +13,7 @@ import { sheetEvidence, peerMissing } from './evidenceSheet';
 import { unitOf } from '../../purchaseorders/poStats';
 import type { JobLine } from './jobLines';
 import { jobEvidence } from './evidenceJobs';
+import { fabricKey } from '../../purchaseorders/fabricSynonyms';
 import type { SubKind } from '../costing/costingModel';
 
 export type EvidenceKind = 'po_fabric_for_sku' | 'po_rate_vs_sheet' | 'jw_rate_vs_sheet' | 'po_rate_history' | 'unit_mismatch' | 'po_vendor' | 'stale_rates' | 'missing_po_rates' | 'consumption' | 'placeholder_rates' | 'peer_structure';
@@ -24,10 +25,10 @@ export interface EvidenceInput { product: PricedProduct; projection: Projection;
 /** `missing` says which data would unlock more — shown instead of filler. */
 export interface EvidenceResult { items: Evidence[]; missing: string[] }
 
-export interface SheetLine { ci: number; si: number; comp: string; name: string; nameN: string; qty: number; unit: string; rate: number; supplier: string; supplierN: string; fabric: boolean; kind: SubKind | null; cost: number }
+export interface SheetLine { ci: number; si: number; comp: string; name: string; nameN: string; qty: number; unit: string; rate: number; supplier: string; supplierN: string; fabric: boolean; kind: SubKind | null; cost: number; /** The fabric it counts as: Lining, Inner and Micro are one (fabricSynonyms). */ key: string }
 export const sheetLines = (p: PricedProduct): SheetLine[] => p.components.flatMap((c, ci) => c.subs.map((s, si) => {
   const sel = selectedSupplier(s); const rate = num(sel?.rate); const qty = num(s.qty);
-  return { ci, si, comp: c.name.trim(), name: s.name.trim(), nameN: norm(s.name), qty, unit: (s.unit || '').trim() || 'unit', rate, supplier: (sel?.name || '').trim() || '(no supplier)', supplierN: norm(sel?.name), fabric: isFabricSub(s), kind: s.kind ?? null, cost: r2(qty * rate) };
+  return { ci, si, comp: c.name.trim(), name: s.name.trim(), nameN: norm(s.name), qty, unit: (s.unit || '').trim() || 'unit', rate, supplier: (sel?.name || '').trim() || '(no supplier)', supplierN: norm(sel?.name), fabric: isFabricSub(s), kind: s.kind ?? null, key: fabricKey(s.name), cost: r2(qty * rate) };
 }));
 
 export const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -56,6 +57,9 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
   const priced = lines.filter(l => l.rate > 0);
   // A material order's price is its own design's (owner, 27 Dec 2026: "the price should be checked for last PO and item
   // for that particular SKU"): another SKU's lace or tassels never stands in. Fabric may still come from any SKU.
+  // The same item: the name and code as typed, or the same fabric by name whatever its code (a sheet line has no code;
+  // "Lining" on the sheet is "micro · 208" on a PO — owner, 27 Dec 2026).
+  const sameItem = (x: PoLine, l: SheetLine) => norm(x.item) === l.nameN || (!!l.key && fabricKey(x.name) === l.key);
   const forThis = (x: PoLine) => x.type !== 'material' || (!!skuN && norm(x.sku) === skuN);
   // A labelled line is only compared with orders of its own kind: Fabric with fabric orders, Material with material
   // orders (owner, 27 Dec 2026). Jobwork lines are compared with job work orders below. An unlabelled line: any order.
@@ -63,7 +67,7 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
 
   // What was actually bought for this SKU, against what the sheet costs.
   if (forSku.length) {
-    const unmatched = lines.filter(l => l.fabric && !forSku.some(x => norm(x.item) === l.nameN));
+    const unmatched = lines.filter(l => l.fabric && !forSku.some(x => sameItem(x, l)));
     const bought = forSku.slice(0, 6).map(l => `${l.item} — ${l.qty} ${l.unit || ''} from ${l.vendor}, PO #${l.po} (${fmtDate(l.date)})`).join('; ');
     const tail = unmatched.length
       ? ` The sheet costs ${unmatched.map(l => `${l.name} from ${l.supplier} at ${money(l.rate)}/${l.unit}`).join(', ')} — none of these fabrics appear on the SKU's purchase orders, so the sheet may not reflect what was bought.`
@@ -75,7 +79,7 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
   // otherwise — a material item only from this SKU).
   for (const l of priced) {
     if (!l.nameN) continue;
-    const named = poLines.filter(x => x.rate !== null && norm(x.item) === l.nameN && forThis(x) && kindOk(x, l));
+    const named = poLines.filter(x => x.rate !== null && sameItem(x, l) && forThis(x) && kindOk(x, l));
     const rated = named.filter(x => sameUnit(x.unit, l.unit));
     if (!rated.length) {
       // Bought, but priced in another unit: say so instead of comparing ₹ per piece with ₹ per meter.
@@ -116,7 +120,7 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
 
   // Sheet older than the newest related purchase.
   // Another design's material purchase says nothing about this sheet's rates (material prices are per SKU).
-  const related = poLines.filter(x => forThis(x) && (norm(x.sku) === skuN || priced.some(l => (l.nameN && norm(x.item) === l.nameN) || (l.supplierN && norm(x.vendor) === l.supplierN))));
+  const related = poLines.filter(x => forThis(x) && (norm(x.sku) === skuN || priced.some(l => (l.nameN && sameItem(x, l)) || (l.supplierN && norm(x.vendor) === l.supplierN))));
   if (p.updated_at && related[0]?.date && related[0].date > p.updated_at.slice(0, 10)) {
     raw.push({ kind: 'stale_rates', title: `Sheet last saved ${fmtDate(p.updated_at.slice(0, 10))}, newer purchase on ${fmtDate(related[0].date)}`, detail: `PO #${related[0].po} (${related[0].vendor}: ${related[0].item}) is newer than this sheet. Re-check the rates before trusting the margin.`, impactPerPc: null, pos: [related[0].po], action: { type: 'open_po', po: related[0].po, label: `Open PO #${related[0].po}` } });
   }
