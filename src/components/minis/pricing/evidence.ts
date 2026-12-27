@@ -11,20 +11,23 @@ import type { PoLine } from './poLines';
 import { norm } from './normName';
 import { sheetEvidence, peerMissing } from './evidenceSheet';
 import { unitOf } from '../../purchaseorders/poStats';
+import type { JobLine } from './jobLines';
+import { jobEvidence } from './evidenceJobs';
+import type { SubKind } from '../costing/costingModel';
 
-export type EvidenceKind = 'po_fabric_for_sku' | 'po_rate_vs_sheet' | 'po_rate_history' | 'unit_mismatch' | 'po_vendor' | 'stale_rates' | 'missing_po_rates' | 'consumption' | 'placeholder_rates' | 'peer_structure';
+export type EvidenceKind = 'po_fabric_for_sku' | 'po_rate_vs_sheet' | 'jw_rate_vs_sheet' | 'po_rate_history' | 'unit_mismatch' | 'po_vendor' | 'stale_rates' | 'missing_po_rates' | 'consumption' | 'placeholder_rates' | 'peer_structure';
 export type EvidenceAction =
   | { type: 'use_rate'; ci: number; si: number; rate: number; label: string }
   | { type: 'open_po'; po: number; label: string };
 export interface Evidence { id: string; kind: EvidenceKind; title: string; detail: string; impactPerPc: number | null; pos: number[]; action?: EvidenceAction }
-export interface EvidenceInput { product: PricedProduct; projection: Projection; peers: PricedProduct[]; config: PricingConfig; poLines: PoLine[]; now?: Date }
+export interface EvidenceInput { product: PricedProduct; projection: Projection; peers: PricedProduct[]; config: PricingConfig; poLines: PoLine[]; jobLines?: JobLine[]; now?: Date }
 /** `missing` says which data would unlock more — shown instead of filler. */
 export interface EvidenceResult { items: Evidence[]; missing: string[] }
 
-export interface SheetLine { ci: number; si: number; comp: string; name: string; nameN: string; qty: number; unit: string; rate: number; supplier: string; supplierN: string; fabric: boolean; cost: number }
+export interface SheetLine { ci: number; si: number; comp: string; name: string; nameN: string; qty: number; unit: string; rate: number; supplier: string; supplierN: string; fabric: boolean; kind: SubKind | null; cost: number }
 export const sheetLines = (p: PricedProduct): SheetLine[] => p.components.flatMap((c, ci) => c.subs.map((s, si) => {
   const sel = selectedSupplier(s); const rate = num(sel?.rate); const qty = num(s.qty);
-  return { ci, si, comp: c.name.trim(), name: s.name.trim(), nameN: norm(s.name), qty, unit: (s.unit || '').trim() || 'unit', rate, supplier: (sel?.name || '').trim() || '(no supplier)', supplierN: norm(sel?.name), fabric: isFabricSub(s), cost: r2(qty * rate) };
+  return { ci, si, comp: c.name.trim(), name: s.name.trim(), nameN: norm(s.name), qty, unit: (s.unit || '').trim() || 'unit', rate, supplier: (sel?.name || '').trim() || '(no supplier)', supplierN: norm(sel?.name), fabric: isFabricSub(s), kind: s.kind ?? null, cost: r2(qty * rate) };
 }));
 
 export const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -54,6 +57,9 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
   // A material order's price is its own design's (owner, 27 Dec 2026: "the price should be checked for last PO and item
   // for that particular SKU"): another SKU's lace or tassels never stands in. Fabric may still come from any SKU.
   const forThis = (x: PoLine) => x.type !== 'material' || (!!skuN && norm(x.sku) === skuN);
+  // A labelled line is only compared with orders of its own kind: Fabric with fabric orders, Material with material
+  // orders (owner, 27 Dec 2026). Jobwork lines are compared with job work orders below. An unlabelled line: any order.
+  const kindOk = (x: PoLine, l: SheetLine) => !l.kind || (l.kind === 'fabric' ? x.type === 'fabric' : l.kind === 'material' ? x.type === 'material' : false);
 
   // What was actually bought for this SKU, against what the sheet costs.
   if (forSku.length) {
@@ -69,7 +75,7 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
   // otherwise — a material item only from this SKU).
   for (const l of priced) {
     if (!l.nameN) continue;
-    const named = poLines.filter(x => x.rate !== null && norm(x.item) === l.nameN && forThis(x));
+    const named = poLines.filter(x => x.rate !== null && norm(x.item) === l.nameN && forThis(x) && kindOk(x, l));
     const rated = named.filter(x => sameUnit(x.unit, l.unit));
     if (!rated.length) {
       // Bought, but priced in another unit: say so instead of comparing ₹ per piece with ₹ per meter.
@@ -121,6 +127,7 @@ export function buildEvidence(inp: EvidenceInput): EvidenceResult {
     raw.push({ kind: 'consumption', title: `${m} m bought ≈ ${Math.floor(m / pr.breakdown.fabricMeters)} pieces`, detail: `The sheet uses ${pr.breakdown.fabricMeters} m per piece; the ${m} m ordered for ${p.sku} covers about ${Math.floor(m / pr.breakdown.fabricMeters)} pieces before wastage.`, impactPerPc: null, pos: uniq(forSku.map(x => x.po)) });
   }
 
+  raw.push(...jobEvidence(lines, inp.jobLines ?? [], skuN));
   raw.push(...sheetEvidence(inp, lines));
   const pm = peerMissing(p, inp.peers); if (pm) missing.push(pm);
 

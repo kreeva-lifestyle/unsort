@@ -29,7 +29,7 @@ export function sheetEvidence(inp: EvidenceInput, lines: SheetLine[]): Item[] {
   const group = sameCat.length >= 2 ? sameCat : others;
   const label = sameCat.length >= 2 ? `${cat} sheets` : 'all costing sheets';
   if (group.length >= 2) {
-    const shares = (b: ReturnType<typeof costBreakdown>) => b.costPerPc > 0 ? { Fabric: b.fabric / b.costPerPc * 100, Material: b.material / b.costPerPc * 100, Maintenance: b.maintenance / b.costPerPc * 100 } : null;
+    const shares = (b: ReturnType<typeof costBreakdown>) => b.costPerPc > 0 ? { Fabric: b.fabric / b.costPerPc * 100, Material: b.material / b.costPerPc * 100, Jobwork: b.jobwork / b.costPerPc * 100, Maintenance: b.maintenance / b.costPerPc * 100 } : null;
     // Break every peer down once; shares and the cost median read the same list.
     const peerBd = group.map(x => costBreakdown(x));
     const peerShares = peerBd.map(shares).filter((s): s is NonNullable<typeof s> => !!s);
