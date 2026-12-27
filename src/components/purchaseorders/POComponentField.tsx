@@ -49,7 +49,7 @@ export default function POComponentField({ sku, value, onChange, missing }: {
       )}
       {box && <input value={value} onChange={e => onChange(e.target.value)} onFocus={() => setTyping(true)} aria-label="Fabric is for" autoCapitalize="characters"
         placeholder={options.length > 0 ? 'or type — e.g. LEHENGA, BLOUSE for two parts' : 'e.g. DUPATTA, TOP, LEHENGA'} style={{ ...S.fInput, width: '100%', minWidth: 0 }} />}
-      {note && <div style={{ fontSize: 10, color: T.tx3, marginTop: 4 }}>{note}</div>}
+      {note && <div style={{ fontSize: 11, color: T.tx2, marginTop: 4 }}>{note}</div>}
     </div>
   );
 }
