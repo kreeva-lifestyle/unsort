@@ -1,6 +1,8 @@
 // The head of the PO form, as two cards (owner, 27 Dec 2026, phone design):
 // the vendor, then the order — type (Fabric / Material as two buttons), PO
-// date, expected date, payment terms and "for how many pcs" (with Lump sum).
+// date, expected date and "for how many pcs" or Lump sum: one or the other,
+// never both (owner, 27 Dec 2026). Payment terms are no longer asked (owner,
+// 27 Dec 2026: "not needed as of now").
 // On a revision the vendor, type and PO date are shown but locked — they stay
 // as raised. A save refused for the vendor (not in Contacts, or no phone) says
 // so right at the vendor box and opens "Add new vendor" there. Split out of
@@ -21,7 +23,7 @@ type Vendor = { id: string | null; name: string; phone: string };
 const tick = <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>;
 export const lockIcon = <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="Locked" role="img"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
 
-export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, addSignal, poType, onType, poDate, onPoDate, expectedDate, onExpected, paymentTerms, onTerms, forPieces, onPieces, lumpSum, onLumpSum, typeMissing, piecesProblem, designs, addToast }: {
+export default function POFormHeader({ amend, editing, vendor, onPickVendor, vendorError, vendorTry, addSignal, poType, onType, poDate, onPoDate, expectedDate, onExpected, forPieces, onPieces, lumpSum, onLumpSum, typeMissing, piecesProblem, designs, addToast }: {
   amend: boolean; editing: boolean;
   vendor: Vendor; onPickVendor: (v: Vendor) => void;
   /** Why the last save was refused for the vendor ('' when it was not); how often that happened (the box scrolls into view);
@@ -30,7 +32,6 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
   poType: PurchaseOrderType | ''; onType: (t: PurchaseOrderType | '') => void;
   poDate: string; onPoDate: (v: string) => void;
   expectedDate: string; onExpected: (v: string) => void;
-  paymentTerms: string; onTerms: (v: string) => void;
   forPieces: string; onPieces: (v: string) => void;
   lumpSum: boolean; onLumpSum: (v: boolean) => void;
   /** Save was tried without a type: the two buttons show red. */
@@ -79,23 +80,19 @@ export default function POFormHeader({ amend, editing, vendor, onPickVendor, ven
             <DateInput id={`${id}-exp`} value={expectedDate} onChange={e => onExpected(e.target.value)} style={{ width: '100%' }} />
           </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <label htmlFor={`${id}-terms`} style={lbl}>Payment terms</label>
-            <input id={`${id}-terms`} value={paymentTerms} onChange={e => onTerms(e.target.value)} placeholder="e.g. 30 days" style={S.fInput} />
-          </div>
+        <div>
           <div style={{ minWidth: 0 }}>
             <label htmlFor={`${id}-pcs`} style={piecesProblem ? lblBad : lbl}>For how many pcs?{lumpSum ? '' : ' *'}</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <input id={`${id}-pcs`} value={forPieces} onChange={e => onPieces(e.target.value.replace(/\D/g, ''))} onKeyDown={e => numericKeyDown(e)} inputMode="numeric" placeholder={lumpSum ? 'optional' : 'e.g. 120'} aria-label="For how many pieces" required={!lumpSum} aria-invalid={piecesProblem ? true : undefined}
-                style={{ ...S.fInput, flex: 1, minWidth: 0, maxWidth: 170, fontFamily: T.mono, ...(piecesProblem ? bad : {}) }} />
-              {/* The switch makes the count optional: a lump-sum order is priced as a whole. */}
+              <input id={`${id}-pcs`} value={forPieces} onChange={e => onPieces(e.target.value.replace(/\D/g, ''))} onKeyDown={e => numericKeyDown(e)} inputMode="numeric" placeholder={lumpSum ? 'Lump sum' : 'e.g. 120'} aria-label="For how many pieces" required={!lumpSum} disabled={lumpSum} aria-invalid={piecesProblem ? true : undefined}
+                style={{ ...S.fInput, flex: 1, minWidth: 0, maxWidth: 170, fontFamily: T.mono, ...(lumpSum ? { opacity: 0.5 } : {}), ...(piecesProblem ? bad : {}) }} />
+              {/* One or the other: a lump-sum order is priced as a whole and has no piece count (switching it on clears the count). */}
               <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: lumpSum ? T.tx : T.tx2, flexShrink: 0 }}>
                 <input type="checkbox" role="switch" className="po-switch" checked={lumpSum} onChange={e => onLumpSum(e.target.checked)} />Lump sum
               </label>
             </div>
             {piecesProblem && <p style={badText}>{piecesProblem}</p>}
-            <p style={{ ...meta, fontSize: 11, margin: '6px 0 0' }}>{[lumpSum && 'lump sum — priced as a whole', designs > 1 && (designs === 2 ? 'for both designs together' : `for all ${designs} designs together`), 'not shown on the shared or printed PO'].filter(Boolean).join('; ')}</p>
+            <p style={{ ...meta, fontSize: 11, margin: '6px 0 0' }}>{[lumpSum && 'lump sum — priced as a whole, no piece count', designs > 1 && (designs === 2 ? 'for both designs together' : `for all ${designs} designs together`), 'not shown on the shared or printed PO'].filter(Boolean).join('; ')}</p>
           </div>
         </div>
       </section>

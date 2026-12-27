@@ -129,7 +129,7 @@ export default function ApplyCreditModal({ challan: c, onClose, onDone, addToast
               )}
             </div>
           )}
-          {err && <div style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 12 }}>{err}</div>}
+          {err && <div role="alert" style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 12 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button onClick={onClose} disabled={saving} style={S.btnGhost}>Cancel</button>
             <button onClick={submit} disabled={!picked || saving}

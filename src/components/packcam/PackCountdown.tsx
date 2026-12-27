@@ -70,7 +70,7 @@ export default function PackCountdown({ awb, at, seconds, scanId, canExtend }: {
         <div style={{ height: '100%', width: `${(left / total) * 100}%`, background: c, transition: 'width 1s linear' }} />
       </div>
       {extra > 0 && left > 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 6 }}>{extra} s added to this parcel's video</div>}
-      {err && <div style={{ fontSize: 11, color: T.re, marginTop: 6 }}>{err}</div>}
+      {err && <div role="alert" style={{ fontSize: 11, color: T.re, marginTop: 6 }}>{err}</div>}
       {left === 0 && <div style={{ fontSize: 11, color: T.re, fontWeight: 600, marginTop: 6 }}>Time is up — this parcel's video has stopped. Scan the next parcel before you pack it.</div>}
     </div>
   );

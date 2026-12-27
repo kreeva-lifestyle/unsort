@@ -85,7 +85,7 @@ export default function PaymentModal({ job, onClose, onSaved, addToast }: {
             <div><label style={S.fLabel}>Reference</label><input value={reference} onChange={e => setReference(e.target.value)} placeholder="UTR / cheque no." style={{ ...S.fInput, width: '100%' }} /></div>
             <div><label style={S.fLabel}>Note</label><input value={note} onChange={e => setNote(e.target.value)} placeholder="optional" style={{ ...S.fInput, width: '100%' }} /></div>
           </div>
-          {error && <div style={S.errorBox}>{error}</div>}
+          {error && <div role="alert" style={S.errorBox}>{error}</div>}
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
             <button type="button" onClick={submit} style={{ ...S.btnPrimary, flex: 1, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Saving…' : 'Save payment'}</button>

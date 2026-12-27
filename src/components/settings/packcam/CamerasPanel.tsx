@@ -74,7 +74,7 @@ function CameraCard({ cam, hasPassword, live, onSaved, addToast, test }: { cam: 
         </div>
       </div>
       {test?.answer && <div role="status" style={{ marginTop: 10, background: test.answer.ok ? T.gr22 : 'rgba(239,68,68,.08)', border: `1px solid ${test.answer.ok ? T.gr : 'rgba(239,68,68,.2)'}`, borderRadius: 6, padding: '8px 10px', fontSize: 12, color: test.answer.ok ? T.gr : T.re, lineHeight: 1.5 }}>{test.answer.ok ? '✓ ' : ''}{test.answer.message}</div>}
-      {err && <div style={{ marginTop: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
+      {err && <div role="alert" style={{ marginTop: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
         {test && cam.ip && cam.is_active && <button type="button" onClick={() => { if (unsaved) { setErr('Save the camera first, then test it'); return; } test.onTest(); }} style={{ ...S.btnGhost, minHeight: 44, pointerEvents: test.testing ? 'none' : 'auto', opacity: test.testing ? 0.5 : 1 }}>{test.testing ? 'Testing…' : 'Test connection'}</button>}
         <button type="submit" style={{ ...S.btnPrimary, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Saving…' : 'Save camera'}</button>

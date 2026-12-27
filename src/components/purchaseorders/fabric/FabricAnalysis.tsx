@@ -82,7 +82,7 @@ export default function FabricAnalysis({ onBack, canEdit, addToast }: { onBack: 
         ))}
       </div>
       {error && (
-        <div style={{ ...S.errorBox, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, fontSize: 12 }}>
+        <div role="alert" style={{ ...S.errorBox, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, fontSize: 12 }}>
           <span style={{ flex: 1 }}>{error}</span><button type="button" className="touch44" onClick={load} style={{ ...S.btnDanger, ...S.btnSm }}>Retry</button>
         </div>
       )}

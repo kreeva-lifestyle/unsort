@@ -53,7 +53,7 @@ export default function CostingAiCard({ addToast }: { addToast: (m: string, t?: 
       <div style={{ fontSize: 11, color: T.tx3, lineHeight: 1.5, marginBottom: 10 }}>
         Product Costing labels each line Fabric, Material or Jobwork from your own choices, your orders and the line's words. Only a name none of those recognise is sent to this model.
       </div>
-      {err && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>
+      {err && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>
         {err} <button type="button" onClick={load} style={{ ...S.btnGhost, ...S.btnSm, marginLeft: 6 }}>Retry</button></div>}
       {!saved && !err && <div style={{ fontSize: 11, color: T.tx3 }}>Loading…</div>}
       {saved && <>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useButtonHaptics } from '../../hooks/useButtonHaptics';
+import { useHaptics } from '../../hooks/useHaptics';
 import { toggleViewportDebug } from '../ui/ViewportDebug';
 import { T } from '../../lib/theme';
 import { useCrumbs } from '../../hooks/useBreadcrumb';
@@ -21,8 +21,8 @@ export default function Header({ title, onNotifClick, notifications, markAsRead,
   onToggleSidebar?: () => void;
 }) {
   const taps = useRef<number[]>([]);
-  // The header is on screen for every DailyWork page: it carries the light tap on every press (owner, 27 Dec 2026).
-  useButtonHaptics();
+  // The header is on screen for every DailyWork page: it carries the feel of every press and error (owner, 27 Dec 2026).
+  useHaptics();
   const [show, setShow] = useState(false);
   const crumbs = useCrumbs();
   const unread = notifications.filter((n: any) => !n.is_read).length;

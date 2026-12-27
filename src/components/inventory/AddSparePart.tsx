@@ -184,7 +184,7 @@ export default function AddSparePart({ products, locations, mfrOptions, onClose,
             <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" style={S.fInput} />
           </div>
         </div>
-        {error && <div style={errBox}>{error}</div>}
+        {error && <div role="alert" style={errBox}>{error}</div>}
         <div style={{ padding: '14px 0 0', borderTop: `1px solid ${T.bd}`, display: 'flex', justifyContent: 'flex-end', gap: 9 }}>
           <button type="button" onClick={onClose} style={{ ...S.btnGhost, cursor: 'pointer' }}>Cancel</button>
           <button type="submit" style={{ ...S.btnPrimary, opacity: saving ? 0.5 : 1, pointerEvents: saving ? 'none' : 'auto' }}>{saving ? 'Saving...' : 'Add'}</button>

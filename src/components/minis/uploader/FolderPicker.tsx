@@ -68,7 +68,7 @@ export default function FolderPicker({ shortcuts, disabled, onPick }: {
 
       <div style={{ maxHeight: 230, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         {folders === null && !error && <div style={{ padding: 18, textAlign: 'center', fontSize: 11, color: T.tx3 }}>Opening…</div>}
-        {error && <div style={{ padding: '10px 12px', fontSize: 11, color: T.re, lineHeight: 1.5 }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: '10px 12px', fontSize: 11, color: T.re, lineHeight: 1.5 }}>{error}</div>}
         {folders?.length === 0 && !error && (
           <div style={{ padding: 18, textAlign: 'center', fontSize: 11, color: T.tx3 }}>No subfolders here — files will land in this folder.</div>
         )}

@@ -49,7 +49,7 @@ export default function CloseJobModal({ job, onClose, onSaved, addToast }: {
             <input value={reason} onChange={e => { setReason(e.target.value); setError(''); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
               autoFocus placeholder={short ? 'e.g. jobworker short of fabric, balance cancelled' : 'optional'} style={{ ...S.fInput, width: '100%' }} />
           </div>
-          {error && <div style={S.errorBox}>{error}</div>}
+          {error && <div role="alert" style={S.errorBox}>{error}</div>}
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
             <button type="button" onClick={submit} style={{ ...S.btnPrimary, flex: 1, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Closing…' : 'Close job'}</button>

@@ -65,8 +65,9 @@ export function poPayload(f: POFormState, subtotal: number, keepIds: boolean): {
   if (f.discountType === 'flat' && num(f.discountValue) > subtotal) return { error: 'Discount cannot exceed the subtotal' };
   if (num(f.taxPercent) > 100) return { error: 'Tax % cannot exceed 100' };
   // Owner's rule: compulsory, digits only (the input already strips anything
-  // else) — unless the order is a lump sum, where it is optional.
-  const pieces = f.lumpSum ? (f.forPieces.trim() ? Number(f.forPieces) : null) : Number(f.forPieces);
+  // else) — unless the order is a lump sum, which has no piece count at all:
+  // one or the other, never both (owner, 27 Dec 2026).
+  const pieces = f.lumpSum ? null : Number(f.forPieces);
   if (!f.lumpSum && !f.forPieces.trim()) return { error: 'For how many pcs is required — or tick Lump sum' };
   if (pieces !== null && (!Number.isInteger(pieces) || pieces <= 0)) return { error: 'For how many pcs must be a whole number greater than 0' };
   const p_po = {

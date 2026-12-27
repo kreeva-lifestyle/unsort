@@ -32,6 +32,7 @@ import { forgetSkuHistory, designCount } from './poSkuHistory';
 import { vendorDefaults } from './poVendorDefaults';
 import type { PurchaseOrder, PurchaseOrderItem, PurchaseOrderType } from '../../types/database';
 import { useModalLock } from '../../hooks/useModalLock';
+import { errorFeel } from '../../lib/haptics';
 
 export type EditingPO = PurchaseOrder & { items?: PurchaseOrderItem[] };
 /** A pre-filled NEW order (e.g. raised from a costing sheet's purchase plan): any header fields plus draft lines. */
@@ -59,7 +60,8 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
   const [poType, setPoType] = useState<PurchaseOrderType | ''>(src?.po_type ?? '');
   const [poDate, setPoDate] = useState(editing?.po_date ?? localToday());
   const [expectedDate, setExpectedDate] = useState(src?.expected_date ?? '');
-  const [paymentTerms, setPaymentTerms] = useState(src?.payment_terms ?? '');
+  // Payment terms are no longer asked (owner, 27 Dec 2026). An order being edited keeps what it has; a new one has none.
+  const paymentTerms = editing?.payment_terms ?? '';
   const [notes, setNotes] = useState(src?.notes ?? '');
   // Internal planning count (owner's ask): how many finished pieces this
   // purchase is for. Shown in the app only — never on the shared/printed PO.
@@ -133,7 +135,7 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
     const p = poPayload({ vendor: v, poType, poDate, expectedDate, paymentTerms, notes, forPieces, lumpSum, costingId, items, ...charges }, subtotal, amend);
     if ('error' in p) {
       if (p.vendor) { setVendorError(p.error); setVendorTry(n => n + 1); if (p.vendor === 'add') setAddSignal(n => n + 1); } else { setError(p.error); setJump(n => n + 1); }
-      setTried(true); setSaving(''); return;
+      setTried(true); setSaving(''); errorFeel(); return; // the error feel on every refused save, even when the message is the same
     }
     setTried(false);
     try {
@@ -175,8 +177,8 @@ export default function POForm({ editing, duplicateFrom, prefill, canApprove, on
         <div ref={bodyRef} className="po-body" style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {amend && <div style={{ fontSize: 13, color: T.tx2, lineHeight: 1.5, padding: 12, borderRadius: 14, background: T.bl30, border: `1px solid ${T.bd2}` }}>The vendor, type and PO date stay as raised. What already arrived stays on record — a quantity can be cut only down to it. Every change is kept in the order’s history.</div>}
           <POFormHeader amend={amend} editing={!!editing} vendor={vendor} onPickVendor={pickVendor} vendorError={vendorError} vendorTry={vendorTry} addSignal={addSignal} poType={poType} onType={changeType} poDate={poDate} onPoDate={setPoDate}
-            expectedDate={expectedDate} onExpected={setExpectedDate} paymentTerms={paymentTerms} onTerms={setPaymentTerms}
-            forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={setLumpSum} typeMissing={!!problems?.type} piecesProblem={problems?.pieces ?? ''} designs={designCount(items)} addToast={addToast} />
+            expectedDate={expectedDate} onExpected={setExpectedDate}
+            forPieces={forPieces} onPieces={setForPieces} lumpSum={lumpSum} onLumpSum={v => { setLumpSum(v); if (v) setForPieces(''); }} typeMissing={!!problems?.type} piecesProblem={problems?.pieces ?? ''} designs={designCount(items)} addToast={addToast} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
             <h3 style={secTitle}>Items *</h3>
             {lines.length > 0 && <span style={badge}>{lines.length}</span>}

@@ -100,7 +100,7 @@ export default function StoragePanel({ settings, onSaved, addToast }: { settings
         <div style={{ ...note, marginTop: 10 }}>A clip runs from the scan to the next scan on the same camera, never longer than the longest-clip limit. Pack Cam never deletes clips — clear old ones from the PC folder, Dropbox or Drive yourself.</div>
       </div>
 
-      {err && <div style={{ marginBottom: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
+      {err && <div role="alert" style={{ marginBottom: 10, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         {dirty && <button type="button" onClick={() => { setF(JSON.parse(synced.current)); setErr(''); }} style={{ ...S.btnGhost, minHeight: 44 }}>Undo changes</button>}
         <button type="submit" style={{ ...S.btnPrimary, minHeight: 44, pointerEvents: saving || !dirty ? 'none' : 'auto', opacity: saving || !dirty ? 0.5 : 1 }}>{saving ? 'Saving…' : 'Save settings'}</button>

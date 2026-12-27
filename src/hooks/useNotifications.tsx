@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef, createContext, useContext } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
+import { errorFeel } from '../lib/haptics';
+import { getDivision } from '../lib/division';
 
 interface NotificationContextValue {
   notifications: any[];
@@ -30,6 +32,8 @@ export const NotificationProvider = ({ children }: { children: React.ReactNode }
     const last = lastToastRef.current;
     if (last && last.message === message && last.type === type && now - last.ts < 200) return;
     lastToastRef.current = { message, type, ts: now };
+    // Something went wrong: the error feel (lib/haptics), never while Playbook shows (DailyWork stays mounted behind it).
+    if (type === 'error' && getDivision() !== 'playbook') errorFeel();
     const id = ++toastIdRef.current;
     setToasts((prev) => [...prev.slice(-4), { id, message, type, leaving: false }]);
     setTimeout(() => setToasts((prev) => prev.map((t) => t.id === id ? { ...t, leaving: true } : t)), 4700);
