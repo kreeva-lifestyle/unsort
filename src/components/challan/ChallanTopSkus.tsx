@@ -49,7 +49,7 @@ export default function ChallanTopSkus({ from, to }: { from: string; to: string 
       </div>
       <div style={{ padding: '4px 12px 8px' }}>
         {error ? (
-          <div style={{ ...S.errorBox, display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+          <div role="alert" style={{ ...S.errorBox, display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
             <span style={{ flex: 1 }}>{error}</span>
             <button type="button" className="touch44" onClick={load} style={{ ...S.btnDanger, ...S.btnSm }}>Retry</button>
           </div>

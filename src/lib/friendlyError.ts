@@ -85,6 +85,8 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   // Contacts (owner, 21 Dec 2026): a used contact keeps everything but its name, phone and Active switch
   // (contact_lock_used), and a PO or job names only someone saved in Contacts (contact_link).
   if ((l.includes(' is used on ') && l.includes('— only its name')) || l.includes('is not in contacts — add the')) return msg;
+  // A lump-sum PO has no piece count (po_pieces_or_lump_sum — owner, 27 Dec 2026): the rule's name, in our words.
+  if (l.includes('po_pieces_or_lump_sum')) return 'A lump-sum order has no piece count — clear "For how many pcs" or switch off Lump sum.';
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

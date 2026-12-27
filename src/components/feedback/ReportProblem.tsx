@@ -79,13 +79,13 @@ function ReportSheet({ snap, onClose, addToast }: { snap: PageSnapshot; onClose:
                   </div>
                 : <input id="rp-pic" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPicture(e.target.files?.[0] || null)} style={{ fontSize: 12, color: T.tx2 }} />}
             </div>
-            {err && <div style={S.errorBox}>{err}</div>}
+            {err && <div role="alert" style={S.errorBox}>{err}</div>}
             <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
               <button type="button" onClick={send} style={{ ...S.btnPrimary, flex: 1, minHeight: 44, pointerEvents: sending ? 'none' : 'auto', opacity: sending ? 0.5 : 1 }}>{sending ? 'Sending…' : 'Send'}</button>
             </div>
           </> : <>
-            {err && <div style={S.errorBox}>{err}</div>}
+            {err && <div role="alert" style={S.errorBox}>{err}</div>}
             {!mine ? <div style={{ padding: 24, textAlign: 'center', color: T.tx3, fontSize: 12 }}>Loading…</div>
               : !mine.length ? <div style={{ padding: 24, textAlign: 'center', color: T.tx3, fontSize: 12 }}>You have not reported anything yet.</div>
               : mine.map(r => (

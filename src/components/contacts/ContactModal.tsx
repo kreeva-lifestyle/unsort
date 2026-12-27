@@ -147,7 +147,7 @@ export default function ContactModal({ contact, canEdit, onClose, onSaved, addTo
             </div>
           )}
           {contact && <div style={{ fontSize: 10, color: T.tx3, lineHeight: 1.5 }}>A new name or phone also shows on this contact's challans, orders, purchase orders and open jobs.</div>}
-          {error && <div ref={errRef} style={{ marginTop: 12, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
+          {error && <div role="alert" ref={errRef} style={{ marginTop: 12, background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
         </div>
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px', borderTop: `1px solid ${T.bd}` }}>
           <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 40 }}>{canEdit ? 'Cancel' : 'Close'}</button>

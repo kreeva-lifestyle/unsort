@@ -38,7 +38,7 @@ export default function ClipPlayer({ clip, onClose }: { clip: Pick<PackcamClip, 
         <div style={{ padding: 16 }}>
           {!play && !err && <div style={{ padding: 40, textAlign: 'center', color: T.tx3, fontSize: 12 }}>Loading video…</div>}
           {play && !href && !err && <div style={{ fontSize: 12, color: T.tx3, textAlign: 'center', padding: 20 }}>The office PC reported an address that cannot be opened. Check Settings → Pack Cam.</div>}
-          {err && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
+          {err && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{err}</div>}
           {play?.source === 'dropbox' && href && (
             <video src={href} controls autoPlay playsInline style={{ width: '100%', maxHeight: '65vh', borderRadius: 8, background: T.bg, display: 'block' }} />
           )}

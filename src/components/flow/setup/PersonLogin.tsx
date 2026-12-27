@@ -84,7 +84,7 @@ export default function PersonLogin({ person, states, sharedWith, onClose, onSav
           </div>
           <span style={note}>They open the app, tap “Floor login” and type this number and PIN. A new PIN signs this number out on every phone. Empty the phone number to take the sign-in away.</span>
           {sharedWith.length > 0 && <span style={note}>This number also signs in as {sharedWith.join(', ')}. The PIN belongs to the number, so it is the same for them.</span>}
-          {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
+          {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
         </div>
         <div style={{ padding: '12px 18px', borderTop: `1px solid ${T.bd}`, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>

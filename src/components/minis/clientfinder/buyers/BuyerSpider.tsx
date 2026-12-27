@@ -131,7 +131,7 @@ export default function BuyerSpider({ addToast }: { addToast: (m: string, t?: st
       </div>
       {going > 1 && <div style={{ fontSize: 11, color: T.tx3, marginBottom: 10 }}>{going} runs going at once (up to {maxActive}). Businesses already on your buyer list are skipped, whatever their web address.</div>}
 
-      {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{error}</div>}
+      {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{error}</div>}
 
       {runs.map(r => (
         <BuyerRunCard key={r.id} run={r} selected={selected === r.id} queriesPerRun={status?.caps.queriesPerRun} onChange={updateRun} onSelect={setSelected} onRemove={removeRun} onUsage={onUsage} addToast={addToast} />

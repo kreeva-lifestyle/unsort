@@ -159,7 +159,7 @@ export default function AttendanceEntryModal({ employees, month, editing, preset
             </div>
           </div>
 
-          {err && <div style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
+          {err && <div role="alert" style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
 
           {/* Clearing a punched day changes that month's pay — confirm in-app,
               same Keep/act pattern the salary pay screen uses for Unmark. */}

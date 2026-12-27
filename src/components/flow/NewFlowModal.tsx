@@ -136,7 +136,7 @@ export default function NewFlowModal({ onClose, onCreated, addToast }: { onClose
             {f.template && cards.stitch_cards.length > 0 && <div style={{ fontSize: 11, color: T.tx3, marginTop: 4 }}>Cards (Floor setup → Work rules): {[names(cards.cut_cards) && `cut ${names(cards.cut_cards)}`, `stitch ${names(cards.stitch_cards)}`, straight.length ? `straight to QC ${straight.join(', ')}` : ''].filter(Boolean).join(' · ')}</div>}
           </div>
           {real && <SkuOrders mode="pick" sku={key} orders={finds?.orders ?? null} error={findErr} picked={picked} onToggle={toggle} />}
-          {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
+          {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button type="button" onClick={onClose} style={S.btnGhost}>Cancel</button>
             <button type="button" onClick={save} style={{ ...S.btnPrimary, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Creating…' : picked.size ? `Create & link ${picked.size}` : 'Create & open'}</button>

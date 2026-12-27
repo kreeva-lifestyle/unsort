@@ -70,7 +70,7 @@ export default function AdjustModal({ emp, kind, month, monthLabel, onClose, onS
             <input value={note} onChange={e => setNote(e.target.value)} placeholder={isPen ? 'e.g. Late 3 days / idle during shift' : 'e.g. Cash on 12th'} style={{ ...S.fInput, width: '100%' }} />
             {isPen && <div style={{ fontSize: 10, color: T.tx3, marginTop: 4 }}>Required — shown on the payslip and pay screen so the employee understands the deduction.</div>}
           </div>
-          {err && <div style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
+          {err && <div role="alert" style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onClose} style={{ ...S.btnGhost, flex: 1 }}>Cancel</button>
             <button onClick={save} disabled={saving} style={{ ...(isPen ? S.btnDanger : S.btnPrimary), flex: 1, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>

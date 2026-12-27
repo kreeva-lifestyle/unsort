@@ -633,11 +633,16 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   shows under each line when you receive one order. "Receive a challan"
   (several orders at once) shows only the last rate with its "Use ₹…"
   button (27 Dec), not the graph. Say if it should.
-- **A light tap on every DailyWork button (27 Dec): not yet felt on a real
-  iPhone.** Android phones buzz briefly through the standard way. An iPhone
-  has no standard way for a web app, so it uses the system switch's tick,
-  which works from iOS 18 and could not be felt in a test here. Tell Claude
-  if a press on an iPhone with iOS 18 or newer gives no tap.
+- **A light tap on every DailyWork button, and three quick pulses on an
+  error (27 Dec): not yet felt on a real iPhone.** Android phones buzz
+  through the standard way. An iPhone has no standard way for a web app, so
+  it uses the system switch's tick (three ticks for an error), which works
+  from iOS 18 and could not be felt in a test here. Tell Claude if a press
+  on an iPhone with iOS 18 or newer gives no tap. The error pulses come with
+  every error message, and with a red error box that appears right after a
+  tap. Two screens are left out because their files are too large to change
+  for this (Cash Book and the Spare Parts list): their red boxes give no
+  error pulses, though their error messages do.
 - **"Couldn't load this page" on an iPhone: fixed again (17 Dec), not yet
   seen working on a real iPhone.** On 16 Dec an iPhone opened Jobwork 51
   seconds after an update went live; the new version's files were not

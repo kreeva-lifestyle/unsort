@@ -54,7 +54,7 @@ export default function LeaveDateModal({ emp, busy, onCancel, onConfirm }: {
             </div>
             <div style={{ marginTop: 8, color: T.tx2 }}>Months up to that date stay on the Salary tab for final settlement. You can correct the date later from Edit.</div>
           </div>
-          {err && <div style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
+          {err && <div role="alert" style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onCancel} disabled={busy} style={{ ...S.btnGhost, flex: 1, pointerEvents: busy ? 'none' : 'auto', opacity: busy ? 0.5 : 1 }}>Cancel</button>
             <button onClick={confirm} disabled={busy} style={{ ...S.btnDanger, flex: 1, pointerEvents: busy ? 'none' : 'auto', opacity: busy ? 0.5 : 1 }}>{busy ? 'Deactivating…' : 'Deactivate'}</button>

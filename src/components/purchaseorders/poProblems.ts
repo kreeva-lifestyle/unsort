@@ -44,7 +44,7 @@ export function formProblems(f: POFormState, subtotal: number, keepIds: boolean)
   const tax = num(f.taxPercent) > 100 ? 'Tax % cannot exceed 100' : '';
   const n = Number(f.forPieces);
   const pieces = !f.lumpSum && !f.forPieces.trim() ? 'For how many pcs is required — or tick Lump sum'
-    : f.forPieces.trim() && (!Number.isInteger(n) || n <= 0) ? 'For how many pcs must be a whole number greater than 0' : '';
+    : !f.lumpSum && f.forPieces.trim() && (!Number.isInteger(n) || n <= 0) ? 'For how many pcs must be a whole number greater than 0' : '';
   const count = [vendor, type, noItems, !!discount, !!tax, !!pieces].filter(Boolean).length
     + rows.reduce((s, r) => s + Object.keys(r).length, 0);
   return { vendor, type, noItems, rows, discount, tax, pieces, count };

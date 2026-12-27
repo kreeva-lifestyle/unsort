@@ -118,7 +118,7 @@ export default function PendingOrderForm({ editing, onClose, onSaved, addToast }
             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Colour, delivery date, anything to remember…"
               style={{ ...S.fInput, width: '100%', height: 'auto', minHeight: 56, resize: 'vertical', lineHeight: 1.5 }} />
           </div>
-          {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
+          {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={onClose} style={{ ...S.btnGhost, minHeight: 44 }}>Cancel</button>
             <button type="submit" disabled={saving} style={{ ...S.btnPrimary, flex: 1, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Save order'}</button>

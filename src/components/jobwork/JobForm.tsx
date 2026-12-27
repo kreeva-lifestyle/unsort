@@ -181,7 +181,7 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
             sku={d.sku} saved={edit?.materials} jw={j?.jw_number} locked={locked} suggestions={fromCosting.map(f => f.name)} pieces={d.pieces} unit={d.qty_unit} />
           {field('Notes', false, <textarea value={d.notes} onChange={e => patch({ notes: e.target.value })} rows={2} placeholder="Design, colour, special instructions…"
             style={{ ...S.fInput, width: '100%', height: 'auto', minHeight: 60, resize: 'vertical', lineHeight: 1.5 }} />)}
-          {error && <div style={S.errorBox}>{error}</div>}
+          {error && <div role="alert" style={S.errorBox}>{error}</div>}
           <JobFormActions mode={j ? 'edit' : prefill ? 'po' : draftId ? 'draft' : 'new'} draftId={draftId} form={draftForm} busy={busy} setBusy={setBusy}
             setError={setError} onCancel={guard.request} onDrafts={() => { onDrafts?.(); onClose(); }} onSubmit={submit} addToast={addToast} />
           <ConfirmModal {...guard.modalProps} />

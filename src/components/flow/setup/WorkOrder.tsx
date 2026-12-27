@@ -49,7 +49,7 @@ export default function WorkOrder({ addToast }: { addToast: Toast }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <span style={note}>{ranked ? 'This is the order you saved.' : 'Today the order is by due date, then pipeline number.'} Move a pipeline up to do it sooner. Once cutting starts on a pipeline its place is fixed: it goes to the top, behind the ones started before it, and cannot be moved.</span>
-      {error && <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error} <button type="button" onClick={load} style={{ ...S.btnGhost, ...S.btnSm, marginLeft: 8 }}>Retry</button></div>}
+      {error && <div role="alert" style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re }}>{error} <button type="button" onClick={load} style={{ ...S.btnGhost, ...S.btnSm, marginLeft: 8 }}>Retry</button></div>}
       {rows === null && <div style={{ padding: 30, textAlign: 'center', color: T.tx3, fontSize: 12 }}>Loading…</div>}
       {rows && rows.length === 0 && !error && <Empty icon="clipboard" title="No running pipelines" message="A pipeline shows here, and on the floor screens, once its status is Running." />}
       {rows && rows.length > 0 && <div style={{ border: `1px solid ${T.bd}`, borderRadius: 10, overflow: 'hidden', background: T.glass1 }}>

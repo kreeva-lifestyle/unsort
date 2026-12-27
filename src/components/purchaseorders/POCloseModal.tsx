@@ -96,7 +96,7 @@ export default function POCloseModal({ po, items, onClose, onClosed, addToast }:
             placeholder="Tap one above or type your own" aria-label="Reason for closing"
             style={{ ...S.fInput, width: '100%' }} />
 
-          {error && <div ref={errRef} style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginTop: 10 }}>{error}</div>}
+          {error && <div role="alert" ref={errRef} style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginTop: 10 }}>{error}</div>}
         </div>
 
         <div style={{ padding: '12px 18px', borderTop: `1px solid ${T.bd}`, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

@@ -116,7 +116,7 @@ export default function FlowPeople({ addToast }: { addToast: Toast }) {
           <div style={note}><b style={{ color: T.tx }}>No deleting from the floor.</b> None of them can change or remove a saved entry. They tell admin, who corrects it on the pipeline screen.</div>
           <div style={note}><b style={{ color: T.tx }}>Wrong PINs.</b> From the third wrong try the number has to wait, a little longer each time. After ten in a row it is blocked until a new PIN is set here.</div>
         </div>}
-        {error && <div style={errBox}>{error}</div>}
+        {error && <div role="alert" style={errBox}>{error}</div>}
         <button type="button" onClick={() => void add()} style={{ ...S.btnPrimary, minHeight: 44, pointerEvents: saving ? 'none' : 'auto', opacity: saving ? 0.5 : 1 }}>{saving ? 'Adding…' : 'Add person'}</button>
       </div>
       {edit && <PersonLogin person={edit} states={states} sharedWith={list.filter(x => x.id !== edit.id && !!edit.phone && x.phone === edit.phone).map(x => `${x.name} (${KIND_LABEL[x.kind].en})`)}

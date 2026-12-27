@@ -114,7 +114,7 @@ export default function MasterFetch({ busy, hasSkus, onPick, addToast }: {
                   {hasSkus && count > 0 && <div style={{ fontSize: 10, color: T.yl, marginBottom: 10 }}>The SKU box already has content — loading will replace it.</div>}
                 </>
               )}
-              {err && <div style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
+              {err && <div role="alert" style={{ background: 'oklch(0.63 0.22 25 / .08)', border: '1px solid oklch(0.63 0.22 25 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.re, marginBottom: 10 }}>{err}</div>}
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setOpen(false)} style={{ ...S.btnGhost, flex: 1 }}>Cancel</button>
                 <button onClick={load} disabled={loading || !count} style={{ ...S.btnPrimary, flex: 1, pointerEvents: loading || !count ? 'none' : 'auto', opacity: loading || !count ? 0.5 : 1 }}>

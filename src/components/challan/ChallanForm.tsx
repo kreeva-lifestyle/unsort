@@ -332,7 +332,7 @@ export default function ChallanForm(p: ChallanFormProps) {
                     </div>
                   )}
                 </div>
-                {err && <div style={{ padding: '4px 10px 6px', fontSize: 10, color: T.re, borderBottom: `1px solid ${T.bd}`, background: 'oklch(0.63 0.22 25 / .04)', display: 'flex', alignItems: 'center', gap: 5 }}>{err}</div>}
+                {err && <div role="alert" style={{ padding: '4px 10px 6px', fontSize: 10, color: T.re, borderBottom: `1px solid ${T.bd}`, background: 'oklch(0.63 0.22 25 / .04)', display: 'flex', alignItems: 'center', gap: 5 }}>{err}</div>}
                 {!err && d > 0 && q > 0 && pr > 0 && (() => { const pct = it.discount_type === 'percentage' ? d : (d / (q * pr)) * 100; return pct > 10 ? <div style={{ padding: '4px 10px 6px', fontSize: 10, color: T.yl, borderBottom: `1px solid ${T.bd}`, background: 'oklch(0.78 0.18 75 / .04)', display: 'flex', alignItems: 'center', gap: 5 }}>High discount: {Math.round(pct)}% off this item</div> : null; })()}
               </div>
               );

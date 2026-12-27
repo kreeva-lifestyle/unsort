@@ -416,7 +416,7 @@ export default function ReturnLabels({ addToast }: { addToast: (msg: string, typ
                 )}
               </div>
 
-              {formError && <div style={{ ...S.errorBox, marginTop: 0, marginBottom: 12 }}>{formError}</div>}
+              {formError && <div role="alert" style={{ ...S.errorBox, marginTop: 0, marginBottom: 12 }}>{formError}</div>}
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={closeModal} style={{ ...S.btnGhost, flex: 1 }}>Cancel</button>
                 <button onClick={save} disabled={saving} style={{ ...S.btnPrimary, flex: 1, opacity: saving ? 0.5 : 1, pointerEvents: saving ? 'none' : 'auto' }}>{isQc ? 'Print' : saving ? 'Saving…' : editId ? 'Update' : 'Add'}</button>
