@@ -1,7 +1,9 @@
 // Analytics panel extracted from CashChallan.tsx (audit P0 — split 1100-line god-component).
 // Consumes state from the parent so date range stays in sync with the URL/app state.
 import { T, S } from '../../lib/theme';
+import { useState } from 'react';
 import DateInput from '../ui/DateInput';
+import ChallanTopSkus from './ChallanTopSkus';
 
 export type AnalyticsData = {
   totalRevenue: number;
@@ -62,6 +64,8 @@ const pctChange = (curr: number, prev: number | undefined): { label: string; col
 export default function ChallanAnalytics({ analytics, from, to, onFromChange, onToChange, onApply, onOpenMode }: Props) {
   const revChange = pctChange(analytics.totalRevenue, analytics.prevRevenue);
   const salesChange = pctChange(analytics.count, analytics.prevCount);
+  // The range the figures were last worked out for: the top SKUs follow it, not the boxes being typed.
+  const [applied, setApplied] = useState({ from, to });
   return (
     // page-pad (owner's video): the bottom nav is position:fixed OVER the
     // scroller, so every view must reserve nav clearance itself - Ledger and
@@ -73,7 +77,7 @@ export default function ChallanAnalytics({ analytics, from, to, onFromChange, on
         <DateInput value={from} onChange={e => onFromChange(e.target.value)} />
         <span style={{ fontSize: 10, color: T.tx3 }}>to</span>
         <DateInput value={to} onChange={e => onToChange(e.target.value)} />
-        <button onClick={onApply} style={S.btnPrimary}>Apply</button>
+        <button onClick={() => { onApply(); setApplied({ from, to }); }} style={S.btnPrimary}>Apply</button>
       </div>
       <div className="stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 14 }}>
         <div style={{ background: 'oklch(0.72 0.19 145 / .06)', border: '1px solid oklch(0.72 0.19 145 / .15)', borderRadius: 10, padding: '12px', textAlign: 'center' as const }}>
@@ -174,6 +178,7 @@ export default function ChallanAnalytics({ analytics, from, to, onFromChange, on
           </div>
         );
       })()}
+      <ChallanTopSkus from={applied.from} to={applied.to} />
     </div>
   );
 }
