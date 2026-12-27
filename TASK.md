@@ -663,6 +663,12 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   an "Add rate" for their empty lines (only that, nothing else changes).
   The last-price suggestion (9 Dec) and Fabric analysis (27 Dec) read
   these rates: only about a quarter of fabric meters carry one today.
+- **Costing labels (Fabric / Material / Jobwork): where to use them? (27 Dec)**
+  Every costing line now gets a label when the sheet is saved. Nothing
+  else uses them yet. Your call on two uses: (1) Raise POs leaves out
+  Jobwork lines and picks the order type from the labels instead of the
+  unit; (2) the Price Projector compares Fabric lines with fabric orders,
+  Material with material orders and Jobwork with job work rates.
 - **Price Projector AI: which new data should it read? (27 Dec)** Today
   it reads the costing sheet, purchase orders and the other sheets. It
   could also read, for each design (how many of the 27 costed designs have
