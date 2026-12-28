@@ -91,12 +91,16 @@ const MONTHLY_SEARCH_WARN = 900;      // the UI warns from here
 // Haiku 5.5 costs 5× (input and output) once a prompt passes 100K tokens.
 const MODELS: Record<string, { in: number; out: number; read: number }> = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5, read: 0.01 },
-  'claude-sonnet-5-5': { in: 2, out: 10, read: 0.2 },
-  'claude-opus-5-5': { in: 4, out: 20, read: 0.2 },
+  'claude-sonnet-5-6': { in: 2, out: 10, read: 0.1 },
+  'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
 };
-const LEGACY_MODELS: Record<string, string> = { 'claude-haiku-4-5': 'claude-haiku-5-5', 'claude-sonnet-5': 'claude-sonnet-5-5', 'claude-opus-4-8': 'claude-opus-5-5' };
+const LEGACY_MODELS: Record<string, string> = {
+  'claude-haiku-4-5': 'claude-haiku-5-5',
+  'claude-sonnet-5': 'claude-sonnet-5-6', 'claude-sonnet-5-5': 'claude-sonnet-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6', 'claude-opus-5-5': 'claude-opus-5-6',
+};
 const DEFAULT_MODEL = 'claude-haiku-5-5';
-// '' = the model's own default (medium on Haiku and Opus 5.5, high on Sonnet 5.5).
+// '' = the model's own default: medium on all three (Sonnet 5.6 lowered it from Sonnet 5.5's high).
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 async function getModel(): Promise<string> {
   const m = (await getSecret('listing_ai_model')) || '';
@@ -123,6 +127,21 @@ function claudeRequest(apiKey: string, model: string, effort: string, body: Reco
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...(beta.length ? { 'anthropic-beta': beta.join(',') } : {}) },
     body: JSON.stringify({ model, ...body, ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}), ...(fallback ? { fallbacks: 'default' } : {}) }),
   };
+}
+/**
+ * Send one Messages request. With a JSON schema, Sonnet 5.6 and Opus 5.6 can
+ * answer 200 with stop_reason "schema_enforcement_failed": the reply never
+ * matched the schema and may be cut short or empty. That reply is dropped and
+ * the request is sent once more; callers still check stop_reason.
+ */
+async function sendClaude(init: RequestInit): Promise<{ r: Response; data: any }> {
+  let r = await fetch('https://api.anthropic.com/v1/messages', init);
+  let data = await r.json().catch(() => ({}));
+  if (data?.stop_reason === 'schema_enforcement_failed') {
+    r = await fetch('https://api.anthropic.com/v1/messages', init);
+    data = await r.json().catch(() => ({}));
+  }
+  return { r, data };
 }
 
 // ── Secrets / auth ──────────────────────────────────────────────────────────
@@ -368,19 +387,19 @@ async function askModel(system: string, user: string, schema: Record<string, unk
   const model = await getModel();
   // Current models always think (turning it off is rejected): max_tokens
   // gets 4,000 of room for that on top of the JSON budget.
-  const r = await fetch('https://api.anthropic.com/v1/messages', claudeRequest(apiKey, model, await getEffort(), {
+  const { r, data } = await sendClaude(claudeRequest(apiKey, model, await getEffort(), {
     max_tokens: maxTokens + 4000,
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: user }],
     output_config: { format: { type: 'json_schema', schema } },
   }));
-  const data = await r.json().catch(() => ({}));
   if (r.status === 401) throw new Error('Anthropic rejected the API key — update it in Settings → Listing AI');
   if (r.status === 429) throw new Error('Anthropic rate limit hit — wait a minute and resume');
   if (r.status >= 500) throw new Error(`Anthropic is overloaded (${r.status}) — wait a minute and resume`);
   if (r.status >= 400) throw new Error(String(data?.error?.message || `Model request failed (${r.status})`));
   if (data?.stop_reason === 'refusal') throw new Error('The model declined this page');
   if (data?.stop_reason === 'max_tokens') throw new Error('Anthropic output was cut short — try again or pick a different model in Settings → Listing AI');
+  if (data?.stop_reason === 'schema_enforcement_failed') throw new Error('The model answer came back in the wrong shape twice — try this page again');
   const text = (data?.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   let parsed: any = null;
   try { parsed = JSON.parse(text); } catch { throw new Error('The model returned nothing usable'); }

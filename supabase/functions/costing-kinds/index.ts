@@ -21,7 +21,9 @@ const fail = (status: number, error: string, req: Request) => json({ ok: false, 
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SB_SVC = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const svcHeaders = { apikey: SB_SVC, authorization: `Bearer ${SB_SVC}` };
-const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
+// A choice saved for an older model runs as the same tier's current one.
+const LEGACY: Record<string, string> = { 'claude-sonnet-5-5': 'claude-sonnet-5-6', 'claude-opus-5-5': 'claude-opus-5-6' };
 const EFFORTS = ['', 'low', 'medium', 'high'];
 const KINDS = ['fabric', 'material', 'jobwork'];
 const MAX_NAMES = 30;
@@ -37,7 +39,8 @@ async function getSecret(key: string): Promise<string | null> {
 async function choice(): Promise<{ model: string; effort: string }> {
   const r = await fetch(`${SB_URL}/rest/v1/app_settings?key=eq.costing_kinds_ai&select=value`, { headers: svcHeaders });
   const v = r.ok ? ((await r.json().catch(() => []))?.[0]?.value ?? {}) : {};
-  return { model: MODELS.includes(v.model) ? v.model : MODELS[0], effort: EFFORTS.includes(v.effort) ? v.effort : 'low' };
+  const model = LEGACY[v.model] || v.model;
+  return { model: MODELS.includes(model) ? model : MODELS[0], effort: EFFORTS.includes(v.effort) ? v.effort : 'low' };
 }
 
 async function caller(req: Request): Promise<{ id: string; role: string } | null> {
@@ -81,16 +84,27 @@ Deno.serve(async (req) => {
   if (!apiKey) return fail(400, 'No Anthropic API key — an admin can add one in Settings → Listing AI', req);
   const { model, effort } = await choice();
   const user = 'Label these lines:\n' + lines.map((l: { name: string; unit: string; supplier: string }) => `- ${JSON.stringify(l.name)} · unit ${l.unit || '?'} · supplier ${l.supplier || '?'}`).join('\n');
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  // Sonnet and Opus get the server-side refusal fallback, as in listing-ai (Haiku has none).
+  const fallback = model !== MODELS[0];
+  const init: RequestInit = {
     method: 'POST',
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...(fallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}) },
     body: JSON.stringify({ model, max_tokens: 4000, system: SYSTEM, messages: [{ role: 'user', content: user }],
-      output_config: { ...(effort ? { effort } : {}), format: { type: 'json_schema', schema: SCHEMA } } }),
-  });
-  const data = await r.json().catch(() => ({}));
+      output_config: { ...(effort ? { effort } : {}), format: { type: 'json_schema', schema: SCHEMA } }, ...(fallback ? { fallbacks: 'default' } : {}) }),
+  };
+  // Sonnet 5.6 and Opus 5.6 can answer "schema_enforcement_failed" (the reply never
+  // matched the schema and may be cut short): it is dropped and sent once more.
+  let r = await fetch('https://api.anthropic.com/v1/messages', init);
+  let data = await r.json().catch(() => ({}));
+  if (data?.stop_reason === 'schema_enforcement_failed') {
+    r = await fetch('https://api.anthropic.com/v1/messages', init);
+    data = await r.json().catch(() => ({}));
+  }
   if (r.status === 401) return fail(400, 'The Anthropic API key was rejected — update it in Settings → Listing AI', req);
   if (r.status === 429) return fail(429, 'Anthropic rate limit hit — try again in a minute', req);
   if (r.status >= 400) return fail(502, String(data?.error?.message || `Anthropic API error (${r.status})`), req);
+  if (data?.stop_reason === 'refusal') return fail(502, 'The AI declined to label these lines — pick the labels on the sheet', req);
+  if (data?.stop_reason === 'max_tokens' || data?.stop_reason === 'schema_enforcement_failed') return fail(502, 'The AI answer came back incomplete — pick the labels on the sheet, or save again', req);
   const text = (data?.content || []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('').trim();
   let parsed: { labels?: { name?: unknown; kind?: unknown }[] } = {};
   try { parsed = JSON.parse(text); } catch { return fail(502, 'The model returned nothing usable', req); }

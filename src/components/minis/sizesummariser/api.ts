@@ -7,6 +7,7 @@ import { logSwallowed } from '../../../lib/errorLogger';
 import type { FormPage, FormDiagram } from './pdfForm';
 import type { Extraction, ExtractionRow, SummariserSettings } from './types';
 import { EXTRACTION_COLS } from './types';
+import { currentModel, SONNET } from '../../../lib/claudeModels';
 
 const EDGE_FN = 'https://ulphprdnswznfztawbvg.supabase.co/functions/v1/size-summariser';
 const DIAGRAM_BUCKET = 'tailor-diagrams';
@@ -23,10 +24,11 @@ export async function loadSettings(): Promise<SummariserSettings> {
   if (error) throw error;
   const v = (data?.value || {}) as Partial<SummariserSettings>;
   return {
-    model: v.model || 'claude-sonnet-5-5', effort: v.effort || '', prompt: v.prompt || '', prompt_version: v.prompt_version || 1,
+    // A model saved before an update reads as its tier's current one.
+    model: currentModel(v.model || SONNET), effort: v.effort || '', prompt: v.prompt || '', prompt_version: v.prompt_version || 1,
     order_no_regex: v.order_no_regex || '^[A-Z]{2,5}-?\\d{3,7}$', measurement_min: v.measurement_min ?? 0, measurement_max: v.measurement_max ?? 80,
     required_fields: v.required_fields || {}, sheet_title: v.sheet_title || '', footer_text: v.footer_text || '', raster_only_option_pages: !!v.raster_only_option_pages,
-    verify_model: v.verify_model || '', verify_prompt: v.verify_prompt || '',
+    verify_model: v.verify_model ? currentModel(v.verify_model) : '', verify_prompt: v.verify_prompt || '',
   };
 }
 export async function saveSettings(s: SummariserSettings): Promise<void> {
