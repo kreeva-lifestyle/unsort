@@ -61,14 +61,17 @@ async function getSecret(key: string): Promise<string | null> {
 // ── Settings (app_settings.size_summariser) ─────────────────────────────────
 const MODELS: Record<string, { in: number; out: number; read: number }> = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5, read: 0.01 },
-  'claude-sonnet-5-5': { in: 2, out: 10, read: 0.2 },
-  'claude-opus-5-5': { in: 4, out: 20, read: 0.2 },
+  'claude-sonnet-5-6': { in: 2, out: 10, read: 0.1 },
+  'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
 };
+// A model saved before an update runs as the same tier's current one.
+const LEGACY: Record<string, string> = { 'claude-sonnet-5-5': 'claude-sonnet-5-6', 'claude-opus-5-5': 'claude-opus-5-6' };
+const current = (m: unknown): string => { const id = String(m ?? ''); return LEGACY[id] || id; };
 async function getSettings(): Promise<Settings> {
   const r = await fetch(`${SB_URL}/rest/v1/app_settings?key=eq.size_summariser&select=value`, { headers: svcHeaders });
   const v = (await r.json().catch(() => []))?.[0]?.value || {};
   return {
-    model: MODELS[v.model] ? v.model : 'claude-sonnet-5-5',
+    model: MODELS[current(v.model)] ? current(v.model) : 'claude-sonnet-5-6',
     effort: ['low', 'medium', 'high', 'xhigh', 'max'].includes(v.effort) ? v.effort : '',
     prompt: String(v.prompt || ''),
     prompt_version: Number(v.prompt_version) || 1,
@@ -79,7 +82,7 @@ async function getSettings(): Promise<Settings> {
     sheet_title: String(v.sheet_title || ''),
     footer_text: String(v.footer_text || ''),
     raster_only_option_pages: !!v.raster_only_option_pages,
-    verify_model: MODELS[v.verify_model] ? v.verify_model : '',
+    verify_model: MODELS[current(v.verify_model)] ? current(v.verify_model) : '',
     verify_prompt: String(v.verify_prompt || ''),
   };
 }
@@ -122,7 +125,7 @@ async function post(apiKey: string, model: string, effort: string, body: Record<
 }
 
 const estUsd = (model: string, u: Usage) => {
-  const p = MODELS[model] || MODELS['claude-sonnet-5-5'];
+  const p = MODELS[current(model)] || MODELS['claude-sonnet-5-6'];
   return Math.round(((u.input_tokens || 0) * p.in + (u.cache_creation_input_tokens || 0) * p.in * 1.25 + (u.cache_read_input_tokens || 0) * p.read + (u.output_tokens || 0) * p.out) / 1e6 * 10000) / 10000;
 };
 
@@ -145,7 +148,7 @@ Deno.serve(async (req) => {
     if (!pages.length) return fail(400, 'No pages were sent', req);
     if (pages.length > 60) return fail(400, 'More than 60 pages — not a measurement form', req);
     if (!pages.some(p => p.image)) return fail(400, 'Page images are required to read the ticked options', req);
-    const model = MODELS[body.model] ? String(body.model) : s.model;
+    const model = MODELS[current(body.model)] ? current(body.model) : s.model;
     const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(body.effort) ? String(body.effort) : s.effort;
     // Picture-only pages (no text layer) get a second, independent read that stands in for their text.
     const textless = pages.filter(p => p.textless && p.image);

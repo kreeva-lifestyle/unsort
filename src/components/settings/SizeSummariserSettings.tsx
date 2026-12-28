@@ -11,11 +11,12 @@ import { friendlyError } from '../../lib/friendlyError';
 import { numericKeyDown } from '../../lib/numericInput';
 import { loadSettings, saveSettings } from '../minis/sizesummariser/api';
 import type { SummariserSettings } from '../minis/sizesummariser/types';
+import { HAIKU, SONNET, OPUS } from '../../lib/claudeModels';
 
 const MODELS = [
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5', desc: 'Cheapest; judge it against Sonnet with "Re-run on…" before making it the default.' },
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5', desc: 'Default. Reads ticked circles reliably on 25 page pictures.' },
-  { id: 'claude-opus-5-5', name: 'Opus 5.5', desc: 'Most careful, most expensive.' },
+  { id: HAIKU, name: 'Haiku 5.5', desc: 'Cheapest; judge it against Sonnet with "Re-run on…" before making it the default.' },
+  { id: SONNET, name: 'Sonnet 5.6', desc: 'Default. Sonnet 5.5 read ticked circles reliably on 25 page pictures; check 5.6 on a few forms with "Re-run on…".' },
+  { id: OPUS, name: 'Opus 5.6', desc: 'Most careful, most expensive.' },
 ];
 const EFFORTS = ['', 'low', 'medium', 'high', 'xhigh', 'max'];
 const GARMENTS = ['saree_blouse', 'lehenga', 'suit', 'gown', 'other'];

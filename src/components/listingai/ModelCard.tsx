@@ -8,16 +8,15 @@ import { useState } from 'react';
 import { T } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import { call } from './api';
+import { HAIKU, SONNET, OPUS, currentModel } from '../../lib/claudeModels';
 
 const OPTIONS = [
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5 — Cheapest', price: '$0.10 / $0.50 per M', desc: 'Recommended. About 40× cheaper than Opus. Simple, correct listings; dropdown picks are always validated, so nothing unsafe can slip through.' },
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5 — Balanced', price: '$2 / $10 per M', desc: 'Near-Opus writing quality at half the price. Good step up when titles and descriptions need more polish.' },
-  { id: 'claude-opus-5-5', name: 'Opus 5.5 — Best writing', price: '$4 / $20 per M', desc: 'The most polished copy, highest cost. Use for flagship listings or big campaign pushes.' },
+  { id: HAIKU, name: 'Haiku 5.5 — Cheapest', price: '$0.10 / $0.50 per M', desc: 'Recommended. About 40× cheaper than Opus. Simple, correct listings; dropdown picks are always validated, so nothing unsafe can slip through.' },
+  { id: SONNET, name: 'Sonnet 5.6 — Balanced', price: '$2 / $10 per M', desc: 'Near-Opus writing quality at half the price. Good step up when titles and descriptions need more polish.' },
+  { id: OPUS, name: 'Opus 5.6 — Best writing', price: '$4 / $20 per M', desc: 'The most polished copy, highest cost. Use for flagship listings or big campaign pushes.' },
 ];
-// A choice saved for an older model shows as the same tier's current one (the server does the same).
-const LEGACY: Record<string, string> = { 'claude-haiku-4-5': 'claude-haiku-5-5', 'claude-sonnet-5': 'claude-sonnet-5-5', 'claude-opus-4-8': 'claude-opus-5-5' };
 const EFFORTS = [
-  { id: '', name: 'Default', desc: 'The model decides (medium on Haiku and Opus, high on Sonnet).' },
+  { id: '', name: 'Default', desc: 'The model decides (medium on all three).' },
   { id: 'low', name: 'Low', desc: 'Fastest and cheapest. Fine for simple listings.' },
   { id: 'medium', name: 'Medium', desc: 'Balanced speed and care.' },
   { id: 'high', name: 'High', desc: 'Thinks more before writing — better on tricky templates.' },
@@ -31,7 +30,8 @@ export default function ModelCard({ model: savedModel, effort, onSaved, addToast
   onSaved: () => void;
   addToast: (m: string, t?: string) => void;
 }) {
-  const model = LEGACY[savedModel] || savedModel;
+  // A choice saved for an older model shows as the same tier's current one (the server does the same).
+  const model = currentModel(savedModel);
   const [saving, setSaving] = useState('');
   const [savingEffort, setSavingEffort] = useState<string | null>(null);
   const pickEffort = async (id: string) => {

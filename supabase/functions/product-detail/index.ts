@@ -38,12 +38,16 @@ const svcHeaders = { apikey: SB_SVC, authorization: `Bearer ${SB_SVC}` };
 // Haiku 5.5 costs 5× (input and output) once a prompt passes 100K tokens.
 const MODELS: Record<string, { in: number; out: number; read: number }> = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5, read: 0.01 },
-  'claude-sonnet-5-5': { in: 2, out: 10, read: 0.2 },
-  'claude-opus-5-5': { in: 4, out: 20, read: 0.2 },
+  'claude-sonnet-5-6': { in: 2, out: 10, read: 0.1 },
+  'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
 };
-const LEGACY_MODELS: Record<string, string> = { 'claude-haiku-4-5': 'claude-haiku-5-5', 'claude-sonnet-5': 'claude-sonnet-5-5', 'claude-opus-4-8': 'claude-opus-5-5' };
+const LEGACY_MODELS: Record<string, string> = {
+  'claude-haiku-4-5': 'claude-haiku-5-5',
+  'claude-sonnet-5': 'claude-sonnet-5-6', 'claude-sonnet-5-5': 'claude-sonnet-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6', 'claude-opus-5-5': 'claude-opus-5-6',
+};
 const DEFAULT_MODEL = 'claude-haiku-5-5';
-// '' = the model's own default (medium on Haiku and Opus 5.5, high on Sonnet 5.5).
+// '' = the model's own default: medium on all three (Sonnet 5.6 lowered it from Sonnet 5.5's high).
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }
 const estUsdOf = (model: string, u: Usage): number => {
@@ -78,6 +82,21 @@ function claudeRequest(apiKey: string, model: string, effort: string, body: Reco
     headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...(beta.length ? { 'anthropic-beta': beta.join(',') } : {}) },
     body: JSON.stringify({ model, ...body, ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}), ...(fallback ? { fallbacks: 'default' } : {}) }),
   };
+}
+/**
+ * Send one Messages request. With a JSON schema, Sonnet 5.6 and Opus 5.6 can
+ * answer 200 with stop_reason "schema_enforcement_failed": the reply never
+ * matched the schema and may be cut short or empty. That reply is dropped and
+ * the request is sent once more; callers still check stop_reason.
+ */
+async function sendClaude(init: RequestInit): Promise<{ r: Response; data: any }> {
+  let r = await fetch('https://api.anthropic.com/v1/messages', init);
+  let data = await r.json().catch(() => ({}));
+  if (data?.stop_reason === 'schema_enforcement_failed') {
+    r = await fetch('https://api.anthropic.com/v1/messages', init);
+    data = await r.json().catch(() => ({}));
+  }
+  return { r, data };
 }
 
 async function caller(req: Request): Promise<{ id: string; role: string } | null> {
@@ -202,18 +221,18 @@ Deno.serve(async (req) => {
   const model = await getModel();
   // The JSON shape is enforced by structured output (current models do not
   // accept a pre-filled answer); max_tokens leaves room for thinking.
-  const r = await fetch('https://api.anthropic.com/v1/messages', claudeRequest(apiKey, model, await getEffort(), {
+  const { r, data } = await sendClaude(claudeRequest(apiKey, model, await getEffort(), {
     max_tokens: 8000,
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content }],
     output_config: { format: { type: 'json_schema', schema: DETAIL_SCHEMA } },
   }));
-  const data = await r.json().catch(() => ({}));
   if (r.status === 401) return fail(400, 'The Anthropic API key was rejected — update it in Settings → Listing AI', req);
   if (r.status === 429) return fail(429, 'Anthropic rate limit hit — wait a minute and try again', req);
   if (r.status >= 400) return fail(502, String(data?.error?.message || `Anthropic API error (${r.status})`), req);
   if (data?.stop_reason === 'refusal') return fail(502, 'The AI declined this design — try again', req);
   if (data?.stop_reason === 'max_tokens') return fail(502, 'The AI answer was cut short — try again, or lower the effort in Settings → Listing AI', req);
+  if (data?.stop_reason === 'schema_enforcement_failed') return fail(502, 'The AI answer came back in the wrong shape twice — try again', req);
   const text = (data?.content || []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('').trim();
   let parsed: any = null;
   try { parsed = JSON.parse(text); } catch { parsed = null; }

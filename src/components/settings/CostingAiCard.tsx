@@ -8,18 +8,19 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { T, S, alpha } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
+import { HAIKU, SONNET, OPUS, currentModel } from '../../lib/claudeModels';
 
 const COSTING_AI_KEY = 'costing_kinds_ai';
 const MODELS = [
-  { id: 'claude-haiku-5-5', name: 'Haiku 5.5 — Cheapest', desc: 'Recommended. A fraction of a paisa per sheet; plenty for naming a line Fabric, Material or Jobwork.' },
-  { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5 — Balanced', desc: 'About 20× the cost of Haiku. Try it if odd line names keep getting the wrong label.' },
-  { id: 'claude-opus-5-5', name: 'Opus 5.5 — Most careful', desc: 'About 40× the cost of Haiku. Rarely worth it for this.' },
+  { id: HAIKU, name: 'Haiku 5.5 — Cheapest', desc: 'Recommended. A fraction of a paisa per sheet; plenty for naming a line Fabric, Material or Jobwork.' },
+  { id: SONNET, name: 'Sonnet 5.6 — Balanced', desc: 'About 20× the cost of Haiku. Try it if odd line names keep getting the wrong label.' },
+  { id: OPUS, name: 'Opus 5.6 — Most careful', desc: 'About 40× the cost of Haiku. Rarely worth it for this.' },
 ];
 const EFFORTS = [
   { id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }, { id: '', name: 'Model default' },
 ];
 type Choice = { model: string; effort: string };
-const DEFAULT: Choice = { model: 'claude-haiku-5-5', effort: 'low' };
+const DEFAULT: Choice = { model: HAIKU, effort: 'low' };
 
 export default function CostingAiCard({ addToast }: { addToast: (m: string, t?: string) => void }) {
   const [saved, setSaved] = useState<Choice | null>(null);
@@ -30,7 +31,8 @@ export default function CostingAiCard({ addToast }: { addToast: (m: string, t?: 
     supabase.from('app_settings').select('value').eq('key', COSTING_AI_KEY).maybeSingle().then(({ data, error }) => {
       if (error) { setErr(friendlyError(error)); return; }
       const v = (data?.value ?? {}) as Partial<Choice>;
-      setSaved({ model: MODELS.some(m => m.id === v.model) ? v.model! : DEFAULT.model, effort: EFFORTS.some(e => e.id === v.effort) ? v.effort! : DEFAULT.effort });
+      const model = currentModel(String(v.model ?? ''));  // an older model shows as its tier's current one
+      setSaved({ model: MODELS.some(m => m.id === model) ? model : DEFAULT.model, effort: EFFORTS.some(e => e.id === v.effort) ? v.effort! : DEFAULT.effort });
     });
   };
   useEffect(load, []);

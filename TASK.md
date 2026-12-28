@@ -346,6 +346,11 @@ tags research report of 13 Nov, "Scrape mapping to Playbook taxonomy").
 - **Q20 · Public repository.** It has to stay public while the server
   functions load their code from GitHub. Making it private first needs
   another way to deploy them; say if you want that.
+- **Playbook AI models: still Sonnet 5.5 and Opus 5.5.** DailyWork's AI
+  settings moved to Sonnet 5.6 and Opus 5.6 on 28 Dec 2026. Playbook's
+  model choices (and its tag file, which uses Sonnet 5.5) were left as
+  they are, because Playbook changes need a "Playbook:" request. Say
+  "Playbook: update the models" and Claude moves them the same way.
 
 ## Playbook — follow-ups Claude builds next
 
@@ -742,3 +747,8 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
   Still to answer (they decide further tips): how an order reaches the
   vendor today (picture, typed message or call), and who types the
   deliveries.
+- **Size Summariser now reads forms with Sonnet 5.6 (28 Dec 2026).** Your
+  saved choice was Sonnet 5.5, which read the ticked circles well. To
+  check 5.6: open Minis → Size Summariser, tap "Re-run on…" → Sonnet 5.6
+  on two or three earlier forms, and compare the two columns. Each re-run
+  costs about as much as a normal run. If 5.6 reads worse, tell Claude.

@@ -9,9 +9,11 @@ import { T, S } from '../../../lib/theme';
 import { fmtWhen } from '../../../lib/humanize';
 import { useModalLock } from '../../../hooks/useModalLock';
 import type { ExtractionRow, Extraction } from './types';
+import { HAIKU, SONNET, OPUS, modelName } from '../../../lib/claudeModels';
 
-const MODELS = [{ id: 'claude-haiku-5-5', name: 'Haiku 5.5' }, { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' }, { id: 'claude-opus-5-5', name: 'Opus 5.5' }];
-const short = (m: string) => MODELS.find(x => x.id === m)?.name || m;
+// Re-run choices are the current models; a row keeps the name of the model that made it.
+const MODELS = [HAIKU, SONNET, OPUS].map(id => ({ id, name: modelName(id) }));
+const short = modelName;
 
 /** Every measurement and choice of two runs, side by side; differences marked. */
 function Compare({ a, b, onClose }: { a: ExtractionRow; b: ExtractionRow; onClose: () => void }) {
