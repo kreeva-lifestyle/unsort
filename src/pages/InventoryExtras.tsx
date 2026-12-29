@@ -31,7 +31,7 @@ import { useModalLock } from '../hooks/useModalLock';
 import { escHtml, csvCell } from '../lib/escape';
 
 // View model: narrowed inventory_items row for the matching UI.
-type InventoryItemMatch = Pick<InventoryItem, 'id' | 'batch_number' | 'serial_number' | 'size' | 'location' | 'status'>;
+type InventoryItemMatch = Pick<InventoryItem, 'id' | 'batch_number' | 'serial_number' | 'size' | 'location' | 'status' | 'quantity'>;
 
 export default function InventoryExtras() {
   const { profile } = useAuth();
@@ -81,7 +81,7 @@ export default function InventoryExtras() {
       if (error) { addToast(friendlyError(error), 'error'); return; }
       setExtras(data || []);
       const counts: Record<string, number> = {};
-      const { data: unsorted, error: e2 } = await supabase.from('inventory_items').select('id, serial_number, size, product_id').eq('status', 'unsorted');
+      const { data: unsorted, error: e2 } = await supabase.from('inventory_items').select('id, serial_number, size, product_id, quantity').eq('status', 'unsorted');
       if (e2) { addToast(friendlyError(e2), 'error'); return; }
       // Server-side status filter: only missing/damaged rows matter for match
       // counting, and fetching the ENTIRE item_components table grew with
@@ -98,7 +98,7 @@ export default function InventoryExtras() {
           it.serial_number === ex.sku && it.product_id === ex.product_id &&
           (ex.size === 'N/A' || !ex.size || (it.size || 'N/A') === ex.size) &&
           missingMap[it.id]?.has(ex.component_id)
-        ).length;
+        ).reduce((n, it) => n + (it.quantity || 1), 0); // pieces: a line holds `quantity` of them
       }
       setMatchCounts(counts);
     } finally { setLoading(false); }
@@ -129,7 +129,7 @@ export default function InventoryExtras() {
   }, [fetchExtras, debouncedFetchExtras]);
 
   const loadMatches = async (ex: InventoryExtra) => {
-    let q = supabase.from('inventory_items').select('id, batch_number, serial_number, size, location, status')
+    let q = supabase.from('inventory_items').select('id, batch_number, serial_number, size, location, status, quantity')
       .eq('status', 'unsorted').eq('serial_number', ex.sku).eq('product_id', ex.product_id);
     if (ex.size && ex.size !== 'N/A') q = q.eq('size', ex.size);
     const { data: candidates, error: cErr } = await q;
@@ -391,7 +391,7 @@ export default function InventoryExtras() {
                   <tr key={m.id}>
                     <td style={{ ...td, fontFamily: T.mono, fontSize: 10, color: T.tx }}>{m.batch_number || '--'}</td>
                     <td style={{ ...td, fontFamily: T.mono, fontSize: 10 }}>{m.serial_number}</td>
-                    <td style={td}>{m.size}</td>
+                    <td style={td}>{m.size}{(m.quantity ?? 1) > 1 ? ` · ${m.quantity} pcs` : ''}</td>
                     <td style={td}>{m.location || '--'}</td>
                     <td style={td}>
                       {matchExtra.quantity > 0 ? (
@@ -417,7 +417,7 @@ export default function InventoryExtras() {
           <div style={{ padding: 18, fontSize: 12, color: T.tx2, lineHeight: 1.8 }}>
             Use 1 x <b style={{ color: T.tx }}>{completeItem.extra.component_name}</b> to complete
             batch <b style={{ color: T.tx }}>#{completeItem.item.batch_number || 'N/A'}</b>
-            (SKU: {completeItem.item.serial_number}, Size: {completeItem.item.size})?
+            (SKU: {completeItem.item.serial_number}, Size: {completeItem.item.size})?{(completeItem.item.quantity ?? 1) > 1 && <><br/><span style={{ fontSize: 11 }}>This completes 1 of its {completeItem.item.quantity} pieces; the other {(completeItem.item.quantity ?? 1) - 1} stay unsorted on the line.</span></>}
             {completeItem.extra.quantity <= 1 && <><br/><br/><span style={{ color: T.yl, fontSize: 11 }}>This is the last piece — the part will leave the list after use. Re-adding the same part brings it back.</span></>}
           </div>
           {error && <div style={{ padding: '0 18px 10px', color: T.re, fontSize: 11 }}>{error}</div>}

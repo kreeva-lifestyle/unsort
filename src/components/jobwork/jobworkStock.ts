@@ -15,7 +15,7 @@ export interface SkuStock { pieces: StockPiece[]; spares: StockSpare[]; parts: s
 export interface PartLine { part: string; need: number; damaged: number; needSizes: string; spare: number; spareSizes: string }
 
 type CompRow = { status: string | null; components: { name: string | null; component_code: string | null } | null };
-type ItemRow = { status: string | null; size: string | null; item_components: CompRow[] | null };
+type ItemRow = { status: string | null; size: string | null; quantity: number | null; item_components: CompRow[] | null };
 type SpareRow = { component_name: string | null; size: string | null; quantity: number | null };
 
 const like = (s: string) => s.replace(/[\\%_]/g, c => `\\${c}`);
@@ -25,17 +25,19 @@ const names = (comps: CompRow[], status: string) => comps.filter(c => c.status =
 
 export async function readStock(sku: string): Promise<SkuStock> {
   const [items, extras] = await Promise.all([
-    supabase.from('inventory_items').select('status, size, item_components(status, components(name, component_code))').ilike('serial_number', like(sku)).limit(300),
+    supabase.from('inventory_items').select('status, size, quantity, item_components(status, components(name, component_code))').ilike('serial_number', like(sku)).limit(300),
     supabase.from('inventory_extras').select('component_name, size, quantity').ilike('sku', like(sku)).gt('quantity', 0).limit(200),
   ]);
   if (items.error) logSwallowed('In stock panel: inventory of a design', items.error);
   if (extras.error) logSwallowed('In stock panel: spare parts of a design', extras.error);
   const order = new Map<string, string>();   // part → its component code, to list parts in the product's own order
-  const pieces = ((items.data ?? []) as unknown as ItemRow[]).map((r): StockPiece => {
+  // A line holds `quantity` identical pieces (29 Dec 2026): it counts that many times.
+  const pieces = ((items.data ?? []) as unknown as ItemRow[]).flatMap((r): StockPiece[] => {
     const comps = r.item_components ?? [];
     comps.forEach(c => { const n = word(c.components?.name); if (n && ![...order.keys()].some(k => same(k, n))) order.set(n, word(c.components?.component_code)); });
     const status: PieceStatus = r.status === 'damaged' ? 'damaged' : r.status === 'unsorted' ? 'unsorted' : 'completed';
-    return { status, size: word(r.size) || '—', missing: names(comps, 'missing'), damaged: names(comps, 'damaged') };
+    const piece: StockPiece = { status, size: word(r.size) || '—', missing: names(comps, 'missing'), damaged: names(comps, 'damaged') };
+    return Array.from({ length: Math.min(9999, Math.max(1, Number(r.quantity) || 1)) }, () => piece);
   });
   const spares = ((extras.data ?? []) as SpareRow[]).map(e => ({ part: word(e.component_name), size: word(e.size) || '—', qty: Number(e.quantity) || 0 })).filter(s => s.part && s.qty > 0);
   const parts = [...order.entries()].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true })).map(([n]) => n);

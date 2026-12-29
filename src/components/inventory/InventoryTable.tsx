@@ -1,6 +1,6 @@
 // Desktop inventory list, in the Jobwork style: one row per item with the
 // SKU's photo, the SKU first (unique ID and category under it), then size,
-// age, tags, notes, a dot status, the missing/damaged chips and the actions.
+// qty (pieces on the line), age, tags, notes, a dot status, the missing/damaged chips and the actions.
 // The page puts it in the Jobwork frame (rounded box, horizontal scroll);
 // phones use InventoryCards (index.css swaps .inv-desktop / .inv-mobile).
 import { T, S, Icon } from '../../lib/theme';
@@ -25,13 +25,13 @@ export default function InventoryTable({ rows, items, canEdit, isCompletedView, 
   const toggle = (id: string, on: boolean) => { const next = new Set(selectedIds); if (on) next.add(id); else next.delete(id); onSelect(next); };
   const toggleAll = (on: boolean) => { const next = new Set(selectedIds); rows.forEach(i => (on ? next.add(i.id) : next.delete(i.id))); onSelect(next); };
   return (
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 940 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 990 }}>
         <thead><tr>
           {canEdit && <th style={{ ...S.thStyle, width: 32, paddingLeft: 10, paddingRight: 4 }}>
             <input type="checkbox" checked={rows.length > 0 && rows.every(i => selectedIds.has(i.id))} onChange={e => toggleAll(e.target.checked)} title="Select all on page" style={{ cursor: 'pointer' }} />
           </th>}
           <th style={{ ...S.thStyle, width: 64 }} />
-          {['Item', 'Size', 'Age', 'Tags', 'Notes', 'Status', 'Issues', 'Actions'].map(h => <th key={h} style={S.thStyle}>{h}</th>)}
+          {['Item', 'Size', 'Qty', 'Age', 'Tags', 'Notes', 'Status', 'Issues', 'Actions'].map(h => <th key={h} style={S.thStyle}>{h}</th>)}
         </tr></thead>
         <tbody>{rows.map(item => {
           const pair = isCompletedView && item.paired_with ? items.find(p => p.id === item.paired_with) : null;
@@ -54,6 +54,7 @@ export default function InventoryTable({ rows, items, canEdit, isCompletedView, 
                 </div>
               </td>
               <td style={{ ...td, fontSize: 11, fontWeight: 500 }}>{item.size || '—'}</td>
+              <td style={{ ...td, fontFamily: T.mono, fontSize: 12, fontWeight: 600, color: (item.quantity ?? 1) > 1 ? T.tx : T.tx2 }}>{item.quantity ?? 1}</td>
               <td style={td}><AgeTag createdAt={item.created_at} /></td>
               <td style={td}><div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
                 {(itemTags[item.id] || []).map((t: any) => t && <span key={t.id} style={{ padding: '2px 8px', borderRadius: 4, fontSize: 9, fontWeight: 600, background: 'oklch(0.55 0.22 265 / .10)', color: T.ac2 }}>{t.name}</span>)}
