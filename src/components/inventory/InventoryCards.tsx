@@ -1,5 +1,5 @@
 // Phone inventory list, in the Jobwork card style (one card per item): the SKU's photo, the SKU
-// first with its unique ID, category · size · location, the age, a dot
+// first with its unique ID, category · size · pieces · location, the age, a dot
 // status, the missing/damaged chips. Tap opens the item; swipe reveals
 // View / Edit / Del; a long press (editors, not on completed items) opens
 // the quick-status sheet the page owns.
@@ -35,7 +35,7 @@ export default function InventoryCards({ rows, canEdit, itemMissing, itemDamaged
                 <span style={{ marginLeft: 'auto', flexShrink: 0 }}><StatusDotLabel status={item.status} size={7} /></span>
               </div>
               <div style={{ fontSize: 12, color: T.tx2, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                <b style={{ color: T.tx, fontWeight: 600 }}>{item.products?.name || '—'}</b> · {item.size || '—'} · {item.location || '—'}
+                <b style={{ color: T.tx, fontWeight: 600 }}>{item.products?.name || '—'}</b> · {item.size || '—'} · <b style={{ color: T.tx, fontWeight: 600 }}>{item.quantity ?? 1} pc{(item.quantity ?? 1) === 1 ? '' : 's'}</b> · {item.location || '—'}
               </div>
               <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <AgeTag createdAt={item.created_at} />

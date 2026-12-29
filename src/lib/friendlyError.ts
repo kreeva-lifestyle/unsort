@@ -87,6 +87,9 @@ export function friendlyError(raw: unknown, fallback = 'Something went wrong. Pl
   if ((l.includes(' is used on ') && l.includes('— only its name')) || l.includes('is not in contacts — add the')) return msg;
   // A lump-sum PO has no piece count (po_pieces_or_lump_sum — owner, 27 Dec 2026): the rule's name, in our words.
   if (l.includes('po_pieces_or_lump_sum')) return 'A lump-sum order has no piece count — clear "For how many pcs" or switch off Lump sum.';
+  // Inventory lines (29 Dec 2026): 1 to 9,999 pieces; moving pieces off a line says what is allowed.
+  if (l.includes('inventory_items_quantity_range')) return 'Qty must be a whole number from 1 to 9,999.';
+  if (['pieces on this line can be moved', 'cannot be paired with itself', 'inventory line no longer exists'].some(p => l.includes(p))) return msg;
   if (code === '23514' || l.includes('check constraint')) return 'One of the values is outside the allowed range.';
   if (code === '23502' || l.includes('not null')) return 'A required field is missing.';
 

@@ -400,6 +400,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Inventory: a "Move pieces" button? (your decision).** Since 29 Dec
+  each inventory line has a Qty. Using a spare part or pairing completes
+  one piece of a line and moves it to its own line by itself. To mark,
+  say, 1 of 3 pieces completed by hand, today you lower the line's Qty to
+  2 and add a new line of 1. A "Move pieces" button could do that in one
+  tap (the database part already exists). Say yes if you want it.
+
 - **Flow on the floor: built (8 Dec). What you do to start.**
   Tailor, cutting master, QC and ready stock each have their own phone
   screen, as drawn. The pipeline screens work as before. To start:

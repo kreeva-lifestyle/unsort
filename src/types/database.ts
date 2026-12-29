@@ -106,55 +106,9 @@ export type ProductComponentInsert = {
   created_at?: string | null;
 };
 
-// ─── inventory_items (21 cols) ───────────────────────────────────────────
+// ─── inventory_items: in src/types/inventory.ts (re-exported below) ────
 
-export interface InventoryItem {
-  id: string;
-  product_id: string;
-  batch_number: string | null;
-  serial_number: string | null;
-  status: 'unsorted' | 'damaged' | 'complete' | 'completed' | null;
-  damage_type: string | null;
-  damage_description: string | null;
-  damage_severity: 'minor' | 'moderate' | 'severe' | 'critical' | null;
-  location: string | null;
-  notes: string | null;
-  reported_by: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-  order_id: string | null;
-  marketplace: string | null;
-  ticket_id: string | null;
-  link: string | null;
-  paired_with: string | null;
-  size: string | null;
-  status_changed_at: string | null;
-  manufacturer: string;
-}
-
-export type InventoryItemInsert = {
-  id?: string;
-  product_id: string;
-  batch_number?: string | null;
-  serial_number?: string | null;
-  status?: 'unsorted' | 'damaged' | 'complete' | 'completed' | null;
-  damage_type?: string | null;
-  damage_description?: string | null;
-  damage_severity?: 'minor' | 'moderate' | 'severe' | 'critical' | null;
-  location?: string | null;
-  notes?: string | null;
-  reported_by?: string | null;
-  created_at?: string | null;
-  updated_at?: string | null;
-  order_id?: string | null;
-  marketplace?: string | null;
-  ticket_id?: string | null;
-  link?: string | null;
-  paired_with?: string | null;
-  size?: string | null;
-  status_changed_at?: string | null;
-  manufacturer: string;
-};
+import type { InventoryItem } from './inventory';
 
 // ─── item_components (6 cols) ────────────────────────────────────────────
 
@@ -802,6 +756,7 @@ export type LinkCheckApprovalInsert = Pick<LinkCheckApproval, 'sku' | 'url'> & {
 // Split into ./purchaseOrders.ts (audit L4/L6); re-exported so every
 // existing `from '../types/database'` import keeps working.
 export * from './purchaseOrders';
+export * from './inventory';
 export * from './challanOrders'; export * from './jobwork'; export * from './skuThumbs'; // jobwork: Minis → Jobwork; sku_thumbs: Dropbox thumbnails
 export * from './packtime'; export * from './packcam'; export * from './issueReports'; export * from './buyers'; export * from './costing'; // PackStation + Pack Cam (packing videos) + Report a problem + Buyer Spider + costing stitch rate history
 
