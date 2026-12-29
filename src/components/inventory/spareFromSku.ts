@@ -31,14 +31,15 @@ function most(values: (string | null | undefined)[]): string | null {
   return best;
 }
 
-export async function skuFacts(sku: string, design: Design | undefined, categories: { id: string; name: string }[]): Promise<SkuFacts> {
+/** `who`: the form asking, for the error log (Add spare part, Add item). */
+export async function skuFacts(sku: string, design: Design | undefined, categories: { id: string; name: string }[], who = 'Add spare part'): Promise<SkuFacts> {
   const typed = sku.trim(), known = new Set(categories.map(c => c.id));
   const [items, extras] = await Promise.all([
     supabase.from('inventory_items').select('product_id, serial_number').ilike('serial_number', like(typed)).limit(500),
     supabase.from('inventory_extras').select('product_id').ilike('sku', like(typed)).limit(500),
   ]);
-  if (items.error) logSwallowed('Add spare part: category from pieces', items.error);
-  if (extras.error) logSwallowed('Add spare part: category from spare parts', extras.error);
+  if (items.error) logSwallowed(`${who}: category from pieces`, items.error);
+  if (extras.error) logSwallowed(`${who}: category from spare parts`, extras.error);
   const pieces = (items.data ?? []) as { product_id: string | null; serial_number: string | null }[];
   const ok = (id: string | null | undefined): id is string => !!id && known.has(id);
   const fromPieces = most(pieces.map(p => p.product_id).filter(ok));
