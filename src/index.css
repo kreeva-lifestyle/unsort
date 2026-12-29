@@ -340,6 +340,9 @@ body.modal-open .fab { display: none !important; }
   .modal-inner { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; max-width: 100% !important; max-height: 85vh !important; max-height: 85dvh !important; border-radius: 14px 14px 0 0 !important; animation: slideUp .3s cubic-bezier(.2,.9,.3,1) both !important; margin: 0 !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important; }
   .modal-inner form { padding: 14px !important; }
   .two-col { grid-template-columns: 1fr !important; }
+  /* Add / Edit Item: Size and Qty side by side, Status under them (29 Dec 2026). */
+  .inv-sqs { grid-template-columns: 1fr 96px !important; }
+  .inv-sqs > :nth-child(3) { grid-column: 1 / -1; }
   .mobile-hamburger > div { min-height: 44px !important; display: flex !important; align-items: center !important; justify-content: center !important; flex-direction: column !important; gap: 3px !important; }
   .mobile-hamburger { padding-left: env(safe-area-inset-left, 0) !important; padding-right: env(safe-area-inset-right, 0) !important; padding-bottom: max(8px, var(--sab)) !important; }
 }
