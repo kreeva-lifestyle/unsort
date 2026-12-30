@@ -1,19 +1,22 @@
 import { useState, useEffect, useRef } from 'react';
 import DivisionPicker from '../components/brand/DivisionPicker';
 import FaceIdChoice from '../components/login/FaceIdChoice';
+import FaceIdOffNote from '../components/login/FaceIdOffNote';
+import LoginHero from '../components/login/LoginHero';
 import SignInDetails from '../components/login/SignInDetails';
 import FloorLogin from '../components/login/FloorLogin';
 import { markFloorDevice, wasFloorDevice } from '../components/flow/floor/floorDevice';
 import { T, S } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { friendlyError } from '../lib/friendlyError';
-import { getFaceIdEnrollment, faceIdOffered as faceIdOfferedNow } from '../lib/faceId';
+import { getFaceIdEnrollment, getFaceIdNoAnswer, faceIdOffered as faceIdOfferedNow } from '../lib/faceId';
+import { bioPrompt } from '../lib/bioPrompt';
 import { urlAuthErrorMessage } from '../hooks/authSession';
 
 export default function Login({ signIn, locked, unlockWithFaceId }: {
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   locked?: boolean;
-  unlockWithFaceId?: (signal?: AbortSignal) => Promise<{ error?: string; code?: string }>;
+  unlockWithFaceId?: (signal?: AbortSignal, onPassed?: () => void) => Promise<{ error?: string; code?: string }>;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,7 +25,6 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
   const [forgotMsg, setForgotMsg] = useState('');
   const [forgotSending, setForgotSending] = useState(false);
   const [showPw, setShowPw] = useState(false);
-  const [info, setInfo] = useState('');
   const [failures, setFailures] = useState(0);   // re-reads the "Details" list
   // Two-option entry: Face ID is offered only when it can work — an
   // enrolment, a kept session and fewer than the maximum failed prompts on
@@ -30,9 +32,14 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
   // the session is gone.
   const enrollment = getFaceIdEnrollment();
   const faceIdOffered = faceIdOfferedNow() && !!unlockWithFaceId;
-  // 'floor' = the Flow floor sign-in (phone number + PIN); a phone last used that way opens on it.
-  const [mode, setMode] = useState<'choose' | 'email' | 'floor'>(wasFloorDevice() ? 'floor' : faceIdOffered ? 'choose' : 'email');
+  // 'floor' = the Flow floor sign-in (phone number + PIN); a phone last used that way opens on it. After two
+  // prompts in a row that never answered, email comes first and a line says why (← Face ID still works).
+  const [quiet] = useState(() => !wasFloorDevice() && faceIdOffered && getFaceIdNoAnswer() >= 2);
+  const [mode, setMode] = useState<'choose' | 'email' | 'floor'>(wasFloorDevice() ? 'floor' : faceIdOffered && !quiet ? 'choose' : 'email');
+  const [info, setInfo] = useState('');
+  const [quietNote, setQuietNote] = useState(() => (quiet ? `${bioPrompt().name} didn’t answer the last ${getFaceIdNoAnswer()} times, so email is first here. Tap “← Face ID” to try it again.` : ''));
   const [faceBusy, setFaceBusy] = useState(false);
+  const [checking, setChecking] = useState(false);   // the prompt passed; the kept session is being checked
   // Ref, not state: two taps in the same tick both read stale state and
   // start two OS prompts (WebKit then aborts the first as "cancelled").
   const inFlight = useRef(false);
@@ -46,7 +53,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
     const ctrl = new AbortController(); faceCtrl.current = ctrl;
     setError(''); setInfo(''); setFaceBusy(true);
     try {
-      const res = await unlockWithFaceId(ctrl.signal);
+      const res = await unlockWithFaceId(ctrl.signal, () => setChecking(true));
       // On success the app unlocks instantly (no navigation needed here). Stopped for email sign-in: no message.
       if (res.error && !(ctrl.signal.aborted && res.code === 'aborted')) {
         // Session problems are information (blue), prompt problems are errors (red).
@@ -54,7 +61,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
         else fail(res.error);
         if (res.code === 'too_many' || res.code === 'session' || res.code === 'mismatch' || res.code === 'wrong_host') setMode('email');
       }
-    } finally { setFaceBusy(false); inFlight.current = false; if (faceCtrl.current === ctrl) faceCtrl.current = null; }
+    } finally { setFaceBusy(false); setChecking(false); inFlight.current = false; if (faceCtrl.current === ctrl) faceCtrl.current = null; }
   };
   const toEmail = () => { faceCtrl.current?.abort(); setError(''); setMode('email'); };
   useEffect(() => () => faceCtrl.current?.abort(), []);   // leaving the page stops a waiting prompt
@@ -124,22 +131,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
 
       {/* Desktop: split layout */}
       <div className="login-split" style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 420px', gap: 60, maxWidth: 1080, width: '100%', padding: '20px 40px', alignItems: 'center', margin: 'auto', animation: 'loginBoxEnter 1.2s cubic-bezier(.16,1,.3,1) both' }}>
-        {/* Left: brand hero (desktop only) */}
-        <div className="login-hero" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 32 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${T.ac}, ${T.bl})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: T.sora, fontWeight: 800, fontSize: 22, color: '#fff', boxShadow: `0 10px 30px ${T.ac55}`, flexShrink: 0 }}>D</div>
-            <div>
-              <div style={{ fontFamily: T.sora, fontSize: 22, fontWeight: 700, color: T.tx, letterSpacing: -0.4 }}>DailyOffice</div>
-              <div style={{ fontSize: 11, color: T.tx3, fontFamily: T.mono, marginTop: 2 }}>Your Workspace, Simplified</div>
-            </div>
-          </div>
-          <h1 style={{ fontFamily: T.sora, fontSize: 42, fontWeight: 700, color: T.tx, letterSpacing: -1, lineHeight: 1.05, maxWidth: 520, margin: 0 }}>
-            One app for<br /><span style={{ background: `linear-gradient(135deg, ${T.ac2}, ${T.bl})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>every counter.</span>
-          </h1>
-          <p style={{ fontSize: 14, color: T.tx2, lineHeight: 1.6, marginTop: 18, maxWidth: 480 }}>
-            Inventory, billing, packing, cash — all in one place. Built for garment businesses that move fast.
-          </p>
-        </div>
+        <LoginHero />{/* left: brand panel, desktop only */}
 
         {/* Right/Mobile: login card */}
         <div className="login-card" style={{ background: 'rgba(14,18,30,.88)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)', border: '1px solid rgba(255,255,255,.08)', borderRadius: 20, padding: '36px 28px 28px', boxShadow: '0 30px 80px rgba(0,0,0,.5)' }}>
@@ -161,10 +153,12 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
           </div>
 
           {info && <div role="status" style={banner('oklch(0.77 0.14 230 / .10)', 'oklch(0.77 0.14 230 / .3)', T.bl)}>{info}</div>}
+          {mode === 'email' && faceIdOffered && quietNote && <div role="status" style={banner('oklch(0.77 0.14 230 / .10)', 'oklch(0.77 0.14 230 / .3)', T.bl)}>{quietNote}</div>}
           {error && <div role="alert" style={{ ...banner('oklch(0.63 0.22 25 / .12)', 'oklch(0.63 0.22 25 / .3)', T.re), animation: 'loginShake .4s ease' }}>{error}</div>}
           {forgotMsg && <div role="status" style={banner('oklch(0.72 0.19 145 / .10)', 'oklch(0.72 0.19 145 / .3)', T.gr)}>{forgotMsg}</div>}
 
-          {mode === 'choose' && <FaceIdChoice busy={faceBusy} onFaceId={handleFaceId} onEmail={toEmail} />}
+          {mode === 'choose' && <FaceIdChoice busy={faceBusy} checking={checking} onFaceId={handleFaceId} onEmail={toEmail} />}
+          {mode === 'email' && !faceIdOffered && !error && <FaceIdOffNote />}
 
           <form onSubmit={handleSubmit} style={{ display: mode === 'email' ? 'block' : 'none' }}>
             <div style={{ marginBottom: 16 }}>
@@ -184,7 +178,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
             </button>
             <div style={{ marginTop: 8, textAlign: 'center', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
               {faceIdOffered && (
-                <button type="button" onClick={() => { setError(''); setMode('choose'); }} style={link}>← Face ID</button>
+                <button type="button" onClick={() => { setError(''); setQuietNote(''); setMode('choose'); }} style={link}>← Face ID</button>
               )}
               <button type="button" onClick={handleForgotPassword} disabled={forgotSending} style={{ ...link, opacity: forgotSending ? 0.5 : 1, pointerEvents: forgotSending ? 'none' : 'auto' }}>{forgotSending ? 'Sending…' : 'Forgot password?'}</button>
               <button type="button" onClick={() => { setError(''); setForgotMsg(''); setMode('floor'); }} style={link}>Floor login</button>

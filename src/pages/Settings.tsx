@@ -46,7 +46,7 @@ export default function Settings({ profile, addToast, active = true }: { profile
           </div>
         ))}
       </div>
-      {tab === 'myprofile' && <MyProfileSettings addToast={addToast} profile={profile} />}
+      {tab === 'myprofile' && <MyProfileSettings addToast={addToast} profile={profile} active={active} />}
       {tab === 'categories' && canManage && <CategoriesSettings addToast={addToast} profile={profile} />}
       {tab === 'locations' && canManage && <LocationsSettings addToast={addToast} canEdit={canManage} />}
       {tab === 'users' && isAdmin && <UsersSettings addToast={addToast} profile={profile} />}

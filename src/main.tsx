@@ -6,6 +6,8 @@ import { installGlobalErrorHandlers } from './lib/errorLogger'
 import { runLaunch } from './lib/launch'
 import { workerSwitchedOff } from './lib/retryImport'
 
+declare const __BUILD_ID__: string   // injected by vite define: the same id as in sw.js
+
 // Read before auth-js clears it: a password-recovery link's hash is gone
 // the moment the token has been read, but the reset form stays on screen.
 const openedFromAuthLink = /type=recovery|error_code=/.test(window.location.hash)
@@ -59,6 +61,10 @@ if ('serviceWorker' in navigator) {
   };
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'SW_UPDATED') {
+      // The page already runs that build or a newer one (opened after the deploy, straight from the site, or the
+      // CDN handed back an older sw.js): nothing to update. Both ids are the build time in ms (vite.config.ts).
+      // Workers from before 30 Dec 2026 send no id and count as an update, as before.
+      if (e.data.build && Number(e.data.build) <= Number(__BUILD_ID__)) return;
       // A worker installing on a page that loaded without one (a first visit,
       // or after the loader switched it off) is not an update: the page
       // already has the newest files, straight from the site.

@@ -4,6 +4,10 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import { resolve } from 'path'
 import { zipSync } from 'fflate'
 
+// One id per build, written into sw.js (its cache name and its SW_UPDATED message) and into the page
+// (__BUILD_ID__), so a page that already runs the new build ignores the worker's "updated" message (30 Dec 2026).
+const BUILD_ID = String(Date.now());
+
 function swVersionStamp(): Plugin {
   return {
     name: 'sw-version-stamp',
@@ -11,7 +15,7 @@ function swVersionStamp(): Plugin {
       const swPath = resolve(__dirname, 'dist/sw.js');
       try {
         const src = readFileSync(swPath, 'utf-8');
-        writeFileSync(swPath, src.replaceAll('__BUILD_TS__', String(Date.now())));
+        writeFileSync(swPath, src.replaceAll('__BUILD_TS__', BUILD_ID));
       } catch {}
     },
   };
@@ -54,5 +58,5 @@ export default defineConfig({
   build: { cssTarget: 'safari15' },
   // Build stamp shown in the ?vpdebug overlay — lets a device screenshot prove
   // which build it is actually running (stale-cache diagnosis).
-  define: { __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
+  define: { __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'), __BUILD_ID__: JSON.stringify(BUILD_ID) },
 })

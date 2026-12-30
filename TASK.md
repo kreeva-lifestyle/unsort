@@ -400,6 +400,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Face ID lock is per browser tab (follow-up, no answer needed).** With
+  Face ID on and two DailyOffice tabs open on one computer, the lock (Sign
+  out, or 30 minutes of no use) closes only the tab it happens in; the
+  other stays open until it is reloaded, and each tab counts its own 30
+  minutes. Next: make all tabs lock and unlock together. Waits only
+  because the 30 Dec Face ID fixes came first.
+
 - **Inventory: a "Move pieces" button? (your decision).** Since 29 Dec
   each inventory line has a Qty. Using a spare part or pairing completes
   one piece of a line and moves it to its own line by itself. To mark,
