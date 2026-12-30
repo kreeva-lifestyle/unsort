@@ -400,6 +400,14 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Face ID on the office PC: try setting it up once more (only you).**
+  Since 30 Dec, Settings → My Profile → Face ID Login has Set up, Test and
+  Set up again. If nothing shows within 3 seconds, the card says the
+  Windows Security window may be behind the browser (Alt+Tab or the
+  taskbar). Each try that fails writes one Error Logs line that shows the
+  real cause. Next: when you have tried, tell Claude; it reads that line
+  and fixes the cause.
+
 - **Face ID lock is per browser tab (follow-up, no answer needed).** With
   Face ID on and two DailyOffice tabs open on one computer, the lock (Sign
   out, or 30 minutes of no use) closes only the tab it happens in; the
