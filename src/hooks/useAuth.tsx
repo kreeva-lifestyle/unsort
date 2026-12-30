@@ -21,7 +21,7 @@ interface AuthContextValue {
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   reloadProfile: () => Promise<void>;
-  unlockWithFaceId: () => Promise<{ error?: string; code?: string }>;
+  unlockWithFaceId: (signal?: AbortSignal) => Promise<{ error?: string; code?: string }>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -208,7 +208,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // before lifting the lock. The biometric alone is not enough: a session that
   // expired, or an account DEACTIVATED while the app sat locked, must fail
   // closed to email login rather than unlock back into live data.
-  const unlockWithFaceId = async (): Promise<{ error?: string; code?: string }> => {
+  const unlockWithFaceId = async (signal?: AbortSignal): Promise<{ error?: string; code?: string }> => {
     // Gate on the ENROLLMENT, not on `user`: at a cold start the kept session
     // is still being restored in the background, so `user` is null for the
     // first seconds — the old check raced that restore and answered "Session
@@ -217,7 +217,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // matched to the enrolled account) right after it passes.
     const enr = getFaceIdEnrollment();
     if (!enr) return { error: 'Face ID is not set up on this device.' };
-    const res = await verifyFaceId();
+    const res = await verifyFaceId(signal);   // `signal`: the sign-in page's Login via Email stops a prompt still waiting
     if (!res.ok) return { error: res.error, code: res.code };
     // Re-validate the kept session server-side (authSession.revalidateKeptSession).
     const v = await revalidateKeptSession(enr.userId);

@@ -94,13 +94,23 @@ export type Revalidation =
  *  Offline keeps the session and the lock; a rejection fails closed. The
  *  same trip (re)loads the profile — a lock that outlived a failed cold-
  *  start load otherwise unlocked into "Loading your profile…". */
+/** fetchProfile with a deadline (as refreshWithCap): after a passed Face ID the button must not wait for good
+ *  on a read that hangs. The timeout reads as a transient error. */
+const profileWithCap = async (userId: string, ms = REFRESH_CAP_MS): Promise<Awaited<ReturnType<typeof fetchProfile>>> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Awaited<ReturnType<typeof fetchProfile>>>(resolve => {
+    timer = setTimeout(() => resolve({ data: null, error: Object.assign(new Error('Profile load timed out'), { name: 'AuthRetryableFetchError' }) } as unknown as Awaited<ReturnType<typeof fetchProfile>>), ms);
+  });
+  try { return await Promise.race([fetchProfile(userId), timeout]); } finally { clearTimeout(timer); }
+};
+
 export const revalidateKeptSession = async (enrolledUserId: string): Promise<Revalidation> => {
   const { data: refreshed, error: refErr } = await refreshWithCap();
   if (refErr && isTransientAuthError(refErr)) return { kind: 'offline' };
   const user = refreshed?.session?.user;
   if (refErr || !user) return { kind: 'rejected', reason: 'session_expired', message: 'Your session has expired — sign in with email to continue.' };
   if (user.id !== enrolledUserId) return { kind: 'rejected', reason: 'session_expired', message: 'This device is set up for a different account — sign in with email.' };
-  const { data: profile, error: profErr } = await fetchProfile(user.id);
+  const { data: profile, error: profErr } = await profileWithCap(user.id);
   if (profErr) {
     if (isTransientAuthError(profErr)) return { kind: 'offline' };
     return { kind: 'rejected', reason: 'session_expired', message: 'Could not verify your account — sign in with email.' };
