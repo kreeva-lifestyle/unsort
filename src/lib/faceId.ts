@@ -22,6 +22,8 @@
 // and we retry once with a discoverable-credential prompt and re-pin the id
 // that answers. Three failed prompts in a row hand the user to email login.
 
+import { untilAbort } from './untilAbort';
+
 const CRED_KEY = 'doFaceIdCred';
 const LOCK_KEY = 'doAppLocked';
 const FAILS_KEY = 'doFaceIdFails';
@@ -112,8 +114,8 @@ const bumpFails = (): number => { const n = getFaceIdFails() + 1; try { localSto
 
 const saveEnrollment = (e: FaceIdEnrollment): boolean => { try { localStorage.setItem(CRED_KEY, JSON.stringify(e)); return true; } catch { return false; } };
 
-const getAssertion = (allow: Uint8Array[] | null, signal?: AbortSignal) =>
-  navigator.credentials.get({
+const getAssertion = (allow: Uint8Array[] | null, signal: AbortSignal) =>
+  untilAbort(navigator.credentials.get({
     publicKey: {
       challenge: randomChallenge(),
       allowCredentials: (allow || []).map(id => ({ type: 'public-key' as const, id: id.buffer as ArrayBuffer, transports: ['internal' as AuthenticatorTransport] })),
@@ -121,7 +123,7 @@ const getAssertion = (allow: Uint8Array[] | null, signal?: AbortSignal) =>
       timeout: 60000,
     },
     signal,
-  }) as Promise<PublicKeyCredential | null>;
+  }) as Promise<PublicKeyCredential | null>, signal);
 
 /** One AbortSignal for a prompt: the caller's signal (a Cancel tap) or our
  *  deadline, whichever fires first. `timedOut()` tells the two apart. */
@@ -151,7 +153,7 @@ export const enrollFaceId = async (user: { id: string; email?: string | null; fu
   const dl = withDeadline(outer, deadlineMs);
   const { signal } = dl;
   try {
-    const cred = await navigator.credentials.create({
+    const cred = await untilAbort(navigator.credentials.create({
       publicKey: {
         challenge: randomChallenge(),
         rp: { name: 'DailyOffice', id: window.location.hostname },
@@ -164,7 +166,7 @@ export const enrollFaceId = async (user: { id: string; email?: string | null; fu
         attestation: 'none',
       },
       signal,
-    }) as PublicKeyCredential | null;
+    }) as Promise<PublicKeyCredential | null>, signal);
     if (!cred) return fail('cancelled');
     return record(cred.rawId);
   } catch (e: unknown) {

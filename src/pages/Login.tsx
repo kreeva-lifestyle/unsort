@@ -13,7 +13,7 @@ import { urlAuthErrorMessage } from '../hooks/authSession';
 export default function Login({ signIn, locked, unlockWithFaceId }: {
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   locked?: boolean;
-  unlockWithFaceId?: () => Promise<{ error?: string; code?: string }>;
+  unlockWithFaceId?: (signal?: AbortSignal) => Promise<{ error?: string; code?: string }>;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,25 +36,28 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
   // Ref, not state: two taps in the same tick both read stale state and
   // start two OS prompts (WebKit then aborts the first as "cancelled").
   const inFlight = useRef(false);
+  const faceCtrl = useRef<AbortController | null>(null);   // the prompt in flight: Login via Email stops it (30 Dec 2026)
   useEffect(() => { if (!faceIdOffered) setMode(m => (m === 'choose' ? 'email' : m)); }, [faceIdOffered]);
-
   const fail = (msg: string) => { setError(msg); setFailures(n => n + 1); };
 
   const handleFaceId = async () => {
     if (!unlockWithFaceId || inFlight.current) return;
     inFlight.current = true;
+    const ctrl = new AbortController(); faceCtrl.current = ctrl;
     setError(''); setInfo(''); setFaceBusy(true);
     try {
-      const res = await unlockWithFaceId();
-      // On success the app unlocks instantly (no navigation needed here).
-      if (res.error) {
+      const res = await unlockWithFaceId(ctrl.signal);
+      // On success the app unlocks instantly (no navigation needed here). Stopped for email sign-in: no message.
+      if (res.error && !(ctrl.signal.aborted && res.code === 'aborted')) {
         // Session problems are information (blue), prompt problems are errors (red).
         if (res.code === 'session' || res.code === 'offline') setInfo(res.error);
         else fail(res.error);
         if (res.code === 'too_many' || res.code === 'session' || res.code === 'mismatch' || res.code === 'wrong_host') setMode('email');
       }
-    } finally { setFaceBusy(false); inFlight.current = false; }
+    } finally { setFaceBusy(false); inFlight.current = false; if (faceCtrl.current === ctrl) faceCtrl.current = null; }
   };
+  const toEmail = () => { faceCtrl.current?.abort(); setError(''); setMode('email'); };
+  useEffect(() => () => faceCtrl.current?.abort(), []);   // leaving the page stops a waiting prompt
 
   // The reason banner is read at mount AND whenever the lock/offer state
   // changes: the login stays mounted across "locked → session gone", so a
@@ -161,7 +164,7 @@ export default function Login({ signIn, locked, unlockWithFaceId }: {
           {error && <div role="alert" style={{ ...banner('oklch(0.63 0.22 25 / .12)', 'oklch(0.63 0.22 25 / .3)', T.re), animation: 'loginShake .4s ease' }}>{error}</div>}
           {forgotMsg && <div role="status" style={banner('oklch(0.72 0.19 145 / .10)', 'oklch(0.72 0.19 145 / .3)', T.gr)}>{forgotMsg}</div>}
 
-          {mode === 'choose' && <FaceIdChoice busy={faceBusy} onFaceId={handleFaceId} onEmail={() => { setError(''); setMode('email'); }} />}
+          {mode === 'choose' && <FaceIdChoice busy={faceBusy} onFaceId={handleFaceId} onEmail={toEmail} />}
 
           <form onSubmit={handleSubmit} style={{ display: mode === 'email' ? 'block' : 'none' }}>
             <div style={{ marginBottom: 16 }}>
