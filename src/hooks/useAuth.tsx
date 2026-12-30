@@ -1,9 +1,9 @@
 // Auth state hook + provider
 import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import { supabase } from '../lib/supabase';
-import { isFaceIdEnrolledFor, isAppLocked, lockApp, unlockApp, verifyFaceId, getFaceIdEnrollment, disableFaceId, hasStoredSession, clearFaceIdFails } from '../lib/faceId';
+import { isFaceIdEnrolledFor, isAppLocked, lockApp, unlockApp, verifyFaceId, getFaceIdEnrollment, disableFaceId, hasStoredSession, clearFaceIdFails, logFaceIdFail } from '../lib/faceId';
 import { runBeforeSignOut } from '../lib/beforeSignOut';
-import { isRecoveryHash, fetchProfile, signOutDevice, refreshWithCap, revalidateKeptSession, logFaceIdFail, SPLASH_SOFT_MS, SPLASH_HARD_MS } from './authSession';
+import { isRecoveryHash, fetchProfile, signOutDevice, refreshWithCap, revalidateKeptSession, SPLASH_SOFT_MS, SPLASH_HARD_MS } from './authSession';
 
 interface AuthContextValue {
   user: any;
@@ -21,7 +21,7 @@ interface AuthContextValue {
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   reloadProfile: () => Promise<void>;
-  unlockWithFaceId: (signal?: AbortSignal) => Promise<{ error?: string; code?: string }>;
+  unlockWithFaceId: (signal?: AbortSignal, onPassed?: () => void) => Promise<{ error?: string; code?: string }>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -208,7 +208,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // before lifting the lock. The biometric alone is not enough: a session that
   // expired, or an account DEACTIVATED while the app sat locked, must fail
   // closed to email login rather than unlock back into live data.
-  const unlockWithFaceId = async (signal?: AbortSignal): Promise<{ error?: string; code?: string }> => {
+  const unlockWithFaceId = async (signal?: AbortSignal, onPassed?: () => void): Promise<{ error?: string; code?: string }> => {
     // Gate on the ENROLLMENT, not on `user`: at a cold start the kept session
     // is still being restored in the background, so `user` is null for the
     // first seconds — the old check raced that restore and answered "Session
@@ -218,8 +218,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const enr = getFaceIdEnrollment();
     if (!enr) return { error: 'Face ID is not set up on this device.' };
     const t0 = Date.now(), res = await verifyFaceId(signal);   // `signal`: Login via Email stops a prompt still waiting
-    if (!res.ok) { logFaceIdFail('unlock', res.code, t0); return { error: res.error, code: res.code }; }
-    // Re-validate the kept session server-side (authSession.revalidateKeptSession).
+    if (!res.ok) { logFaceIdFail('unlock', res.code, t0, res.detail); return { error: res.error, code: res.code }; }
+    onPassed?.();   // the sign-in card reads "Checking your session…" while the kept session is re-validated server-side
     const v = await revalidateKeptSession(enr.userId);
     if (v.kind === 'offline') return { error: "No connection — try Face ID again when you're online.", code: 'offline' as const };
     if (v.kind === 'rejected') {

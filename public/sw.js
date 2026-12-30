@@ -48,7 +48,7 @@ self.addEventListener('activate', e => {
     caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE && k !== ASSET_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: 'window' }).then(clients => {
-        clients.forEach(c => c.postMessage({ type: 'SW_UPDATED' }));
+        clients.forEach(c => c.postMessage({ type: 'SW_UPDATED', build: '__BUILD_TS__' }));   // the page compares it with its own build id
       }))
   );
 });

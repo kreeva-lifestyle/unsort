@@ -1,15 +1,14 @@
 // Personal settings (Phone + Cash PIN) — accessible to every authenticated user.
 // Extracted from Users.tsx so operators/viewers can set their own PIN without
 // needing admin privileges, which was blocking cash-handover confirmation.
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
-import { faceIdSupported, getFaceIdEnrollment, enrollFaceId, disableFaceId } from '../../lib/faceId';
-import { logFaceIdFail } from '../../hooks/authSession';
+import FaceIdCard from './FaceIdCard';
 
-export default function MyProfile({ addToast, profile }: { addToast: (msg: string, type?: string) => void; profile: any }) {
+export default function MyProfile({ addToast, profile, active = true }: { addToast: (msg: string, type?: string) => void; profile: any; active?: boolean }) {
   const { ask, modalProps } = useConfirm();
   const [pinExists, setPinExists] = useState(false);
   const [editingPin, setEditingPin] = useState(false);
@@ -21,18 +20,6 @@ export default function MyProfile({ addToast, profile }: { addToast: (msg: strin
   const [phoneEditing, setPhoneEditing] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [phoneSaving, setPhoneSaving] = useState(false);
-  const [faceSupported, setFaceSupported] = useState(false);
-  const [faceEnrolled, setFaceEnrolled] = useState(false);
-  const [faceEnrolledAt, setFaceEnrolledAt] = useState('');
-  const [faceBusy, setFaceBusy] = useState(false);
-  const faceInFlight = useRef(false);
-  // Derived from the loaded profile, not from a mount-time read that ran
-  // before the profile existed and showed "Off" for an enrolled user.
-  useEffect(() => {
-    const e = getFaceIdEnrollment();
-    const mine = !!e && !!profile?.id && e.userId === profile.id;
-    setFaceEnrolled(mine); setFaceEnrolledAt(mine ? e!.enrolledAt : '');
-  }, [profile?.id]);
   const [changingPwd, setChangingPwd] = useState(false);
   const [pwd, setPwd] = useState('');
   const [pwdConfirm, setPwdConfirm] = useState('');
@@ -49,32 +36,6 @@ export default function MyProfile({ addToast, profile }: { addToast: (msg: strin
   }, [profile?.id]);
 
   useEffect(() => { loadPin(); }, [loadPin]);
-  useEffect(() => { faceIdSupported().then(setFaceSupported); }, []);
-
-  // The prompt can be cancelled from here (the OS sheet may never appear in
-  // a home-screen web app) and gives up on its own after FACE_ID_PROMPT_MS.
-  const faceAbort = useRef<AbortController | null>(null);
-  const handleEnableFaceId = async () => {
-    if (faceInFlight.current || !profile?.id) return;
-    faceInFlight.current = true; setFaceBusy(true);
-    const ctrl = new AbortController(); faceAbort.current = ctrl; const t0 = Date.now();
-    try {
-      const res = await enrollFaceId({ id: profile.id, email: profile.email, full_name: profile.full_name }, ctrl.signal);
-      if (!res.ok) { logFaceIdFail('setup', res.code, t0); addToast(res.error || 'Face ID setup failed', 'error'); return; }
-      setFaceEnrolled(true);
-      setFaceEnrolledAt(getFaceIdEnrollment()?.enrolledAt || new Date().toISOString());
-      addToast('Face ID enabled — you can now unlock with Face ID on this device', 'success');
-    } catch (e) { addToast(friendlyError(e), 'error'); }
-    finally { faceInFlight.current = false; faceAbort.current = null; setFaceBusy(false); }
-  };
-  const cancelEnableFaceId = () => { faceAbort.current?.abort(); };
-
-  const handleDisableFaceId = async () => {
-    if (!await ask({ title: 'Disable Face ID?', message: 'Signing out will fully log you out again, and the login page will only offer email sign-in on this device.', confirmLabel: 'Disable', danger: true })) return;
-    if (!disableFaceId()) { addToast('Could not remove the Face ID setup — storage is blocked on this device', 'error'); return; }
-    setFaceEnrolled(false);
-    addToast('Face ID disabled on this device', 'success');
-  };
 
   const savePhone = async () => {
     const cleaned = phoneInput.replace(/\D/g, '');
@@ -198,38 +159,8 @@ export default function MyProfile({ addToast, profile }: { addToast: (msg: strin
           </div>
         )}
       </div>
-      {/* Face ID — device-local biometric unlock */}
-      <div style={{ background: 'oklch(0.77 0.14 230 / .05)', border: '1px solid oklch(0.77 0.14 230 / .15)', borderRadius: 8, padding: 14, marginBottom: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: T.bl, fontFamily: T.sora }}>Face ID Login</div>
-          {faceEnrolled ? (
-            <span style={{ fontSize: 9, padding: '2px 8px', borderRadius: 4, background: 'oklch(0.72 0.19 145 / .12)', color: T.gr, fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: 0.5 }}>✓ Enabled</span>
-          ) : (
-            <span style={{ fontSize: 9, padding: '2px 8px', borderRadius: 4, background: 'rgba(255,255,255,.06)', color: T.tx3, fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: 0.5 }}>Off</span>
-          )}
-        </div>
-        <div style={{ fontSize: 10, color: T.tx3, marginBottom: 10 }}>Unlock the app instantly with Face ID / fingerprint on this device. Signing out keeps your session locked behind Face ID instead of logging you out fully.</div>
-
-        {faceEnrolled ? (
-          <div>
-            <div style={{ background: 'oklch(0.72 0.19 145 / .08)', border: '1px solid oklch(0.72 0.19 145 / .2)', borderRadius: 6, padding: '8px 10px', fontSize: 11, color: T.gr, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <svg viewBox="0 0 24 24" style={{ width: 16, height: 16, fill: 'none', stroke: T.gr, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', flexShrink: 0 }}>
-                <path d="M3 8V6a3 3 0 013-3h2M16 3h2a3 3 0 013 3v2M21 16v2a3 3 0 01-3 3h-2M8 21H6a3 3 0 01-3-3v-2" />
-                <path d="M9 9.5v1M15 9.5v1M9 15.2a4.2 4.2 0 006 0" />
-              </svg>
-              Face ID is enabled on this device{faceEnrolledAt ? ` — since ${new Date(faceEnrolledAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}. The login page now offers Face ID.
-            </div>
-            <button onClick={handleDisableFaceId} style={S.btnDanger}>Disable Face ID</button>
-          </div>
-        ) : faceSupported ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button type="button" onClick={handleEnableFaceId} disabled={faceBusy || !profile?.id} style={{ ...S.btnPrimary, opacity: faceBusy || !profile?.id ? 0.5 : 1, pointerEvents: faceBusy ? 'none' : 'auto' }}>{faceBusy ? 'Waiting for Face ID…' : 'Enable Face ID'}</button>
-            {faceBusy && <button type="button" className="touch44" onClick={cancelEnableFaceId} style={{ ...S.btnGhost, color: T.tx3 }}>Cancel</button>}
-          </div>
-        ) : (
-          <div style={{ fontSize: 11, color: T.tx3, fontStyle: 'italic' as const }}>Not available on this device or browser. Requires Face ID, Touch ID or Windows Hello.</div>
-        )}
-      </div>
+      {/* Face ID — device-local biometric unlock (FaceIdCard.tsx) */}
+      <FaceIdCard profile={profile} addToast={addToast} ask={ask} active={active} />
 
       {/* Change Password */}
       <div style={{ background: 'oklch(0.55 0.22 265 / .05)', border: '1px solid oklch(0.55 0.22 265 / .15)', borderRadius: 8, padding: 14, marginBottom: 14 }}>
