@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import { supabase } from '../lib/supabase';
 import { isFaceIdEnrolledFor, isAppLocked, lockApp, unlockApp, verifyFaceId, getFaceIdEnrollment, disableFaceId, hasStoredSession, clearFaceIdFails } from '../lib/faceId';
 import { runBeforeSignOut } from '../lib/beforeSignOut';
-import { isRecoveryHash, fetchProfile, signOutDevice, refreshWithCap, revalidateKeptSession, SPLASH_SOFT_MS, SPLASH_HARD_MS } from './authSession';
+import { isRecoveryHash, fetchProfile, signOutDevice, refreshWithCap, revalidateKeptSession, logFaceIdFail, SPLASH_SOFT_MS, SPLASH_HARD_MS } from './authSession';
 
 interface AuthContextValue {
   user: any;
@@ -217,8 +217,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // matched to the enrolled account) right after it passes.
     const enr = getFaceIdEnrollment();
     if (!enr) return { error: 'Face ID is not set up on this device.' };
-    const res = await verifyFaceId(signal);   // `signal`: the sign-in page's Login via Email stops a prompt still waiting
-    if (!res.ok) return { error: res.error, code: res.code };
+    const t0 = Date.now(), res = await verifyFaceId(signal);   // `signal`: Login via Email stops a prompt still waiting
+    if (!res.ok) { logFaceIdFail('unlock', res.code, t0); return { error: res.error, code: res.code }; }
     // Re-validate the kept session server-side (authSession.revalidateKeptSession).
     const v = await revalidateKeptSession(enr.userId);
     if (v.kind === 'offline') return { error: "No connection — try Face ID again when you're online.", code: 'offline' as const };

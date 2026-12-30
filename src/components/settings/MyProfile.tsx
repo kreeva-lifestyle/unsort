@@ -7,6 +7,7 @@ import { T, S } from '../../lib/theme';
 import { friendlyError } from '../../lib/friendlyError';
 import ConfirmModal, { useConfirm } from '../ui/ConfirmModal';
 import { faceIdSupported, getFaceIdEnrollment, enrollFaceId, disableFaceId } from '../../lib/faceId';
+import { logFaceIdFail } from '../../hooks/authSession';
 
 export default function MyProfile({ addToast, profile }: { addToast: (msg: string, type?: string) => void; profile: any }) {
   const { ask, modalProps } = useConfirm();
@@ -56,10 +57,10 @@ export default function MyProfile({ addToast, profile }: { addToast: (msg: strin
   const handleEnableFaceId = async () => {
     if (faceInFlight.current || !profile?.id) return;
     faceInFlight.current = true; setFaceBusy(true);
-    const ctrl = new AbortController(); faceAbort.current = ctrl;
+    const ctrl = new AbortController(); faceAbort.current = ctrl; const t0 = Date.now();
     try {
       const res = await enrollFaceId({ id: profile.id, email: profile.email, full_name: profile.full_name }, ctrl.signal);
-      if (!res.ok) { addToast(res.error || 'Face ID setup failed', 'error'); return; }
+      if (!res.ok) { logFaceIdFail('setup', res.code, t0); addToast(res.error || 'Face ID setup failed', 'error'); return; }
       setFaceEnrolled(true);
       setFaceEnrolledAt(getFaceIdEnrollment()?.enrolledAt || new Date().toISOString());
       addToast('Face ID enabled — you can now unlock with Face ID on this device', 'success');

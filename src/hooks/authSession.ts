@@ -3,6 +3,8 @@
 // ONE sign-out call every path goes through.
 import { supabase } from '../lib/supabase';
 import { logSwallowed } from '../lib/errorLogger';
+import { faceIdSupported } from '../lib/faceId';
+import { bioPrompt } from '../lib/bioPrompt';
 
 export const PROFILE_COLS = 'id, email, full_name, role, is_active, phone, created_at, updated_at, module_access';
 // The LOADING splash: a device with a kept session waits longer for it (the
@@ -102,6 +104,14 @@ const profileWithCap = async (userId: string, ms = REFRESH_CAP_MS): Promise<Awai
     timer = setTimeout(() => resolve({ data: null, error: Object.assign(new Error('Profile load timed out'), { name: 'AuthRetryableFetchError' }) } as unknown as Awaited<ReturnType<typeof fetchProfile>>), ms);
   });
   try { return await Promise.race([fetchProfile(userId), timeout]); } finally { clearTimeout(timer); }
+};
+
+/** One line in Settings → Error Logs for a Face ID prompt that did not pass (owner, 30 Dec 2026: Windows Hello
+ *  never answered on a PC and nothing said why): how it ended, after how long, and whether the device reports a
+ *  platform prompt at all. Nothing personal beyond what every log line carries. */
+export const logFaceIdFail = (step: 'unlock' | 'setup', code: string, startedAt: number): void => {
+  const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+  void faceIdSupported().then(ok => logSwallowed(`Face ID ${step}`, `${code} after ${secs} s · ${bioPrompt().name} · platform prompt ${ok ? 'available' : 'not available'}`));
 };
 
 export const revalidateKeptSession = async (enrolledUserId: string): Promise<Revalidation> => {
