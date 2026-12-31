@@ -5,7 +5,8 @@
 // onPick fires ONLY for a tapped suggestion — callers hang autofill there,
 // never on plain typing.
 // The list is portaled (AnchoredList) so table cells and clipped wrappers
-// can't cut it off, and it flips above the field when the keyboard is up.
+// can't cut it off; it opens below the field, scrolling the form up first
+// when the phone keyboard leaves too little room (31 Dec 2026).
 import { useState } from 'react';
 import { T } from '../../lib/theme';
 import AnchoredList from './AnchoredList';

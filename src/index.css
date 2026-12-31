@@ -254,6 +254,9 @@ tbody tr:nth-child(even) { background: rgba(255,255,255,0.015); }
 body.modal-open { overflow: hidden !important; }
 body.modal-open .mobile-hamburger { display: none !important; }
 body.modal-open .fab { display: none !important; }
+/* Room after a form's end while the phone keyboard is up, so a field near the end can scroll up with its
+   suggestion list below it (AnchoredList adds and removes it). */
+.list-room::after { content: ''; display: block; flex-shrink: 0; height: var(--list-room, 0px); pointer-events: none; }
 
 .drawingBuffer { display: none !important; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
