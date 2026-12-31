@@ -6,8 +6,8 @@
 // those two (owner, 17 Dec 2026); unit, number and price are picked fresh. A
 // design typed afresh replaces them while they are left as they were; rows the
 // user has changed are never replaced. Names typed on earlier jobs of every
-// design are offered while typing, also before the design is typed in full
-// (a draft saved with a short design offered none, 31 Dec 2026). Enter goes
+// design are listed once 2 letters are typed, also before the design is typed
+// in full (a draft saved with a short design offered none, 31 Dec 2026). Enter goes
 // number → price → next row. SubList shows the saved rows on the job's page.
 // The costing sheet's stitch rates (owner, 17 Dec 2026) show as a highlighted
 // reference: all of them above the rows, and on a row named like a costing
@@ -84,7 +84,7 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
       )}
       {rows.map((r, i) => { const ref = stitchFor(stitch, r.name), same = !!ref && Number(r.price) === ref.rate; return (<div key={i} className="jw-sub-card" style={{ marginBottom: 8 }}>
         <div className="jw-sub-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 88px 80px 96px 44px', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-          <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
+          <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={names} minChars={2} placeholder="Sub-component — e.g. Kali" style={{ ...S.fInput, width: '100%', minWidth: 0 }} inputProps={{ 'aria-label': `Sub-component — row ${i + 1}` }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label={`Unit — row ${i + 1}`} style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
             {SUB_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
           </select>

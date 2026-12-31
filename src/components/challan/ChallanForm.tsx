@@ -256,7 +256,7 @@ export default function ChallanForm(p: ChallanFormProps) {
               <div key={i}>
                 <div className="challan-item-row" style={{ display: 'grid', gridTemplateColumns: '1fr 92px 80px 100px 28px', gap: 6, padding: '7px 12px', borderBottom: err ? 'none' : `1px solid ${T.bd}`, alignItems: 'center' }}>
                   <SkuInput
-                    data-sku
+                    data-sku minChars={2}
                     value={it.sku}
                     onChange={v => { const n = [...p.items]; n[i].sku = v; p.setItems(n); }}
                     // Fires only once the design is fully resolved — for a

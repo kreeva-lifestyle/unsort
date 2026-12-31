@@ -25,7 +25,9 @@ import {
 //
 // Trade-off accepted knowingly: the 68 SKUs that are only three characters
 // long (994, 221, 330...) now appear only once typed in full. The other 1,202
-// designs still get a head start.
+// designs still get a head start. Jobwork, Purchase Orders and Cash Challan
+// open the list at 2 letters (minChars, owner 31 Dec 2026: "On every 2 letter
+// type show the list"); the refresh hint still waits for 3.
 const MIN_CHARS = 3;
 
 export default function SkuInput({
@@ -37,6 +39,7 @@ export default function SkuInput({
   disabled,
   onKeyDown,
   sizes = true,
+  minChars = MIN_CHARS,
   ...rest
 }: {
   value: string;
@@ -52,6 +55,8 @@ export default function SkuInput({
    *  Dropbox folders are named by the PARENT design, a size is meaningless
    *  there — no size chips, onPick fires on the parent straight away. */
   sizes?: boolean;
+  /** Letters to type before the list opens (3 unless the screen asks for fewer). */
+  minChars?: number;
 } & Record<string, unknown>) {
   const { index } = useProductCatalog();
   // The list is our own (portaled) dropdown, not a <datalist>: iOS Safari
@@ -92,8 +97,8 @@ export default function SkuInput({
   // several rows would have thrashed.
   const q = value.trim();
   const opts = useMemo(
-    () => (q.length >= MIN_CHARS ? searchProducts(index, q, 25) : []),
-    [index, q],
+    () => (q.length >= minChars ? searchProducts(index, q, 25) : []),
+    [index, q, minChars],
   );
   // Like a browser datalist, never offer the exact text already in the box.
   const listOpts = useMemo(() => { const k = q.toUpperCase(); return opts.filter(p => p.sku_norm !== k); }, [opts, q]);

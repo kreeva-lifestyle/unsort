@@ -9,17 +9,19 @@ import { logSwallowed } from '../../lib/errorLogger';
 import { S } from '../../lib/theme';
 import type { PurchaseOrderType } from '../../types/database';
 
-export function useRecentItemNames(poType: PurchaseOrderType | ''): string[] {
+/** The item names used on earlier orders of this type, newest first. The chips take the first 5; the name box's
+ *  suggestion list takes them all (up to 300, owner 31 Dec 2026: "On every 2 letter type show the list names"). */
+export function useRecentItemNames(poType: PurchaseOrderType | '', limit = 5): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     let alive = true;
-    supabase.rpc('po_recent_item_names', { p_type: poType || null, p_limit: 5 }).then(({ data, error }) => {
+    supabase.rpc('po_recent_item_names', { p_type: poType || null, p_limit: limit }).then(({ data, error }) => {
       if (!alive) return;
       if (error) { logSwallowed('PO recent item names', error); return; } // chips are a convenience
       setNames(((data as string[] | null) || []).filter(Boolean));
     });
     return () => { alive = false; };
-  }, [poType]);
+  }, [poType, limit]);
   return names;
 }
 
