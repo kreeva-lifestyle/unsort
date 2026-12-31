@@ -6,11 +6,13 @@
 // user's call. The PO form shows the same panel under its items, one per design on the order (owner,
 // 21 Dec 2026: "while raising new PO show inventory and spare part just like jobwork"). There it is
 // `foldable` (owner, 27 Dec 2026, the phone design): one line — the counts and any part short — that
-// opens the full panel on a tap.
+// opens the full panel on a tap. It answers the press itself (usePressToggle; owner, 31 Dec 2026: on the
+// office PC a click on its arrow "does nothing").
 import { useState, type ReactNode } from 'react';
 import { T, S } from '../../lib/theme';
 import { useLookup } from './jobworkEmbroidery';
 import { readStock, partLines, type PartLine, type StockPiece, type SkuStock } from './jobworkStock';
+import { usePressToggle } from '../../hooks/usePressToggle';
 
 const STATUS: { id: StockPiece['status']; label: string; color: string }[] = [
   { id: 'unsorted', label: 'Unsorted', color: T.yl }, { id: 'damaged', label: 'Damaged', color: T.re }, { id: 'completed', label: 'Completed', color: T.gr }];
@@ -96,6 +98,7 @@ const chevron = (open: boolean) => <svg width="18" height="18" viewBox="0 0 24 2
 
 /** The PO form's one line: "In stock · KEY", the counts by status and spare parts, and each part short in yellow. */
 function FoldedStock({ k, stock, open, onToggle }: { k: string; stock: SkuStock | null; open: boolean; onToggle: () => void }) {
+  const press = usePressToggle(onToggle);
   const lines = stock ? partLines(stock) : [];
   const counts = stock ? STATUS.map(s => ({ ...s, n: stock.pieces.filter(p => p.status === s.id).length })).filter(s => s.n > 0) : [];
   const spares = stock ? stock.spares.reduce((t, x) => t + x.qty, 0) : 0;
@@ -104,7 +107,7 @@ function FoldedStock({ k, stock, open, onToggle }: { k: string; stock: SkuStock 
     : [...counts.map(s => `${s.label} ${s.n}`), spares ? `Spare parts ${spares}` : ''].filter(Boolean).join(' · ');
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={onToggle}
+      <button type="button" aria-expanded={open} {...press}
         style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 52, padding: 0, border: 'none', background: 'none', color: T.tx, fontFamily: T.sans, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>In stock · {k}</span>

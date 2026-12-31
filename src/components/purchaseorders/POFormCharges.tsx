@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { T, S } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import { card, secTitle, lbl, lblBad, bad, badText, meta, seg, openRow, openWord, money } from './poFormStyle';
+import { usePressToggle } from '../../hooks/usePressToggle';
 
 export interface Charges { discountType: 'flat' | 'percentage'; discountValue: string; taxPercent: string; otherCharges: string }
 
@@ -25,11 +26,12 @@ export default function POFormCharges({ show, onToggle, charges, onCharges, note
 }) {
   // Notes open by themselves when the order already has some.
   const [notesOpen, setNotesOpen] = useState(!!notes.trim());
+  const press = usePressToggle(onToggle);   // answers the press itself, like the In stock arrow (31 Dec 2026)
   const line = (label: string, value: string) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, color: T.tx2 }}><span>{label}</span><span style={{ fontFamily: T.mono }}>{value}</span></div>;
   return (
     <>
       <section style={{ ...card, padding: '4px 16px', gap: 0 }}>
-        <button type="button" onClick={onToggle} aria-expanded={show} style={{ ...openRow, borderBottom: show ? 'none' : `1px solid ${T.bd}` }}>
+        <button type="button" {...press} aria-expanded={show} style={{ ...openRow, borderBottom: show ? 'none' : `1px solid ${T.bd}` }}>
           Discount, tax, other charges<span style={openWord}>{show ? '− Hide' : '+ Add'}</span>
         </button>
         {show && (

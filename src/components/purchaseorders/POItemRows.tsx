@@ -150,7 +150,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
       <button type="button" onClick={() => onAdd()} style={{ minHeight: 48, borderRadius: 12, border: `1px dashed ${T.ac55}`, background: 'transparent', color: T.ac2, fontFamily: T.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>+ Add item</button>
       </>}
       </div>
-      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{designs.map((k, i) => <div key={i} style={{ ...card, padding: '6px 14px', gap: 0 }}><SkuStockPanel sku={k} foldable /></div>)}</div>}
+      {designs.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{designs.map(k => <div key={k} style={{ ...card, padding: '6px 14px', gap: 0 }}><SkuStockPanel sku={k} foldable /></div>)}</div>}
     </>
   );
 }
