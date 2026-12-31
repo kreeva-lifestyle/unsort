@@ -5,18 +5,20 @@
 // A new job of a design fills in last time's names and notes by itself — only
 // those two (owner, 17 Dec 2026); unit, number and price are picked fresh. A
 // design typed afresh replaces them while they are left as they were; rows the
-// user has changed are never replaced. Names typed on earlier jobs are offered
-// while typing. Enter goes number → price → next row. SubList shows the saved
-// rows on the job's page. The costing sheet's stitch rates (owner, 17 Dec 2026)
-// show as a highlighted reference: all of them above the rows, and on a row
-// named like a costing component beside its amount — never typed in for the user.
+// user has changed are never replaced. Names typed on earlier jobs of every
+// design are offered while typing, also before the design is typed in full
+// (a draft saved with a short design offered none, 31 Dec 2026). Enter goes
+// number → price → next row. SubList shows the saved rows on the job's page.
+// The costing sheet's stitch rates (owner, 17 Dec 2026) show as a highlighted
+// reference: all of them above the rows, and on a row named like a costing
+// component beside its amount — never typed in for the user.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { T, S, alpha } from '../../lib/theme';
 import { numericKeyDown } from '../../lib/numericInput';
 import SuggestInput from '../ui/SuggestInput';
 import { inr, qty, shortDate, unitShort } from './jobworkModel';
-import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, namesFromLast, useEmbroideryMemory, type SubDraft } from './jobworkEmbroidery';
+import { SUB_NOTE_MAX, SUB_UNITS, subWhole, blankSub, namesFromLast, useEmbroideryMemory, useEmbroideryNames, type SubDraft } from './jobworkEmbroidery';
 import { subAmount } from './jobworkImageSubs';
 import { stitchFor, type RateHint } from './jobworkCosting';
 import type { JobworkSubcomponent } from '../../types/database';
@@ -40,6 +42,7 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
   stitch: RateHint[];
 }) {
   const memory = useEmbroideryMemory(sku, true);
+  const anyNames = useEmbroideryNames();
   // The rows as last filled from an earlier job, and which job that was.
   const filled = useRef<string | null>(null);
   const [from, setFrom] = useState<{ jw: number; date: string } | null>(null);
@@ -60,7 +63,7 @@ export default function SubComponentRows({ sku, rows, onChange, auto, stitch }: 
   const add = () => { flushSync(() => onChange([...rows, blankSub(rows[rows.length - 1]?.unit)])); focus('.jw-sub-row input[aria-label^="Sub-component"]', rows.length); };
   const onward = (i: number) => { if (i < rows.length - 1) focus('.jw-sub-qty', i + 1); else if (rows[i].name.trim() && typedAmount(rows[i]) != null) add(); };
   const enter = (e: React.KeyboardEvent<HTMLInputElement>, go: () => void) => { numericKeyDown(e); if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
-  const names = (memory?.names ?? []).filter(n => !rows.some(r => r.name.trim().toLowerCase() === n.toLowerCase()));
+  const names = (memory?.names ?? anyNames).filter(n => !rows.some(r => r.name.trim().toLowerCase() === n.toLowerCase()));
   const amounts = rows.map(typedAmount);
   return (
     <div ref={box}>

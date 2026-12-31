@@ -400,6 +400,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
+- **Suggestion list in small pop-ups on iPhone (your yes).** Since 31 Dec
+  the list opens below the box in forms that scroll (Jobwork, purchase
+  orders and the like). In a small pop-up that does not scroll, such as
+  the Costing supplier box, the keyboard covers the space under the box,
+  so the list still opens above it, as before. Fix: lift such pop-ups
+  above the keyboard. Waits for your yes.
+
 - **Face ID on the office PC: a password manager is in the way (your
   decision).** Your 3 set-up tries on 30 Dec (3:52–3:57 PM) each logged
   that a password manager extension in Chrome (Bitwarden, 1Password or
