@@ -73,7 +73,7 @@ export default function PendingOrderForm({ editing, onClose, onSaved, addToast }
         <form noValidate onSubmit={e => { e.preventDefault(); save(); }} style={{ padding: '16px 18px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <label style={S.fLabel}>Customer *</label>
-            <SuggestInput value={customerName} options={custs.map(c => c.name)} placeholder="Customer name"
+            <SuggestInput value={customerName} options={custs.map(c => c.name)} minChars={2} placeholder="Customer name"
               onChange={v => { setError(''); setCustomerName(v); if (customerId && custs.find(c => c.id === customerId)?.name !== v) setCustomerId(null); }}
               onPick={v => { const c = custs.find(x => x.name === v); if (c) pickCustomer(c); }}
               style={{ ...S.fInput, width: '100%' }} inputProps={{ autoFocus: !editing, autoComplete: 'off' }} />
@@ -99,7 +99,7 @@ export default function PendingOrderForm({ editing, onClose, onSaved, addToast }
                   <div key={i}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px 44px', gap: 6, alignItems: 'center' }}>
                       {/* A line that went out keeps its SKU: the challans already made match on it. */}
-                      <SkuInput value={it.sku} onChange={v => patch(i, { sku: v })} disabled={sent > 0} placeholder="SKU" style={{ ...S.fInput, width: '100%', fontFamily: T.mono, ...(sent > 0 ? { opacity: 0.7 } : {}) }} />
+                      <SkuInput value={it.sku} onChange={v => patch(i, { sku: v })} minChars={2} disabled={sent > 0} placeholder="SKU" style={{ ...S.fInput, width: '100%', fontFamily: T.mono, ...(sent > 0 ? { opacity: 0.7 } : {}) }} />
                       <input value={it.quantity} onChange={e => patch(i, { quantity: Number(e.target.value) })} onKeyDown={e => numericKeyDown(e)} type="number" min={Math.max(1, sent)} step="1" inputMode="numeric" placeholder="Qty" aria-label="Quantity" style={{ ...S.fInput, width: '100%', fontFamily: T.mono, textAlign: 'center' }} />
                       {sent > 0
                         ? <span title="Already on a challan" style={{ width: 44, textAlign: 'center', fontSize: 10, color: T.gr }}>sent</span>

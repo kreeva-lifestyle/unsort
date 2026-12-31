@@ -20,13 +20,15 @@ const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 3 
 const bin = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>;
 const field = (extra?: React.CSSProperties): React.CSSProperties => ({ ...S.fInput, width: '100%', minWidth: 0, ...extra });
 
-export default function POItemCard({ it, i, fabric, skuRequired, locked, forPieces, codes, problems, history, costing, chips, part, lastRate, onSku, onChange, onRemove }: {
+export default function POItemCard({ it, i, fabric, skuRequired, locked, forPieces, codes, names, problems, history, costing, chips, part, lastRate, onSku, onChange, onRemove }: {
   it: FormItem; i: number;
   fabric: boolean; skuRequired: boolean;
   /** The only line, or one with goods in: it cannot be removed here. */
   locked: boolean;
   forPieces: string;
   codes: string[];
+  /** Item names used on earlier orders of this type: the name box lists them once 2 letters are typed. */
+  names: string[];
   problems: RowProblems;
   history: ReactNode; costing: ReactNode; chips: ReactNode; part: ReactNode; lastRate: ReactNode;
   onSku: (v: string) => void;
@@ -45,7 +47,7 @@ export default function POItemCard({ it, i, fabric, skuRequired, locked, forPiec
         <span style={marked ? { ...badge, color: T.re, borderColor: alpha(T.re, 0.4) } : badge}>{i + 1}</span>
         {/* sizes off (owner's call): POs order fabric/job work at the parent-design level. */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <SkuInput value={it.sku} onChange={onSku} sizes={false} placeholder={skuRequired ? 'SKU *' : 'SKU'} style={field({ fontFamily: T.mono, ...(p.sku ? bad : {}) })} />
+          <SkuInput value={it.sku} onChange={onSku} sizes={false} minChars={2} placeholder={skuRequired ? 'SKU *' : 'SKU'} style={field({ fontFamily: T.mono, ...(p.sku ? bad : {}) })} />
         </div>
         {was !== null && <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 999, background: alpha(T.yl, 0.12), color: T.yl, whiteSpace: 'nowrap', flexShrink: 0 }}>was {fmt(was)}</span>}
         <button type="button" onClick={onRemove} disabled={locked} title={it.received ? 'Goods already arrived on this line — cancel its balance from the order' : undefined} aria-label="Remove item"
@@ -57,12 +59,13 @@ export default function POItemCard({ it, i, fabric, skuRequired, locked, forPiec
       <div style={{ display: 'grid', gridTemplateColumns: fabric ? 'minmax(0, 1.4fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <label htmlFor={`${id}-n`} style={p.name ? lblBad : lbl}>{fabric ? 'Fabric name *' : 'Item name *'}</label>
-          <input id={`${id}-n`} value={it.item_name} onChange={e => onChange({ item_name: e.target.value })} placeholder={fabric ? 'Fabric name *' : 'Item name *'} aria-invalid={p.name ? true : undefined} style={field(p.name ? bad : undefined)} />
+          <SuggestInput value={it.item_name} onChange={v => onChange({ item_name: v })} options={names} minChars={2} placeholder={fabric ? 'Fabric name *' : 'Item name *'}
+            style={field(p.name ? bad : undefined)} inputProps={{ id: `${id}-n`, ...(p.name ? { 'aria-invalid': true } : {}) }} />
         </div>
         {fabric && (
           <div style={{ minWidth: 0 }}>
             <label htmlFor={`${id}-c`} style={p.code ? lblBad : lbl}>Fabric code *</label>
-            <SuggestInput value={it.fabric_code} onChange={v => onChange({ fabric_code: v })} options={codes} placeholder="Fabric code *"
+            <SuggestInput value={it.fabric_code} onChange={v => onChange({ fabric_code: v })} options={codes} minChars={2} placeholder="Fabric code *"
               style={field({ fontFamily: T.mono, ...(p.code ? bad : {}) })} inputProps={{ id: `${id}-c`, 'aria-label': 'Fabric code', ...(p.code ? { 'aria-invalid': true } : {}) }} />
           </div>
         )}

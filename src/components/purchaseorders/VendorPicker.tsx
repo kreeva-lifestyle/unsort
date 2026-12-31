@@ -13,6 +13,8 @@ import type { POVendor } from '../../types/database';
 
 type Picked = { id: string | null; name: string; phone: string };
 type VendorRow = Pick<POVendor, 'id' | 'name' | 'phone'>;
+/** Letters to type before names are looked up and listed (owner, 31 Dec 2026: "On every 2 letter type show the list names"). */
+const MIN_CHARS = 2;
 
 /** The one saved vendor with exactly this name (any letter case), or null — a name typed in full but not tapped still finds its contact. */
 export async function vendorNamed(name: string): Promise<Picked | null> {
@@ -47,7 +49,7 @@ export default function VendorPicker({ value, onPick, addToast, disabled }: {
   useEffect(() => { setQ(value); }, [value]);
 
   const search = useCallback(async (term: string) => {
-    if (term.trim().length < 1) { setSuggestions([]); return; }
+    if (term.trim().length < MIN_CHARS) { setSuggestions([]); return; }
     const { data, error } = await supabase.from('po_vendors').select('id, name, phone')
       .eq('is_active', true).ilike('name', `%${term.replace(/[%_]/g, '\\$&')}%`).order('name').limit(6);
     // An empty list on a failed search reads as "not in Contacts" — say that the search failed instead.
@@ -68,7 +70,7 @@ export default function VendorPicker({ value, onPick, addToast, disabled }: {
   };
   // A typed name that no saved vendor carries: say where it is added (never here).
   const typed = q.trim();
-  const unsaved = typed.length >= 1 && !suggestions.some(v => v.name.trim().toLowerCase() === typed.toLowerCase());
+  const unsaved = typed.length >= MIN_CHARS && !suggestions.some(v => v.name.trim().toLowerCase() === typed.toLowerCase());
 
   return (
     <div ref={boxRef} style={{ position: 'relative' }}>
@@ -83,7 +85,7 @@ export default function VendorPicker({ value, onPick, addToast, disabled }: {
         placeholder="Search vendor name…"
         style={{ ...S.fInput, width: '100%' }}
       />
-      {open && (suggestions.length > 0 || typed.length >= 1) && !disabled && (
+      {open && typed.length >= MIN_CHARS && (suggestions.length > 0 || unsaved) && !disabled && (
         <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 30, marginTop: 4, background: T.s2, border: `1px solid ${T.bd2}`, borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.4)', overflow: 'hidden', maxHeight: 260, overflowY: 'auto' }}>
           {suggestions.map(v => (
             <div key={v.id} role="option" aria-selected={false} onClick={() => pick(v)} style={{ padding: '8px 12px', minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', borderBottom: `1px solid ${T.bd}`, fontSize: 13, color: T.tx }}

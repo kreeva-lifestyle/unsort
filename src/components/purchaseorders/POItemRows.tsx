@@ -74,7 +74,8 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
 }) {
   const fabric = poType === 'fabric', material = poType === 'material';
   const skuRequired = fabric || material;
-  const recentNames = useRecentItemNames(poType);
+  // One read: every earlier name of this type for the name box's list, the newest 5 for the chips.
+  const itemNames = useRecentItemNames(poType, 300), recentNames = itemNames.slice(0, 5);
   const designs = [...new Set(items.map(x => x.sku.trim().toUpperCase()).filter(k => k.length >= 3))];
   // A material line's last price is its design's, from any vendor; every other line's is this vendor's.
   const lastRates = useVendorLastRates(material ? { id: null, name: '' } : vendor, beforePo);
@@ -132,7 +133,7 @@ export default function POItemRows({ items, poType, forPieces, lumpSum, amend, t
         {items.map((it, i) => {
           const k = it.sku.trim().toUpperCase();
           return (
-            <POItemCard key={it.uid ?? i} it={it} i={i} fabric={fabric} skuRequired={skuRequired} forPieces={forPieces} codes={codes || []} problems={problems[i] ?? {}}
+            <POItemCard key={it.uid ?? i} it={it} i={i} fabric={fabric} skuRequired={skuRequired} forPieces={forPieces} codes={codes || []} names={itemNames} problems={problems[i] ?? {}}
               // A line with goods in stays (its balance is cancelled from the order instead).
               locked={items.length === 1 || !!it.received}
               onSku={v => changeSku(i, v)} onChange={patch => onChange(i, patch)} onRemove={() => onRemove(i)}

@@ -147,10 +147,10 @@ export default function JobForm({ edit, draft = null, prefill = null, onClose, o
           <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {field('SKU', true, <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               {thumbSku && <SkuThumb sku={thumbSku} size={36} radius={8} />}
-              <div style={{ flex: 1, minWidth: 0 }}><SkuInput value={d.sku} sizes={false} onChange={v => { setPicked(false); patch({ sku: v.toUpperCase() }); }}
+              <div style={{ flex: 1, minWidth: 0 }}><SkuInput value={d.sku} sizes={false} minChars={2} onChange={v => { setPicked(false); patch({ sku: v.toUpperCase() }); }}
                 onPick={(_p, _s, full) => { setPicked(true); patch({ sku: full }); }} style={{ ...S.fInput, width: '100%', textTransform: 'uppercase', fontFamily: T.mono }} /></div>
             </div>)}
-            {field('Type of job', true, <SuggestInput value={d.job_type} onChange={v => { typeAuto.current = false; patch({ job_type: v }); }} options={JOB_TYPES}
+            {field('Type of job', true, <SuggestInput value={d.job_type} onChange={v => { typeAuto.current = false; patch({ job_type: v }); }} options={JOB_TYPES} minChars={2}
               placeholder="e.g. Embroidery" style={{ ...S.fInput, width: '100%' }} />)}
           </div>
           {!emb && <ComponentField sku={d.sku} costing={costing} value={d.component} onPick={pickComponent} onChange={v => patch({ component: v })} />}

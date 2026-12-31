@@ -49,7 +49,7 @@ export default function MaterialRows({ rows, onChange, suggestions, locked, piec
     <div ref={box}>
       {rows.map((r, i) => { const use = Number(r.per_piece) > 0 ? Number(r.per_piece) : 0, u = unitShort(r.unit); return (
         <div key={r.id ?? `n${i}`} className="jw-mat-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 92px 84px 44px', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-          <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={suggestions} placeholder="Material — e.g. flute"
+          <SuggestInput value={r.name} onChange={v => set(i, { name: v })} options={suggestions} minChars={2} placeholder="Material — e.g. flute"
             style={{ ...S.fInput, width: '100%', minWidth: 0 }} />
           <select value={r.unit} onChange={e => set(i, { unit: e.target.value })} aria-label="Unit" style={{ ...S.fInput, padding: '8px 6px', cursor: 'pointer' }}>
             {MATERIAL_UNITS.map(x => <option key={x} value={x}>{x}</option>)}

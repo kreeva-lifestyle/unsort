@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { T } from '../../lib/theme';
 import AnchoredList from './AnchoredList';
 
-export default function SuggestInput({ value, onChange, onPick, options, placeholder, style, inputProps }: {
+export default function SuggestInput({ value, onChange, onPick, options, placeholder, style, inputProps, minChars = 0 }: {
   value: string;
   onChange: (v: string) => void;
   onPick?: (v: string) => void;
@@ -21,12 +21,15 @@ export default function SuggestInput({ value, onChange, onPick, options, placeho
   /** Extra attrs for the inner <input> — enterKeyHint, data-* markers,
    *  onKeyDown for the keyboard next-field flow. */
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
+  /** Letters to type before the list opens. 0 (the default) opens it on focus; Jobwork, Purchase Orders and
+   *  Cash Challan pass 2 (owner, 31 Dec 2026: "On every 2 letter type show the list names"). */
+  minChars?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const [anchor, setAnchor] = useState<HTMLInputElement | null>(null);
   const q = value.trim().toLowerCase();
-  const matches = options
+  const matches = q.length < minChars ? [] : options
     .filter(o => o.trim() && o.trim().toLowerCase() !== q && (!q || o.toLowerCase().includes(q)))
     .slice(0, 8);
   const showList = open && matches.length > 0;
