@@ -6,7 +6,7 @@
 // never on plain typing.
 // The list is portaled (AnchoredList) so table cells and clipped wrappers
 // can't cut it off; it opens below the field, scrolling the form up first
-// when the phone keyboard leaves too little room (31 Dec 2026).
+// when the phone keyboard leaves too little room (31 Dec 2026), else above it.
 import { useState } from 'react';
 import { T } from '../../lib/theme';
 import AnchoredList from './AnchoredList';

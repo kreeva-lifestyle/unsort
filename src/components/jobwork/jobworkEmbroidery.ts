@@ -102,9 +102,10 @@ const readMemory = async (sku: string): Promise<Memory | null> => {
 export const useFabricLines = (sku: string, on: boolean) => useLookup(sku, on, readLines);
 /** What earlier embroidery jobs listed; null while typing or loading. */
 export const useEmbroideryMemory = (sku: string, on: boolean) => useLookup(sku, on, readMemory);
-/** The names typed on earlier embroidery jobs, of every design: offered while typing a sub-component even
- *  when the design box is empty or short (owner, 31 Dec 2026: a draft saved with the design "12" offered no
- *  names, because the design look-up waits for 3 characters). One read when the form opens. */
+/** The names typed on earlier embroidery jobs, of every design (the design's own look-up returns the same list):
+ *  offered while typing a sub-component even when the design box is empty or short (owner, 31 Dec 2026: a draft
+ *  saved with the design "12" offered no names, because that look-up waits for 3 characters). One read each time
+ *  the sub-component rows appear. */
 export function useEmbroideryNames(): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => { let alive = true; void readMemory('').then(m => { if (alive && m) setNames(m.names); }); return () => { alive = false; }; }, []);

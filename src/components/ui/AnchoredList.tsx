@@ -7,15 +7,16 @@
 // box measured from the input's bounding rect escapes every wrapper.
 //
 // The list opens below the box (owner, 31 Dec 2026: on iPhone it opened above
-// the sub-component box while typing). When the keyboard leaves too little
-// room below, the form scrolls up first — never so far that the box goes off
-// the screen or under the sheet's sticky title — and only then, if still
-// neither the list nor three rows of it fit below, the list goes above. A field near the end of a form
-// cannot scroll up on its own, so while the keyboard is up the form gets that
-// much room after its end (.list-room in index.css, as native apps grow their
-// scroll room by the keyboard); the room goes when the keyboard does. The form
-// is moved only when the list opens, its rows change or the keyboard comes up,
-// never while the person scrolls it.
+// the sub-component box while typing). When the phone keyboard leaves too
+// little room below, the form scrolls up first — never so far that the box goes
+// off the screen or under the sheet's sticky title. A field near the end of a
+// form cannot scroll up on its own, so while the keyboard is up the form gets
+// that much room after its end (.list-room in index.css, as native apps grow
+// their scroll room by the keyboard); the room goes when the keyboard does.
+// The form is moved only when the list opens, its rows change or the keyboard
+// comes up, never while the person scrolls it. The list goes above only when
+// neither it nor two rows of it fit below (140 px with no keyboard) and there
+// is more room above. On a computer nothing scrolls.
 import { Children, isValidElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { T } from '../../lib/theme';
@@ -26,7 +27,8 @@ const GAP = 4;
 const MIN_WIDTH = 220;
 const LIST_MAX = 220;
 const ROW = 41;                // one option: 40 px and its line
-const ENOUGH_BELOW = 140;      // below when the whole list, or this much of it, fits there
+const ENOUGH_BELOW = 140;      // below when the whole list, or this much of it, fits there …
+const ENOUGH_BELOW_KB = 2 * ROW + 2;   // … or two rows, with the phone keyboard up (the owner wants it below there)
 
 /** Rows the list shows: each option, plus a group's heading (CatalogPicker groups its options). */
 function countRows(children: ReactNode): number {
@@ -48,8 +50,9 @@ function scroller(el: HTMLElement): HTMLElement | null {
   return document.scrollingElement as HTMLElement | null;
 }
 
-/** The phone keyboard is up: the shown area is well short of the window. */
-const keyboardUp = () => { const vv = window.visualViewport; return !!vv && vv.height + vv.offsetTop < window.innerHeight - 100; };
+/** The phone keyboard is up: the shown area is well shorter than the window (useViewportRestore's test). By height
+ *  alone — when iOS pans the page down to a box near the bottom, the shown area's bottom comes close to the window's. */
+const keyboardUp = () => { const vv = window.visualViewport; return !!vv && window.innerHeight - vv.height > 100; };
 const roomy = new Set<HTMLElement>();
 function dropRoom(box: HTMLElement) {
   box.classList.remove('list-room'); box.style.removeProperty('--list-room');
@@ -64,6 +67,14 @@ function addRoom(box: HTMLElement, px: number) {
   const now = parseFloat(box.style.getPropertyValue('--list-room')) || 0;
   box.style.setProperty('--list-room', `${Math.ceil(Math.min(window.innerHeight, now + px))}px`);
   box.classList.add('list-room');
+}
+
+/** Running opening animations around the field (a sheet sliding up): until they end, its boxes are not where they will stay. */
+function sliding(el: Element): Animation[] {
+  if (typeof document.getAnimations !== 'function') return [];
+  return document.getAnimations().filter(a => a.playState === 'running' && a.effect instanceof KeyframeEffect
+    && a.effect.target instanceof Element && a.effect.target !== el && a.effect.target.contains(el)
+    && Number.isFinite(Number(a.effect.getComputedTiming().endTime)));
 }
 
 /** Where that box starts to show: the screen's top, the box's own edge, or under a bar pinned at its top (a sheet's sticky title). */
@@ -82,25 +93,34 @@ export default function AnchoredList({ anchor, open, children }: { anchor: HTMLE
   const [pos, setPos] = useState<Pos | null>(null);
   const rows = countRows(children);
   const nudges = useRef(0);
+  const list = useRef<HTMLDivElement | null>(null);
+  const again = useRef<((mayScroll: boolean) => void) | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !anchor) { setPos(null); return; }
     nudges.current = 0;
+    let alive = true;
     const measure = (mayScroll: boolean) => {
+      if (!alive) return;
       // visualViewport shrinks when the iOS keyboard is up; window.innerHeight
       // does not, so it is the only honest measure of the room left.
       const vv = window.visualViewport;
       const viewTop = vv ? vv.offsetTop : 0;
       const viewBottom = vv ? vv.height + vv.offsetTop : window.innerHeight;
-      const want = Math.min(LIST_MAX, rows * ROW + 2);
+      // The list's own height once it is on screen (a SKU's option has two lines), else guessed from its rows.
+      const want = Math.min(LIST_MAX, list.current ? list.current.scrollHeight + 2 : rows * ROW + 2);
       let r = anchor.getBoundingClientRect();
-      const box = mayScroll && viewBottom - r.bottom - GAP < want && nudges.current < 3 ? scroller(anchor) : null;
+      // A sheet still sliding in: move nothing yet, and look again once it stands.
+      const moving = mayScroll ? sliding(anchor) : [];
+      if (moving.length) void Promise.all(moving.map(a => a.finished)).then(() => measure(true), () => undefined);
+      // Only with the phone keyboard up: on a computer nothing moves.
+      const box = !moving.length && mayScroll && keyboardUp() && viewBottom - r.bottom - GAP < want && nudges.current < 3 ? scroller(anchor) : null;
       if (box) {
         const lift = Math.min(want - (viewBottom - r.bottom - GAP), r.top - shownTop(box, viewTop) - 8);   // the field stays in view
         if (lift > 1) {
           const before = box.scrollTop;
           const short = lift - (box.scrollHeight - box.clientHeight - before);   // what the form cannot scroll by itself
-          const roomed = short > 1 && box !== document.scrollingElement && keyboardUp();
+          const roomed = short > 1 && box !== document.scrollingElement;
           if (roomed) addRoom(box, short);
           box.scrollTop = before + lift;
           const moved = anchor.getBoundingClientRect();
@@ -112,7 +132,7 @@ export default function AnchoredList({ anchor, open, children }: { anchor: HTMLE
       const above = r.top - viewTop - GAP;
       const width = Math.max(MIN_WIDTH, r.width);
       const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
-      if (below >= Math.min(want, ENOUGH_BELOW) || below >= above) {
+      if (below >= Math.min(want, keyboardUp() ? ENOUGH_BELOW_KB : ENOUGH_BELOW) || below >= above) {
         setPos({ top: r.bottom + GAP, left, width, maxHeight: Math.max(ROW, Math.min(LIST_MAX, below)) });
       } else {
         setPos({ bottom: window.innerHeight - r.top + GAP, left, width, maxHeight: Math.max(ROW, Math.min(LIST_MAX, above)) });
@@ -120,22 +140,28 @@ export default function AnchoredList({ anchor, open, children }: { anchor: HTMLE
     };
     const onScroll = () => measure(false);   // follow a scroll, never fight it
     const onResize = () => measure(true);    // the keyboard came up or the window changed
+    again.current = measure;
     measure(true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('scroll', onScroll);
     return () => {
+      alive = false; again.current = null;
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('scroll', onScroll);
     };
   }, [open, anchor, rows]);
+  // Once the list is on screen its real height is known: look once more (the first look guessed it from the rows).
+  const shown = pos !== null;
+  useLayoutEffect(() => { if (shown) again.current?.(true); }, [shown]);
 
   if (!open || !pos) return null;
   return createPortal(
     <div
+      ref={list}
       role="listbox"
       style={{
         position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, maxHeight: pos.maxHeight,

@@ -5,13 +5,13 @@
 // A new job of a design fills in last time's names and notes by itself — only
 // those two (owner, 17 Dec 2026); unit, number and price are picked fresh. A
 // design typed afresh replaces them while they are left as they were; rows the
-// user has changed are never replaced. Names typed on earlier jobs are offered
-// while typing — of any design until this design's own are in, so also in a
-// draft whose design is short (owner, 31 Dec 2026). Enter goes number → price
-// → next row. SubList shows the saved rows on the job's page. The costing
-// sheet's stitch rates (owner, 17 Dec 2026) show as a highlighted reference:
-// all of them above the rows, and on a row named like a costing component
-// beside its amount — never typed in for the user.
+// user has changed are never replaced. Names typed on earlier jobs of every
+// design are offered while typing, also before the design is typed in full
+// (a draft saved with a short design offered none, 31 Dec 2026). Enter goes
+// number → price → next row. SubList shows the saved rows on the job's page.
+// The costing sheet's stitch rates (owner, 17 Dec 2026) show as a highlighted
+// reference: all of them above the rows, and on a row named like a costing
+// component beside its amount — never typed in for the user.
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { T, S, alpha } from '../../lib/theme';
