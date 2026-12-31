@@ -13,11 +13,13 @@ const ENTRY_COLS = 'id, order_id, kind, entry_date, pcs_ok, pcs_rejected, pcs_re
 const PAY_COLS = 'id, order_id, pay_date, amount, mode, reference, note, created_by, created_at';
 
 /** Two tabs. Open = still running, or closed with money still owed; it leaves Open only when nothing is owed. Completed = closed
- *  with nothing owed, or cancelled. A job closes itself once all received and paid: migration 20261016090000_jobwork_auto_close. */
+ *  with nothing owed, or cancelled. A job closes itself once all received and paid: migration 20261016090000_jobwork_auto_close.
+ *  An embroidery job closes once its pieces and sub-components are back, paid or not, and once closed it is Completed even with
+ *  money shown due (owner, 31 Dec 2026: "Pay is not important for embroidery"): 20261231100000_jobwork_embroidery_autoclose_no_pay. */
 export type JobTab = 'open' | 'completed';
 const TAB_OR: Record<JobTab, string> = {
-  open: 'status.eq.open,and(status.eq.closed,due.gt.0)',
-  completed: 'status.eq.cancelled,and(status.eq.closed,due.lte.0)',
+  open: 'status.eq.open,and(status.eq.closed,due.gt.0,job_type.not.ilike.*embroid*)',
+  completed: 'status.eq.cancelled,and(status.eq.closed,due.lte.0),and(status.eq.closed,job_type.ilike.*embroid*)',
 };
 /** 'completed' is the Completed tab; the rest are slices of the Open tab. */
 export type JobFilter = 'open' | 'overdue' | 'unpaid' | 'urgent' | 'completed';
@@ -97,7 +99,7 @@ export async function loadJobActivity(id: string, userIds: string[]): Promise<{ 
   return { audit: (a.data ?? []) as JobActivityRow[], names, error: a.error || p.error };
 }
 
-/** Every job of one jobworker on the Open tab (open, or closed with money still due), with movements — the jobworker statement. */
+/** Every job of one jobworker on the Open tab (open, or closed with money still due — not embroidery), with movements — the jobworker statement. */
 export async function loadVendorOpen(vendorName: string): Promise<{ details: JobDetail[]; error: unknown }> {
   const { data, error } = await supabase.from('jobwork_order_summary').select('id')
     .eq('vendor_name', vendorName).or(TAB_OR.open).order('job_date').limit(100);

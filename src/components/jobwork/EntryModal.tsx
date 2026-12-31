@@ -6,9 +6,11 @@
 // materials is the hand-over itself. RECEIVE: pieces OK / rejected and leftover material returned — one
 // box for a material, spread over its rows, and the jobworker's challan /
 // invoice number (owner, 16 Dec 2026). On an embroidery job a receipt also
-// takes what came back of each sub-component, beside what was given to make,
-// and every receipt says how much material and how many pieces were given
-// (owner, 18 Dec 2026). The server re-checks every limit under a lock.
+// takes what came back of each sub-component, beside what was given to make
+// (owner, 18 Dec 2026), and no material: it is not received back and is not
+// shown (owner, 31 Dec 2026). Every receipt says how many pieces were given;
+// one that takes material says how much of each was given. The server
+// re-checks every limit under a lock.
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { T, S } from '../../lib/theme';
@@ -22,7 +24,7 @@ import JwChallanSeen from './JwChallanSeen';
 import ReceiveSubs from './ReceiveSubs';
 import SendOutList from './SendOutList';
 import { subsBack, subsToMake, subKey, subUnitWord } from './jobworkSubsBack';
-import { today, qty, qu, unitShort, validQty, materialBalances, groupBalances, rowsWord, rejectedHeld, totalByUnit, n, type JobDetail, type MaterialGroup } from './jobworkModel';
+import { today, qty, qu, unitShort, validQty, materialBalances, groupBalances, rowsWord, rejectedHeld, totalByUnit, isEmbroidery, n, type JobDetail, type MaterialGroup } from './jobworkModel';
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -37,8 +39,10 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
   useBackClose(true, onClose);
   const { job } = detail;
   const bal = materialBalances(detail, job.pcs_ok, job.pieces).filter(b => !b.m.removed);
-  // Send out lists every row: a TP goes or stays. What comes back is typed once for a material and spread over its rows.
-  const rows: MaterialGroup[] = kind === 'out' ? bal.map(b => ({ ...groupBalances([b])[0], key: b.m.id })) : groupBalances(bal);
+  // Send out lists every row: a TP goes or stays. What comes back is typed once for a material and spread over its rows;
+  // an embroidery job's receipt takes no material.
+  const noMaterial = kind === 'in' && isEmbroidery(job.job_type);
+  const rows: MaterialGroup[] = kind === 'out' ? bal.map(b => ({ ...groupBalances([b])[0], key: b.m.id })) : noMaterial ? [] : groupBalances(bal);
   const out = (r: MaterialGroup) => r.sent - r.returned;
   // What a row still needs (send out): the quantity the job lists for it − already sent (a costing row: pieces × usage − sent).
   const need = (r: MaterialGroup) => { const m = r.items[0].m; return m.qty != null ? Math.max(0, r3(n(m.qty) - r.sent)) : m.per_piece == null ? null : Math.max(0, n(m.per_piece) * job.pieces - r.sent); };
@@ -90,7 +94,8 @@ export default function EntryModal({ kind, detail, onClose, onSaved, addToast }:
     }
     const lines = kind === 'out' ? toGo.map(x => ({ material_id: x.r.key, qty: x.nd })) : rows.flatMap(r => spread(r, typed(r)));
     const empty = lines.every(l => !l.qty) && nums.every(x => !x) && !subs.length;
-    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${word.toLowerCase()}${subRows.length ? ', sub-components' : ''} or material that came back` : `Enter the rejected ${word.toLowerCase()} going back for rework`);
+    const what = noMaterial ? `${word.toLowerCase()}${subRows.length ? ' or sub-components' : ''}` : `${word.toLowerCase()}${subRows.length ? ', sub-components' : ''} or material`;
+    if (empty && !firstOut) return setError(kind === 'in' ? `Enter the ${what} that came back` : `Enter the rejected ${word.toLowerCase()} going back for rework`);
     setSaving(true);
     const { error: err } = await addEntry(job.id, kind, { date, ok: nums[0], rejected: nums[1], rework: nums[2], note, lines, challan: kind === 'in' ? challan : '', subs });
     setSaving(false);

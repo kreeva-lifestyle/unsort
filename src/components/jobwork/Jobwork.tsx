@@ -137,7 +137,7 @@ export default function Jobwork({ addToast }: { addToast: (m: string, t?: string
           search || vendor || jobType || filter === 'overdue' || filter === 'unpaid' || filter === 'urgent'
             ? <Empty icon="search" title="No jobs match" message="Try another search or filter." />
             : filter === 'completed'
-            ? <Empty icon="clipboard" title="No completed jobs yet" message="A job moves here once everything is received and nothing is owed — paid in full or nothing to bill — or when it is cancelled." />
+            ? <Empty icon="clipboard" title="No completed jobs yet" message="A job moves here once everything is received and nothing is owed — paid in full or nothing to bill — or when it is cancelled. An embroidery job moves here once its pieces and sub-components are back." />
             : <Empty icon="clipboard" title="No open jobs" message="Create a job when you give work to an outside jobworker — then record what you send and what comes back." cta="+ New job" onCta={() => setCreating(true)} />
         ) : (<>
           {/* Only the layout on screen is built (the classes stay as the CSS fallback). */}
