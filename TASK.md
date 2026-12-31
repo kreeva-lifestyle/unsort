@@ -400,13 +400,13 @@ Found in the overnight check of 19 Nov; built in the next Playbook change.
 
 ## DailyWork
 
-- **Face ID on the office PC: try setting it up once more (only you).**
-  Since 30 Dec, Settings → My Profile → Face ID Login has Set up, Test and
-  Set up again. If nothing shows within 3 seconds, the card says the
-  Windows Security window may be behind the browser (Alt+Tab or the
-  taskbar). Each try that fails writes one Error Logs line that shows the
-  real cause. Next: when you have tried, tell Claude; it reads that line
-  and fixes the cause.
+- **Face ID on the office PC: a password manager is in the way (your
+  decision).** Your 3 set-up tries on 30 Dec (3:52–3:57 PM) each logged
+  that a password manager extension in Chrome (Bitwarden, 1Password or
+  similar) has taken over the browser's passkey calls; no window came up
+  in 45 seconds. Two ways out: you turn off that password manager's
+  passkey option for DailyOffice, or Claude makes Face ID ask Windows
+  Hello directly, past the extension. Waits for you to pick one.
 
 - **Face ID lock is per browser tab (follow-up, no answer needed).** With
   Face ID on and two DailyOffice tabs open on one computer, the lock (Sign
